@@ -1,8 +1,23 @@
 class ApiConstants {
   ApiConstants._();
 
-  /// Base URL for backend server (defaults to localhost:5050 per Backend API Guide)
-  static String _baseUrl = 'http://localhost:5050';
+  /// Base URL for the backend server.
+  ///
+  /// Release builds MUST pass the live address at build time:
+  ///   flutter build appbundle --dart-define=API_BASE_URL=https://api.example.com
+  /// Without it the app falls back to the local dev server, which no phone can
+  /// reach. `tool/build_release.sh` passes the flag so a release can never ship
+  /// pointing at localhost by accident.
+  static const String _compiledBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:5050',
+  );
+
+  /// True when the app was built without a real backend address.
+  static bool get isUsingLocalDevServer =>
+      _baseUrl.contains('localhost') || _baseUrl.contains('127.0.0.1');
+
+  static String _baseUrl = _compiledBaseUrl;
 
   static String get baseUrl => _baseUrl;
 

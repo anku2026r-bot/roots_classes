@@ -530,7 +530,11 @@ class TestAttemptScreen extends StatelessWidget {
                           ),
                         ),
                         child: const Text(
-                          'Submit Paper',
+                          // 'Submit Paper' truncated to "Submit Pap..." in a
+                          // three-button row on a 402pt phone. The confirm
+                          // dialog that follows is titled "Submit Test Paper?",
+                          // so nothing is lost by shortening the button.
+                          'Submit',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

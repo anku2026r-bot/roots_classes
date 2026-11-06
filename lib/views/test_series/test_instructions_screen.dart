@@ -105,7 +105,9 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
                     _buildRow('Unattempted Question', '0.00 Marks',
                         context.palette.textSecondary),
                     const Divider(height: AppSpace.lg),
-                    _buildRow('Passing Criterion', '${test.passingMarks} Marks', AppColors.primary),
+                    // Only shown when the paper actually states a pass mark.
+                    if (test.passingMarks > 0)
+                      _buildRow('Passing Criterion', '${test.passingMarks} Marks', AppColors.primary),
                   ],
                 ),
               ),

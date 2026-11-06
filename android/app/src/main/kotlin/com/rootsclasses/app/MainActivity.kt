@@ -1,4 +1,4 @@
-package com.example.roots_classes
+package com.rootsclasses.app
 
 import io.flutter.embedding.android.FlutterActivity
 

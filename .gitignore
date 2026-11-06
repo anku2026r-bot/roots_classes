@@ -47,3 +47,6 @@ app.*.map.json
 local.properties
 *.keystore
 *.jks
+
+# Upload-key details for Play Store signing - never commit
+key.properties

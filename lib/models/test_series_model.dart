@@ -40,7 +40,7 @@ class TestItemModel {
       totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
       totalMarks: (json['totalMarks'] as num?)?.toInt() ?? 0,
       negativeMarking: (json['negativeMarking'] as num?)?.toDouble() ?? 1.0,
-      passingMarks: json['passingMarks'] as int? ?? 72,
+      passingMarks: (json['passingMarks'] as num?)?.toInt() ?? 0,
       isFree: json['isFree'] as bool? ?? false,
       isAttempted: json['isAttempted'] as bool? ?? false,
       previousScore: (json['previousScore'] as num?)?.toDouble(),
@@ -149,7 +149,7 @@ class TestSeriesModel {
     final String parsedTitle = (json['title'] ?? '') as String;
     final int parsedDuration = json['duration'] != null
         ? (json['duration'] as num).toInt()
-        : (json['durationMinutes'] as int? ?? 180);
+        : ((json['durationMinutes'] as num?)?.toInt() ?? 0);
     final double parsedPrice = (json['price'] as num?)?.toDouble() ?? 0.0;
     final bool parsedIsPaid = json['isPaid'] as bool? ?? (parsedPrice > 0);
 
