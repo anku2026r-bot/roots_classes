@@ -85,36 +85,50 @@ class _HomeScreenState extends State<HomeScreen> {
           tooltip: 'Open Menu',
           onPressed: () => _scaffoldKey.currentState?.openDrawer(),
         ),
+        // Everything here must be able to shrink. The title Column had no
+        // Expanded, so once the actions claimed their width the text ran past
+        // the end of the bar and Flutter drew the overflow stripe across it.
+        titleSpacing: 0,
         title: _selectedTabIndex == 0
             ? Row(
                 children: [
-                  const AppLogo(iconSize: 32, showTagline: false, isCompact: true),
-                  const SizedBox(width: AppSpace.md),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Roots Classes',
-                        style: context.subtitle.copyWith(
-                          fontWeight: FontWeight.w800,
+                  const AppLogo(iconSize: 28, showTagline: false, isCompact: true),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Roots Classes',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.titleSmall.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Ludhiana • Premier Institute',
-                        style: context.caption,
-                      ),
-                    ],
+                        Text(
+                          'Ludhiana • Premier Institute',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.caption,
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               )
             : Row(
                 children: [
-                  const AppLogo(iconSize: 32, showTagline: false, isCompact: true),
-                  const SizedBox(width: AppSpace.md),
-                  Text(
-                    _titles[_selectedTabIndex],
-                    style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+                  const AppLogo(iconSize: 28, showTagline: false, isCompact: true),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Text(
+                      _titles[_selectedTabIndex],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.titleSmall.copyWith(fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ],
               ),
@@ -127,7 +141,7 @@ class _HomeScreenState extends State<HomeScreen> {
               borderRadius: AppRadii.pillAll,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.md,
+                  horizontal: AppSpace.sm,
                   vertical: AppSpace.xs,
                 ),
                 decoration: BoxDecoration(
@@ -144,7 +158,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(width: AppSpace.xs),
                     Text(
                       'RSAT 100%',
-                      style: context.label.copyWith(
+                      maxLines: 1,
+                      style: context.caption.copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
                       ),
@@ -159,20 +174,12 @@ class _HomeScreenState extends State<HomeScreen> {
           // Notification Bell
           IconButton(
             tooltip: 'Announcements',
-            icon: const Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(Icons.notifications_outlined, size: 22),
-                Positioned(
-                  top: -1,
-                  right: -1,
-                  child: CircleAvatar(
-                    radius: 4,
-                    backgroundColor: AppColors.error,
-                  ),
-                ),
-              ],
-            ),
+            // The red unread dot used to be painted unconditionally, over a
+            // screen that has no notifications to show. It said "something is
+            // waiting for you" every single launch, which was never true.
+            // TODO(backend): bring it back, driven by an unread count from
+            // GET /student/notifications.
+            icon: const Icon(Icons.notifications_outlined, size: 22),
             onPressed: () => _showNotificationsModal(context),
           ),
 

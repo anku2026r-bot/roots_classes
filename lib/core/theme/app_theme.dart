@@ -252,8 +252,11 @@ class AppTheme {
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
+          // Five tabs share the bar, so "My Learnings" has about 80pt to fit
+          // in. At 13 it wrapped onto two lines. Tab labels are conventionally
+          // smaller than body text for exactly this reason.
           return _font(
-            size: selected ? 13 : 12.5,
+            size: selected ? 11.5 : 11.5,
             weight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? accent : palette.textSecondary,
           );

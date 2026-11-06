@@ -178,7 +178,10 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
               children: [
                 // Carousel View
                 SizedBox(
-                  height: isDesktop ? 360 : (isTablet ? 340 : 380),
+                  // Trimmed from 380. The slide content is centred inside a
+                  // FittedBox and comes out around 250pt tall, so the old
+                  // height left a large empty band above the page dots.
+                  height: isDesktop ? 340 : (isTablet ? 320 : 318),
                   child: PageView.builder(
                     controller: _pageController,
                     itemCount: widget.banners.length,

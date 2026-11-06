@@ -248,6 +248,10 @@ extension AppContextX on BuildContext {
   /// A sub-heading, a list-row title.
   TextStyle get subtitle => _text.titleMedium!;
 
+  /// A compact title, for a tight space such as an app bar with a second line
+  /// under it. Same weight as [subtitle], two points smaller.
+  TextStyle get titleSmall => _text.titleSmall!;
+
   /// Normal reading text.
   TextStyle get body => _text.bodyMedium!;
 
