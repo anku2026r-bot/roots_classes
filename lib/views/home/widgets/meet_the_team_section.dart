@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../models/team_member_model.dart';
+import '../../widgets/app_card.dart';
 import '../../widgets/bouncing_pressable.dart';
+import '../../widgets/section_header.dart';
 import '../../../core/utils/app_navigator.dart';
 import '../../team/faculty_detail_screen.dart';
 
+/// The faculty section.
+///
+/// This builds a **sliver**, not a box: it belongs in the home page's
+/// `CustomScrollView`, where the cards build only as they come near the
+/// screen.
 class MeetTheTeamSection extends StatelessWidget {
   final List<TeamMemberModel> teamMembers;
   final bool isLoading;
@@ -23,103 +30,81 @@ class MeetTheTeamSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isDesktop = screenWidth >= 1024;
-    final isTablet = screenWidth >= 640 && screenWidth < 1024;
+    final isDesktop = context.isDesktop;
+    final isTablet = context.isTablet;
 
     if (teamMembers.isEmpty && !isLoading) {
-      return const SizedBox.shrink();
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
 
-    return Container(
+    return SliverPadding(
       padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 32 : (isTablet ? 20 : 16),
-        vertical: 24,
+        horizontal: isDesktop
+            ? AppSpace.xxl
+            : (isTablet ? AppSpace.xl : AppSpace.lg),
+        vertical: AppSpace.xl,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Section Heading
-          Row(
-            children: [
-              Container(
-                width: 4,
-                height: 20,
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(2),
+      sliver: SliverMainAxisGroup(
+        slivers: [
+          const SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeader(
+                  eyebrow: 'MEET THE TEAM',
+                  title: 'Star Faculty & Master Mentors',
+                  subtitle:
+                      'Learn from IITians, medical specialists, and celebrated pedagogues with 10+ years of proven success.',
+                  accent: AppColors.accent,
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'MEET THE TEAM',
-                style: GoogleFonts.outfit(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                  color: AppColors.accent,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Star Faculty & Master Mentors',
-            style: GoogleFonts.outfit(
-              fontSize: isDesktop ? 27 : (isTablet ? 24 : 22.5),
-              fontWeight: FontWeight.w800,
-              color: isDark ? Colors.white : AppColors.textPrimaryLight,
+                SizedBox(height: AppSpace.lg),
+              ],
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Learn from IITians, medical specialists, and celebrated pedagogues with 10+ years of proven success.',
-            style: GoogleFonts.outfit(
-              fontSize: 14.5,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-            ),
-          ),
-
-          const SizedBox(height: 20),
 
           // Layout: On Desktop/Tablet, responsive Grid; on Mobile, smooth horizontal cards with swipe
           if (isDesktop || isTablet)
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: teamMembers.length,
+            SliverGrid(
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: isDesktop ? 3 : 2,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                mainAxisExtent: 295,
+                crossAxisSpacing: AppSpace.lg,
+                mainAxisSpacing: AppSpace.lg,
+                // Headroom for a larger system font; every line inside the
+                // card clips rather than overflowing the tile.
+                mainAxisExtent: 324,
               ),
-              itemBuilder: (context, index) {
-                final member = teamMembers[index];
-                return _TeamMemberCard(
-                  member: member,
-                  onTap: () => _showTeamMemberDetails(context, member),
-                );
-              },
-            )
-          else
-            SizedBox(
-              height: 305,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: teamMembers.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 14),
-                itemBuilder: (context, index) {
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
                   final member = teamMembers[index];
-                  return SizedBox(
-                    width: 265,
-                    child: _TeamMemberCard(
-                      member: member,
-                      onTap: () => _showTeamMemberDetails(context, member),
-                    ),
+                  return _TeamMemberCard(
+                    member: member,
+                    onTap: () => _showTeamMemberDetails(context, member),
                   );
                 },
+                childCount: teamMembers.length,
+              ),
+            )
+          else
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 334,
+                // A horizontal ListView.separated is already lazy: only the
+                // cards within a swipe of the screen are built.
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: teamMembers.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
+                  itemBuilder: (context, index) {
+                    final member = teamMembers[index];
+                    return SizedBox(
+                      width: 265,
+                      child: _TeamMemberCard(
+                        member: member,
+                        onTap: () => _showTeamMemberDetails(context, member),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
         ],
@@ -139,27 +124,11 @@ class _TeamMemberCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return BouncingPressable(
       onTap: onTap,
       lowerBound: 0.94,
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.cardDark : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? AppColors.borderDark : AppColors.borderLight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+      child: AppCard(
+        radius: AppRadii.xl,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -167,7 +136,7 @@ class _TeamMemberCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(3),
+                  padding: const EdgeInsets.all(AppSpace.xs),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.accent, width: 2),
@@ -177,47 +146,47 @@ class _TeamMemberCard extends StatelessWidget {
                     backgroundColor: AppColors.primary,
                     child: Text(
                       member.name.isNotEmpty ? member.name[0] : 'T',
-                      style: GoogleFonts.outfit(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 20,
-                        color: Colors.white,
-                      ),
+                      style: context.title.copyWith(color: Colors.white),
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Hand-rolled rather than AppBadge: the subject comes
+                      // from the API, so it has to clip to one line.
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.sm,
+                          vertical: AppSpace.xxs,
+                        ),
                         decoration: BoxDecoration(
                           color: AppColors.accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: AppRadii.smAll,
                         ),
                         child: Text(
                           member.subject.toUpperCase(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.outfit(
-                            fontSize: 11.5,
+                          style: context.caption.copyWith(
                             fontWeight: FontWeight.w700,
                             color: AppColors.accent,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpace.xs),
                       Row(
                         children: [
                           const Icon(Icons.verified_rounded, color: AppColors.info, size: 14),
-                          const SizedBox(width: 4),
-                          Text(
-                            member.experience,
-                            style: GoogleFonts.outfit(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.grey,
+                          const SizedBox(width: AppSpace.xs),
+                          Expanded(
+                            child: Text(
+                              member.experience,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.caption,
                             ),
                           ),
                         ],
@@ -228,34 +197,27 @@ class _TeamMemberCard extends StatelessWidget {
               ],
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: AppSpace.md),
 
             // Member Name
             Text(
               member.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.outfit(
-                fontWeight: FontWeight.w700,
-                fontSize: 17,
-              ),
+              style: context.subtitle,
             ),
 
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
 
             // Designation
             Text(
               member.designation,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.outfit(
-                fontSize: 13.5,
-                color: isDark ? AppColors.primaryLight : AppColors.primary,
-                fontWeight: FontWeight.w600,
-              ),
+              style: context.label.copyWith(color: context.colors.primary),
             ),
 
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpace.sm),
 
             // Bio snippet
             Expanded(
@@ -263,15 +225,11 @@ class _TeamMemberCard extends StatelessWidget {
                 member.bio,
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.outfit(
-                  fontSize: 13,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                  height: 1.35,
-                ),
+                style: context.bodyMuted,
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
 
             // View Profile action link
             Row(
@@ -282,23 +240,25 @@ class _TeamMemberCard extends StatelessWidget {
                     member.qualification,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(fontSize: 12, color: Colors.grey),
+                    style: context.caption,
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: AppSpace.sm),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       'View Bio',
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
+                      style: context.caption.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: AppColors.primary,
+                        color: context.colors.primary,
                       ),
                     ),
-                    const Icon(Icons.arrow_forward_ios_rounded,
-                        size: 11, color: AppColors.primary),
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 11,
+                      color: context.colors.primary,
+                    ),
                   ],
                 ),
               ],

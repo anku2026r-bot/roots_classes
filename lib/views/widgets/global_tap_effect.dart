@@ -2,9 +2,18 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../../core/theme/app_tokens.dart';
+
 /// A sleek global touch effect that adds an institutional, modern expanding
 /// ripple wave and micro-glow animation wherever the user taps or clicks across
 /// the entire application without interfering with gestures or performance.
+///
+/// This widget sits at the very root of the app, so it must never rebuild on a
+/// tap or on a frame: a rebuild here is a rebuild of everything. The ripple is
+/// therefore driven by a [ValueNotifier] that only the painter listens to, the
+/// wave clock is the ticker's own `elapsed` rather than wall-clock time, and the
+/// theme is read once when dependencies change rather than on every pointer
+/// press.
 class GlobalTapEffect extends StatefulWidget {
   final Widget child;
   final bool enabled;
@@ -27,6 +36,14 @@ class _GlobalTapEffectState extends State<GlobalTapEffect>
   late final Ticker _ticker;
   final math.Random _random = math.Random();
 
+  /// The ticker's elapsed time, republished each frame. Only the painter
+  /// listens, so a frame of ripple costs a repaint and not a rebuild.
+  final ValueNotifier<Duration> _clock = ValueNotifier(Duration.zero);
+
+  /// Read in [didChangeDependencies] rather than on pointer-down, so the root
+  /// element registers as a Theme dependent once instead of on every tap.
+  Color _themeRipple = const Color(0xFF0284C7);
+
   static const int _waveDurationMs = 450;
   static const int _maxConcurrentWaves = 6;
 
@@ -37,8 +54,16 @@ class _GlobalTapEffectState extends State<GlobalTapEffect>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _themeRipple =
+        context.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+  }
+
+  @override
   void dispose() {
     _ticker.dispose();
+    _clock.dispose();
     _waves.clear();
     super.dispose();
   }
@@ -49,15 +74,11 @@ class _GlobalTapEffectState extends State<GlobalTapEffect>
       return;
     }
 
-    final now = DateTime.now();
-    _waves.removeWhere((wave) {
-      final elapsedMs = now.difference(wave.startTime).inMilliseconds;
-      return elapsedMs >= _waveDurationMs;
-    });
+    _waves.removeWhere(
+      (wave) => (elapsed - wave.start).inMilliseconds >= _waveDurationMs,
+    );
 
-    if (mounted) {
-      setState(() {});
-    }
+    _clock.value = elapsed;
 
     if (_waves.isEmpty && _ticker.isTicking) {
       _ticker.stop();
@@ -67,9 +88,7 @@ class _GlobalTapEffectState extends State<GlobalTapEffect>
   void _handlePointerDown(PointerDownEvent details) {
     if (!widget.enabled) return;
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final defaultColor = widget.rippleColor ??
-        (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7));
+    final color = widget.rippleColor ?? _themeRipple;
 
     // Limit active waves for buttery smooth 120fps performance
     if (_waves.length >= _maxConcurrentWaves) {
@@ -86,16 +105,22 @@ class _GlobalTapEffectState extends State<GlobalTapEffect>
       );
     });
 
+    // A ticker restarts its elapsed count from zero, so a wave added while the
+    // ticker is stopped begins at zero and one added mid-run begins at the
+    // last frame's elapsed time.
+    final bool starting = !_ticker.isTicking;
+
     _waves.add(
       _TapWave(
         position: details.position,
-        startTime: DateTime.now(),
-        color: defaultColor,
+        start: starting ? Duration.zero : _clock.value,
+        color: color,
         particles: particles,
       ),
     );
 
-    if (!_ticker.isTicking) {
+    if (starting) {
+      _clock.value = Duration.zero;
       _ticker.start();
     }
   }
@@ -109,18 +134,22 @@ class _GlobalTapEffectState extends State<GlobalTapEffect>
         fit: StackFit.passthrough,
         children: [
           widget.child,
-          if (_waves.isNotEmpty)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _GlobalTapPainter(
-                    waves: List.unmodifiable(_waves),
-                    now: DateTime.now(),
-                    durationMs: _waveDurationMs,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: ValueListenableBuilder<Duration>(
+                  valueListenable: _clock,
+                  builder: (context, elapsed, _) => CustomPaint(
+                    painter: _GlobalTapPainter(
+                      waves: List.unmodifiable(_waves),
+                      elapsed: elapsed,
+                      durationMs: _waveDurationMs,
+                    ),
                   ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );
@@ -129,13 +158,15 @@ class _GlobalTapEffectState extends State<GlobalTapEffect>
 
 class _TapWave {
   final Offset position;
-  final DateTime startTime;
+
+  /// The ticker's elapsed time when this wave was born.
+  final Duration start;
   final Color color;
   final List<_Particle> particles;
 
   _TapWave({
     required this.position,
-    required this.startTime,
+    required this.start,
     required this.color,
     required this.particles,
   });
@@ -155,23 +186,23 @@ class _Particle {
 
 class _GlobalTapPainter extends CustomPainter {
   final List<_TapWave> waves;
-  final DateTime now;
+  final Duration elapsed;
   final int durationMs;
 
   _GlobalTapPainter({
     required this.waves,
-    required this.now,
+    required this.elapsed,
     required this.durationMs,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final wave in waves) {
-      final elapsedMs = now.difference(wave.startTime).inMilliseconds;
+      final elapsedMs = (elapsed - wave.start).inMilliseconds;
       final rawProgress = (elapsedMs / durationMs).clamp(0.0, 1.0);
       if (rawProgress >= 1.0) continue;
 
-      final progress = Curves.easeOutCubic.transform(rawProgress);
+      final progress = AppMotion.enter.transform(rawProgress);
       final opacity = (1.0 - rawProgress).clamp(0.0, 1.0);
 
       final center = wave.position;

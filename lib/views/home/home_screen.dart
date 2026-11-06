@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/classes_controller.dart';
 import '../../controllers/test_series_controller.dart';
@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/bouncing_pressable.dart';
+import '../widgets/empty_state.dart';
 import 'home_view.dart';
 import '../profile/student_profile_screen.dart';
 import '../notifications/notifications_screen.dart';
@@ -30,55 +31,55 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-  final GlobalKey<HomeViewState> _homeViewKey = GlobalKey<HomeViewState>();
   int _selectedTabIndex = 0;
 
+  static const List<String> _titles = [
+    'Home',
+    'Classes & Batches',
+    'Test Series',
+    'My Learnings',
+    'My Profile',
+  ];
 
   void _showNotificationsModal(BuildContext context) {
     AppNavigator.push(context, const NotificationsScreen());
 
   }
 
+  void _selectTab(int index) {
+    setState(() {
+      _selectedTabIndex = index;
+    });
+  }
+
+  /// Builds one tab. Called once per tab, the first time the student opens it,
+  /// so the other four screens cost nothing until they are needed.
+  Widget _buildTab(BuildContext context, int index) {
+    switch (index) {
+      case 0:
+        return HomeView(
+          onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
+          onNavigateTab: _selectTab,
+        );
+      case 1:
+        return const ClassesScreen();
+      case 2:
+        return const TestSeriesScreen();
+      case 3:
+        return const _MyLearningsView();
+      default:
+        return const _ProfileView();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final List<Widget> pages = [
-      HomeView(
-        key: _homeViewKey,
-        onOpenDrawer: () => _scaffoldKey.currentState?.openDrawer(),
-        onNavigateTab: (index) {
-          setState(() {
-            _selectedTabIndex = index;
-          });
-        },
-      ),
-      const ClassesScreen(),
-      const TestSeriesScreen(),
-      const _MyLearningsView(),
-      const _ProfileView(),
-    ];
-
-    final List<String> titles = [
-      'Home',
-      'Classes & Batches',
-      'Test Series',
-      'My Learnings',
-      'My Profile',
-    ];
-
     return Scaffold(
       key: _scaffoldKey,
       drawer: AppDrawer(
-        onNavigateTab: (index) {
-          setState(() {
-            _selectedTabIndex = index;
-          });
-        },
+        onNavigateTab: _selectTab,
       ),
       appBar: AppBar(
-        elevation: 0,
-        backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
         leading: IconButton(
           icon: const Icon(Icons.menu_rounded),
           tooltip: 'Open Menu',
@@ -88,26 +89,20 @@ class _HomeScreenState extends State<HomeScreen> {
             ? Row(
                 children: [
                   const AppLogo(iconSize: 32, showTagline: false, isCompact: true),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpace.md),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
                         'Roots Classes',
-                        style: GoogleFonts.outfit(
+                        style: context.subtitle.copyWith(
                           fontWeight: FontWeight.w800,
-                          fontSize: 18.5,
-                          letterSpacing: 0.2,
                         ),
                       ),
                       Text(
                         'Ludhiana • Premier Institute',
-                        style: GoogleFonts.outfit(
-                          fontSize: 11.5,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.w500,
-                        ),
+                        style: context.caption,
                       ),
                     ],
                   ),
@@ -116,45 +111,41 @@ class _HomeScreenState extends State<HomeScreen> {
             : Row(
                 children: [
                   const AppLogo(iconSize: 32, showTagline: false, isCompact: true),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: AppSpace.md),
                   Text(
-                    titles[_selectedTabIndex],
-                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 19),
+                    _titles[_selectedTabIndex],
+                    style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
                   ),
                 ],
               ),
         actions: [
           // RSAT Scholarship Badge Button
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
             child: BouncingPressable(
               onTap: () => AppNavigator.push(context, const AcademicCounselingScreen()),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: AppRadii.pillAll,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.xs,
+                ),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                     colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
                   ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  borderRadius: AppRadii.pillAll,
+                  boxShadow: AppShadows.glow(const Color(0xFFF59E0B)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(Icons.stars_rounded, color: Colors.white, size: 15),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: AppSpace.xs),
                     Text(
                       'RSAT 100%',
-                      style: GoogleFonts.outfit(
+                      style: context.label.copyWith(
                         color: Colors.white,
-                        fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -163,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpace.xs),
 
           // Notification Bell
           IconButton(
@@ -191,23 +182,20 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: const Icon(Icons.logout_rounded, color: AppColors.error),
               onPressed: () => _ProfileView.showLogoutConfirmation(context),
             ),
-          const SizedBox(width: 4),
+          const SizedBox(width: AppSpace.xs),
         ],
       ),
-      body: IndexedStack(
+      body: _LazyIndexedStack(
         index: _selectedTabIndex,
-        children: pages,
+        length: _titles.length,
+        itemBuilder: _buildTab,
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedTabIndex,
         onDestinationSelected: (index) {
           HapticFeedback.selectionClick();
-          setState(() {
-            _selectedTabIndex = index;
-          });
+          _selectTab(index);
         },
-        backgroundColor: isDark ? AppColors.surfaceDark : Colors.white,
-        indicatorColor: AppColors.primary.withValues(alpha: 0.15),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -240,12 +228,52 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// An [IndexedStack] that does not build a tab until it is first opened.
+///
+/// A plain `IndexedStack` builds all of its children straight away, so the
+/// profile, classes, test series and my-learnings screens all rendered before
+/// the student had seen Home. Here a tab is built the first time it is
+/// selected and then kept in the tree, so its scroll position and state
+/// survive a switch to another tab and back.
+class _LazyIndexedStack extends StatefulWidget {
+  final int index;
+  final int length;
+  final Widget Function(BuildContext context, int index) itemBuilder;
+
+  const _LazyIndexedStack({
+    required this.index,
+    required this.length,
+    required this.itemBuilder,
+  });
+
+  @override
+  State<_LazyIndexedStack> createState() => _LazyIndexedStackState();
+}
+
+class _LazyIndexedStackState extends State<_LazyIndexedStack> {
+  late final List<Widget?> _built = List<Widget?>.filled(widget.length, null);
+
+  @override
+  Widget build(BuildContext context) {
+    // Build the tab being shown, once. Already-built tabs stay as they are,
+    // and tabs never opened stay an empty box that costs nothing.
+    _built[widget.index] ??= widget.itemBuilder(context, widget.index);
+
+    return IndexedStack(
+      index: widget.index,
+      children: [
+        for (int i = 0; i < widget.length; i++)
+          _built[i] ?? const SizedBox.shrink(),
+      ],
+    );
+  }
+}
+
 class _MyLearningsView extends StatelessWidget {
   const _MyLearningsView();
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final classesController = context.watch<ClassesController>();
     final testSeriesController = context.watch<TestSeriesController>();
 
@@ -257,14 +285,8 @@ class _MyLearningsView extends StatelessWidget {
       child: Column(
         children: [
           TabBar(
-            dividerColor: Colors.transparent,
-            dividerHeight: 0,
-            indicatorColor: AppColors.primary,
+            indicatorColor: context.colors.primary,
             indicatorWeight: 3,
-            indicatorSize: TabBarIndicatorSize.tab,
-            labelColor: isDark ? AppColors.primaryLight : AppColors.primary,
-            unselectedLabelColor: Colors.grey,
-            labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.w700),
             tabs: [
               Tab(text: 'Enrolled Batches (${enrolledClasses.length})'),
               Tab(text: 'Attempted Tests (${attemptedTests.length})'),
@@ -275,7 +297,7 @@ class _MyLearningsView extends StatelessWidget {
               children: [
                 // Enrolled Classes Tab with Pull-To-Refresh
                 RefreshIndicator(
-                  color: AppColors.primary,
+                  color: context.colors.primary,
                   onRefresh: () async {
                     await Future.wait([
                       context.read<ClassesController>().fetchClasses(),
@@ -286,60 +308,37 @@ class _MyLearningsView extends StatelessWidget {
                       ? LayoutBuilder(
                           builder: (context, constraints) => SingleChildScrollView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(24),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.school_outlined, size: 64, color: Colors.grey.shade400),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'No enrolled batches yet.',
-                                        style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Enroll in any live or recorded batch from the Classes tab.',
-                                        textAlign: TextAlign.center,
-                                        style: GoogleFonts.outfit(color: Colors.grey, fontSize: 13),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                            child: SizedBox(
+                              height: constraints.maxHeight,
+                              child: const EmptyState(
+                                icon: Icons.school_outlined,
+                                title: 'No enrolled batches yet.',
+                                message:
+                                    'Enroll in any live or recorded batch from the Classes tab.',
                               ),
                             ),
                           ),
                         )
                       : ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AppSpace.lg),
                           itemCount: enrolledClasses.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 12),
+                          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
                           itemBuilder: (context, index) {
                             final item = enrolledClasses[index];
                             return Card(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                side: BorderSide(
-                                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                                ),
-                              ),
                               child: ListTile(
-                                contentPadding: const EdgeInsets.all(14),
+                                contentPadding: const EdgeInsets.all(AppSpace.md),
                                 leading: CircleAvatar(
-                                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                                  child: const Icon(Icons.play_circle_fill_rounded, color: AppColors.primary),
+                                  backgroundColor: context.palette.primarySoft,
+                                  child: Icon(
+                                    Icons.play_circle_fill_rounded,
+                                    color: context.colors.primary,
+                                  ),
                                 ),
-                                title: Text(
-                                  item.title,
-                                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14),
-                                ),
+                                title: Text(item.title),
                                 subtitle: Text(
                                   '${item.educator.name} • ${item.validity}',
-                                  style: GoogleFonts.outfit(fontSize: 12, color: Colors.grey),
                                 ),
                                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
                                 onTap: () {
@@ -358,7 +357,7 @@ class _MyLearningsView extends StatelessWidget {
 
                 // Attempted Tests Tab with Pull-To-Refresh
                 RefreshIndicator(
-                  color: AppColors.primary,
+                  color: context.colors.primary,
                   onRefresh: () async {
                     await Future.wait([
                       context.read<TestSeriesController>().fetchTestSeries(),
@@ -369,60 +368,34 @@ class _MyLearningsView extends StatelessWidget {
                       ? LayoutBuilder(
                           builder: (context, constraints) => SingleChildScrollView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(24),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.assignment_outlined, size: 64, color: Colors.grey.shade400),
-                                      const SizedBox(height: 16),
-                                      Text(
-                                        'No test history available.',
-                                        style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Take any mock test to analyze your speed, accuracy, and All India Rank.',
-                                        textAlign: TextAlign.center,
-                                        style: GoogleFonts.outfit(color: Colors.grey, fontSize: 13),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                            child: SizedBox(
+                              height: constraints.maxHeight,
+                              child: const EmptyState(
+                                icon: Icons.assignment_outlined,
+                                title: 'No test history available.',
+                                message:
+                                    'Take any mock test to analyze your speed, accuracy, and All India Rank.',
                               ),
                             ),
                           ),
                         )
                       : ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(AppSpace.lg),
                           itemCount: attemptedTests.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: 12),
+                          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
                           itemBuilder: (context, index) {
                             final att = attemptedTests[index];
                             return Card(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                side: BorderSide(
-                                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                                ),
-                              ),
                               child: ListTile(
-                                contentPadding: const EdgeInsets.all(14),
-                                leading: CircleAvatar(
+                                contentPadding: const EdgeInsets.all(AppSpace.md),
+                                leading: const CircleAvatar(
                                   backgroundColor: AppColors.successLight,
-                                  child: const Icon(Icons.quiz_rounded, color: AppColors.success),
+                                  child: Icon(Icons.quiz_rounded, color: AppColors.success),
                                 ),
-                                title: Text(
-                                  att.testTitle,
-                                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14),
-                                ),
+                                title: Text(att.testTitle),
                                 subtitle: Text(
                                   'Score: ${att.totalScore.toInt()}/${att.maxMarks} • Accuracy: ${att.accuracyPercentage}%',
-                                  style: GoogleFonts.outfit(fontSize: 12, color: Colors.grey),
                                 ),
                                 trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
                                 onTap: () {
@@ -454,15 +427,8 @@ class _ProfileView extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(
-          AppStrings.logoutConfirmTitle,
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-        ),
-        content: Text(
-          AppStrings.logoutConfirmMessage,
-          style: GoogleFonts.outfit(fontSize: 14),
-        ),
+        title: Text(AppStrings.logoutConfirmTitle),
+        content: Text(AppStrings.logoutConfirmMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

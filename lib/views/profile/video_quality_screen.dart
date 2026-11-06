@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
+import '../widgets/app_card.dart';
 
 class VideoQualityScreen extends StatefulWidget {
   final String currentQuality;
@@ -18,7 +19,7 @@ class VideoQualityScreen extends StatefulWidget {
 class _VideoQualityScreenState extends State<VideoQualityScreen> {
   late String _selected;
 
-  final List<Map<String, String>> _options = [
+  static const List<Map<String, String>> _options = [
     {
       'title': 'Auto (Recommended)',
       'desc': 'Adjusts automatically based on your network speed (consumes 150 - 600 MB/hr)',
@@ -53,13 +54,11 @@ class _VideoQualityScreenState extends State<VideoQualityScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: Text(
           'Streaming Quality',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          style: context.title.copyWith(fontWeight: FontWeight.bold),
         ),
         actions: [
           IconButton(
@@ -77,134 +76,111 @@ class _VideoQualityScreenState extends State<VideoQualityScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.primary,
+          color: context.colors.primary,
           onRefresh: () async {
             await Future.delayed(const Duration(milliseconds: 350));
             if (mounted) setState(() => _selected = widget.currentQuality);
           },
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpace.xl),
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpace.lg),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(16),
+                color: context.palette.primarySoft,
+                borderRadius: AppRadii.lgAll,
                 border: Border.all(
-                  color: AppColors.primary.withValues(alpha: 0.2),
+                  color: context.colors.primary.withValues(alpha: 0.2),
                 ),
               ),
               child: Row(
                 children: [
                   const Icon(Icons.hd_rounded, color: AppColors.primary, size: 28),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: AppSpace.lg),
                   Expanded(
                     child: Text(
                       'Choose your default video playback resolution across all concept lectures and revision sessions.',
-                      style: GoogleFonts.outfit(
-                        fontSize: 13,
-                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        height: 1.4,
+                      style: context.label.copyWith(
+                        color: context.palette.textPrimary,
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpace.xl),
             Text(
               'Select Quality Level',
-              style: GoogleFonts.outfit(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-              ),
+              style: context.body.copyWith(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpace.md),
             ..._options.map((opt) {
               final isSelected = _selected.contains(opt['value']!.split(' ')[0]);
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isSelected
-                        ? AppColors.primary
-                        : (isDark ? AppColors.borderDark : AppColors.borderLight),
-                    width: isSelected ? 2 : 1,
-                  ),
-                ),
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  leading: Radio<String>(
-                    value: opt['value']!,
-                    // ignore: deprecated_member_use
-                    groupValue: _selected,
-                    activeColor: AppColors.primary,
-                    // ignore: deprecated_member_use
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _selected = val);
-                      }
-                    },
-                  ),
-                  title: Row(
-                    children: [
-                      Text(
-                        opt['title']!,
-                        style: GoogleFonts.outfit(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? AppColors.primary.withValues(alpha: 0.15)
-                              : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          opt['badge']!,
-                          style: GoogleFonts.outfit(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: isSelected ? AppColors.primary : Colors.grey,
+              return Padding(
+                padding: const EdgeInsets.only(bottom: AppSpace.md),
+                child: AppCard(
+                  padding: EdgeInsets.zero,
+                  color: context.palette.surface,
+                  selected: isSelected,
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.lg,
+                      vertical: AppSpace.sm,
+                    ),
+                    leading: Radio<String>(
+                      value: opt['value']!,
+                      // ignore: deprecated_member_use
+                      groupValue: _selected,
+                      activeColor: AppColors.primary,
+                      // ignore: deprecated_member_use
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() => _selected = val);
+                        }
+                      },
+                    ),
+                    title: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            opt['title']!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.body.copyWith(fontWeight: FontWeight.bold),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      opt['desc']!,
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                        height: 1.3,
+                        const SizedBox(width: AppSpace.sm),
+                        AppBadge(
+                          label: opt['badge']!,
+                          color: isSelected
+                              ? context.colors.primary
+                              : context.palette.textSecondary,
+                        ),
+                      ],
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.xs),
+                      child: Text(
+                        opt['desc']!,
+                        style: context.caption,
                       ),
                     ),
+                    onTap: () {
+                      setState(() => _selected = opt['value']!);
+                    },
                   ),
-                  onTap: () {
-                    setState(() => _selected = opt['value']!);
-                  },
                 ),
               );
             }),
-            const SizedBox(height: 24),
+            const SizedBox(height: AppSpace.xl),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: AppRadii.mdAll,
                 ),
               ),
               onPressed: () {
@@ -212,10 +188,7 @@ class _VideoQualityScreenState extends State<VideoQualityScreen> {
               },
               child: Text(
                 'Save Quality Preference',
-                style: GoogleFonts.outfit(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: context.body.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
           ],

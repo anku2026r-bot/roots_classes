@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../controllers/test_series_controller.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../../models/test_series_model.dart';
 import 'test_attempt_screen.dart';
@@ -24,14 +24,13 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final test = widget.test;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
           'Examination Instructions',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          style: context.subtitle.copyWith(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -40,104 +39,103 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(AppSpace.xl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Header Banner
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSpace.xl),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: isDark
+                    colors: context.isDark
                         ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
                         : [AppColors.primary, const Color(0xFF1D4ED8)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: AppRadii.xlAll,
+                  boxShadow: AppShadows.raised(context.isDark),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'ROOTS ALL-INDIA TEST SERIES',
-                      style: GoogleFonts.outfit(
+                      style: context.caption.copyWith(
                         color: const Color(0xFF93C5FD),
-                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.1,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpace.xs),
                     Text(
                       test.title,
-                      style: GoogleFonts.outfit(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: context.title.copyWith(color: Colors.white),
                     ),
-                    const SizedBox(height: 16),
-                    Row(
+                    const SizedBox(height: AppSpace.lg),
+                    Wrap(
+                      spacing: AppSpace.sm,
+                      runSpacing: AppSpace.sm,
                       children: [
                         _buildStatChip(Icons.access_time_rounded, '${test.durationMinutes} Mins'),
-                        const SizedBox(width: 8),
                         _buildStatChip(Icons.help_outline_rounded, '${test.totalQuestions} Questions'),
-                        const SizedBox(width: 8),
                         _buildStatChip(Icons.star_rounded, '${test.totalMarks} Marks'),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpace.xl),
 
-              Text('Marking Scheme & Pattern', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
+              Text('Marking Scheme & Pattern', style: context.subtitle),
+              const SizedBox(height: AppSpace.sm),
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppSpace.lg),
                 decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceDark : Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: isDark ? AppColors.borderDark : Colors.grey.shade200),
+                  color: context.palette.inputFill,
+                  borderRadius: AppRadii.lgAll,
+                  border: Border.all(color: context.palette.border),
                 ),
                 child: Column(
                   children: [
                     _buildRow('Correct Answer', '+4.00 Marks', AppColors.success),
-                    const Divider(height: 16),
+                    const Divider(height: AppSpace.lg),
                     _buildRow('Wrong / Incorrect Answer', '-${test.negativeMarking} Marks', AppColors.error),
-                    const Divider(height: 16),
-                    _buildRow('Unattempted Question', '0.00 Marks', Colors.grey),
-                    const Divider(height: 16),
+                    const Divider(height: AppSpace.lg),
+                    _buildRow('Unattempted Question', '0.00 Marks',
+                        context.palette.textSecondary),
+                    const Divider(height: AppSpace.lg),
                     _buildRow('Passing Criterion', '${test.passingMarks} Marks', AppColors.primary),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpace.xl),
 
-              Text('Important Examination Rules', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
+              Text('Important Examination Rules', style: context.subtitle),
+              const SizedBox(height: AppSpace.sm),
               _buildRule(1, 'Timer will start immediately once you press Begin Examination. The clock does not pause.'),
               _buildRule(2, 'Do NOT switch tabs or minimize the app. Doing so may trigger auto-submission.'),
               _buildRule(3, 'You can mark questions for review and navigate between questions using the Question Palette.'),
               _buildRule(4, 'Your responses are saved in real-time. Click Submit Test Paper only when you have completed all sections.'),
-              const SizedBox(height: 24),
+              const SizedBox(height: AppSpace.xl),
 
               // Agreement Checkbox
               InkWell(
                 onTap: () => setState(() => _agreedToRules = !_agreedToRules),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: AppRadii.mdAll,
                 child: Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpace.md),
                   decoration: BoxDecoration(
                     color: _agreedToRules
                         ? AppColors.primary.withValues(alpha: 0.08)
-                        : (isDark ? AppColors.surfaceDark : Colors.white),
-                    borderRadius: BorderRadius.circular(12),
+                        : context.palette.card,
+                    borderRadius: AppRadii.mdAll,
                     border: Border.all(
-                      color: _agreedToRules ? AppColors.primary : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                      color: _agreedToRules
+                          ? AppColors.primary
+                          : context.palette.border,
                     ),
                   ),
                   child: Row(
@@ -147,18 +145,19 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
                         activeColor: AppColors.primary,
                         onChanged: (v) => setState(() => _agreedToRules = v ?? false),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: AppSpace.sm),
                       Expanded(
                         child: Text(
                           'I have read all examination rules and agree to take the test in strict test environment.',
-                          style: GoogleFonts.outfit(fontSize: 13, fontWeight: FontWeight.w500),
+                          style: context.label
+                              .copyWith(fontWeight: FontWeight.w500),
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: AppSpace.xxl),
 
               // Begin Examination Button
               SizedBox(
@@ -168,23 +167,40 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    shape: RoundedRectangleBorder(borderRadius: AppRadii.lgAll),
                   ),
                   onPressed: _agreedToRules
                       ? () async {
                           final controller = context.read<TestSeriesController>();
-                          await controller.startExam(widget.test);
-                          if (context.mounted) {
-                            AppNavigator.pushReplacement(
-                              context,
-                              const TestAttemptScreen(),
+                          final started = await controller.startExam(widget.test);
+                          if (!context.mounted) return;
+                          // The paper failed to load. Stay here rather than
+                          // pushing the student onto an exam screen that has
+                          // no questions and no way back.
+                          if (!started) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  controller.errorMessage ??
+                                      'Could not load this test paper. Please check your connection and try again.',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                              ),
                             );
+                            return;
                           }
+                          AppNavigator.pushReplacement(
+                            context,
+                            const TestAttemptScreen(),
+                          );
                         }
                       : null,
                   child: Text(
                     'Begin Examination Now →',
-                    style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: context.label.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -197,17 +213,25 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
 
   Widget _buildStatChip(IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xs,
+      ),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AppRadii.smAll,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, color: Colors.white, size: 14),
-          const SizedBox(width: 5),
-          Text(label, style: GoogleFonts.outfit(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
+          const SizedBox(width: AppSpace.xs),
+          Text(
+            label,
+            style: context.caption
+                .copyWith(color: Colors.white, fontWeight: FontWeight.w600)
+                .tabular,
+          ),
         ],
       ),
     );
@@ -217,15 +241,26 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: GoogleFonts.outfit(fontSize: 13)),
-        Text(value, style: GoogleFonts.outfit(fontSize: 13.5, fontWeight: FontWeight.bold, color: valColor)),
+        Expanded(
+          child: Text(
+            label,
+            style: context.label.copyWith(fontWeight: FontWeight.w400),
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Text(
+          value,
+          style: context.label
+              .copyWith(fontWeight: FontWeight.bold, color: valColor)
+              .tabular,
+        ),
       ],
     );
   }
 
   Widget _buildRule(int number, String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: AppSpace.sm),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -239,15 +274,23 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
             child: Center(
               child: Text(
                 '$number',
-                style: GoogleFonts.outfit(fontSize: 11, fontWeight: FontWeight.bold, color: AppColors.primary),
+                style: context.caption
+                    .copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.primary,
+                    )
+                    .tabular,
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpace.md),
           Expanded(
             child: Text(
               text,
-              style: GoogleFonts.outfit(fontSize: 13, height: 1.35),
+              style: context.label.copyWith(
+                fontWeight: FontWeight.w400,
+                height: 1.35,
+              ),
             ),
           ),
         ],

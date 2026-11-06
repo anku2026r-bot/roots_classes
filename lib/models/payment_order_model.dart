@@ -61,7 +61,8 @@ class PaymentVerificationResult {
 
   factory PaymentVerificationResult.fromJson(Map<String, dynamic> json) {
     return PaymentVerificationResult(
-      success: json['success'] as bool? ?? true,
+      // If the server does not say it succeeded, it did not succeed.
+      success: json['success'] as bool? ?? false,
       message: (json['message'] ?? '') as String,
       receiptUrl: json['receiptUrl'] as String?,
     );

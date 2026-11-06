@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/validators.dart';
 
 class PasswordStrengthBar extends StatelessWidget {
@@ -18,7 +18,6 @@ class PasswordStrengthBar extends StatelessWidget {
     }
 
     final strength = Validators.evaluatePassword(password);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     Color color;
     if (strength.score >= 0.8) {
@@ -34,51 +33,51 @@ class PasswordStrengthBar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         // Progress Meter & Label
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Expanded(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: AppRadii.pillAll,
                 child: LinearProgressIndicator(
                   value: strength.score,
                   minHeight: 5,
-                  backgroundColor: isDark ? AppColors.borderDark : AppColors.borderLight,
+                  backgroundColor: context.palette.border,
                   valueColor: AlwaysStoppedAnimation<Color>(color),
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: AppSpace.md),
             Text(
               strength.label,
-              style: GoogleFonts.outfit(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+              style: context.caption.copyWith(
                 color: color,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: AppSpace.sm),
         // Criteria Checklist
         Wrap(
-          spacing: 12,
-          runSpacing: 4,
+          spacing: AppSpace.md,
+          runSpacing: AppSpace.xs,
           children: [
-            _buildCriterionItem('8+ chars', strength.hasMinLength, isDark),
-            _buildCriterionItem('Uppercase (A-Z)', strength.hasUppercase, isDark),
-            _buildCriterionItem('Number (0-9)', strength.hasDigit, isDark),
-            _buildCriterionItem('Special symbol', strength.hasSpecialChar, isDark),
+            _buildCriterionItem(context, '8+ chars', strength.hasMinLength),
+            _buildCriterionItem(context, 'Uppercase (A-Z)', strength.hasUppercase),
+            _buildCriterionItem(context, 'Number (0-9)', strength.hasDigit),
+            _buildCriterionItem(context, 'Special symbol', strength.hasSpecialChar),
           ],
         ),
       ],
     );
   }
 
-  Widget _buildCriterionItem(String label, bool isMet, bool isDark) {
-    final activeColor = isMet ? AppColors.success : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight);
+  Widget _buildCriterionItem(BuildContext context, String label, bool isMet) {
+    final activeColor =
+        isMet ? AppColors.success : context.palette.textSecondary;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -88,13 +87,12 @@ class PasswordStrengthBar extends StatelessWidget {
           size: 13,
           color: activeColor,
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: AppSpace.xs),
         Text(
           label,
-          style: GoogleFonts.outfit(
-            fontSize: 11,
-            fontWeight: isMet ? FontWeight.w600 : FontWeight.normal,
+          style: context.caption.copyWith(
             color: activeColor,
+            fontWeight: isMet ? FontWeight.w600 : FontWeight.w400,
           ),
         ),
       ],

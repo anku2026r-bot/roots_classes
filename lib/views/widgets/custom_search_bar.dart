@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
+/// A search field.
+///
+/// Fill, border, corner and padding come from `inputDecorationTheme` in
+/// app_theme.dart; this widget only adds the magnifier and the clear button.
 class CustomSearchBar extends StatefulWidget {
   final String hintText;
   final ValueChanged<String> onChanged;
@@ -22,53 +25,45 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
   final _controller = TextEditingController();
 
   @override
+  void initState() {
+    super.initState();
+    // The clear button appears and disappears with the text, so this widget
+    // has to rebuild when the text changes. Without this listener the button
+    // only showed up when the parent screen happened to rebuild for some
+    // other reason.
+    _controller.addListener(_onTextChanged);
+  }
+
+  void _onTextChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    _controller.removeListener(_onTextChanged);
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.inputFillDark : AppColors.inputFillLight,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-        ),
-      ),
-      child: TextField(
-        controller: _controller,
-        onChanged: widget.onChanged,
-        style: GoogleFonts.outfit(
-          fontSize: 14,
-          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-        ),
-        decoration: InputDecoration(
-          hintText: widget.hintText,
-          prefixIcon: Icon(
-            Icons.search_rounded,
-            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-            size: 20,
-          ),
-          suffixIcon: _controller.text.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.clear_rounded, size: 18),
-                  onPressed: () {
-                    _controller.clear();
-                    widget.onChanged('');
-                    if (widget.onClear != null) widget.onClear!();
-                    setState(() {});
-                  },
-                )
-              : null,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
+    return TextField(
+      controller: _controller,
+      onChanged: widget.onChanged,
+      style: context.body,
+      decoration: InputDecoration(
+        hintText: widget.hintText,
+        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        suffixIcon: _controller.text.isNotEmpty
+            ? IconButton(
+                icon: const Icon(Icons.clear_rounded, size: 18),
+                onPressed: () {
+                  _controller.clear();
+                  widget.onChanged('');
+                  if (widget.onClear != null) widget.onClear!();
+                },
+              )
+            : null,
       ),
     );
   }

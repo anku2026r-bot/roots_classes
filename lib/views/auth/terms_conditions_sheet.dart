@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
 import '../legal/privacy_policy_screen.dart';
 import '../legal/terms_conditions_screen.dart';
@@ -23,43 +22,42 @@ class TermsConditionsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
     final title = isPrivacyPolicy ? 'Privacy Policy' : 'Terms of Service';
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.78,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        color: palette.surface,
+        borderRadius: AppRadii.sheetTop,
       ),
       child: Column(
         children: [
           // Drag handle
           Center(
             child: Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 8),
+              margin: const EdgeInsets.only(
+                top: AppSpace.md,
+                bottom: AppSpace.sm,
+              ),
               width: 48,
               height: 5,
               decoration: BoxDecoration(
-                color: isDark ? Colors.white24 : Colors.black12,
-                borderRadius: BorderRadius.circular(3),
+                color: palette.border,
+                borderRadius: AppRadii.pillAll,
               ),
             ),
           ),
           // Header
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.xl,
+              vertical: AppSpace.md,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  title,
-                  style: GoogleFonts.outfit(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                  ),
-                ),
+                Text(title, style: context.title),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
                   onPressed: () => Navigator.pop(context),
@@ -71,31 +69,21 @@ class TermsConditionsSheet extends StatelessWidget {
           // Content
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpace.xl),
               child: isPrivacyPolicy
-                  ? _buildPrivacyContent(isDark)
-                  : _buildTermsContent(isDark),
+                  ? _buildPrivacyContent(context)
+                  : _buildTermsContent(context),
             ),
           ),
           // Accept Button
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(AppSpace.lg),
             child: SizedBox(
               width: double.infinity,
               height: 48,
               child: ElevatedButton(
                 onPressed: () => Navigator.pop(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: Text(
-                  'I Understand & Close',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w600),
-                ),
+                child: const Text('I Understand & Close'),
               ),
             ),
           ),
@@ -104,84 +92,78 @@ class TermsConditionsSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildTermsContent(bool isDark) {
+  Widget _buildTermsContent(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader('1. Educational Services', isDark),
+        _buildSectionHeader(context, '1. Educational Services'),
         _buildParagraph(
+          context,
           'Roots Classes provides educational curriculum, mock tests, video lessons, and interactive tutoring. By enrolling and creating an account, you agree to access content solely for non-commercial educational purposes.',
-          isDark,
         ),
-        _buildSectionHeader('2. Account Integrity & Security', isDark),
+        _buildSectionHeader(context, '2. Account Integrity & Security'),
         _buildParagraph(
+          context,
           'You are responsible for maintaining the confidentiality of your login credentials. Sharing accounts or attempting unauthorized access to teacher assessments or protected batches is strictly prohibited.',
-          isDark,
         ),
-        _buildSectionHeader('3. Code of Conduct', isDark),
+        _buildSectionHeader(context, '3. Code of Conduct'),
         _buildParagraph(
+          context,
           'Students and faculty must treat one another with mutual respect in discussion forums, live classrooms, and feedback portals. Any abusive, harassing, or spammy conduct will result in account suspension.',
-          isDark,
         ),
-        _buildSectionHeader('4. Intellectual Property', isDark),
+        _buildSectionHeader(context, '4. Intellectual Property'),
         _buildParagraph(
+          context,
           'All lecture materials, notes, test series, and design assets are the exclusive intellectual property of Roots Classes.',
-          isDark,
         ),
       ],
     );
   }
 
-  Widget _buildPrivacyContent(bool isDark) {
+  Widget _buildPrivacyContent(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildSectionHeader('1. Data We Collect', isDark),
+        _buildSectionHeader(context, '1. Data We Collect'),
         _buildParagraph(
+          context,
           'Roots Classes collects your full name, email address, password hash, device identifiers, and academic progress data to provide a personalized learning journey.',
-          isDark,
         ),
-        _buildSectionHeader('2. How We Use Information', isDark),
+        _buildSectionHeader(context, '2. How We Use Information'),
         _buildParagraph(
+          context,
           'Your information is used strictly to authenticate you, secure your student profile, deliver course updates, and provide academic support.',
-          isDark,
         ),
-        _buildSectionHeader('3. Data Security & Cryptography', isDark),
+        _buildSectionHeader(context, '3. Data Security & Cryptography'),
         _buildParagraph(
+          context,
           'All passwords are salted and cryptographically hashed using standard cryptographic algorithms. Plaintext passwords are never saved or exposed.',
-          isDark,
         ),
-        _buildSectionHeader('4. Third-Party Sharing', isDark),
+        _buildSectionHeader(context, '4. Third-Party Sharing'),
         _buildParagraph(
+          context,
           'We do not sell your personal data to marketing vendors. Academic records remain private between you and your instructors.',
-          isDark,
         ),
       ],
     );
   }
 
-  Widget _buildSectionHeader(String title, bool isDark) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
-      padding: const EdgeInsets.only(top: 14, bottom: 6),
+      padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xs),
       child: Text(
         title,
-        style: GoogleFonts.outfit(
-          fontSize: 15,
-          fontWeight: FontWeight.bold,
-          color: isDark ? AppColors.textPrimaryDark : AppColors.primary,
+        style: context.body.copyWith(
+          fontWeight: FontWeight.w700,
+          color: context.isDark
+              ? context.palette.textPrimary
+              : context.colors.primary,
         ),
       ),
     );
   }
 
-  Widget _buildParagraph(String text, bool isDark) {
-    return Text(
-      text,
-      style: GoogleFonts.outfit(
-        fontSize: 13,
-        height: 1.5,
-        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-      ),
-    );
+  Widget _buildParagraph(BuildContext context, String text) {
+    return Text(text, style: context.bodyMuted);
   }
 }

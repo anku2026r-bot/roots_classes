@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../../core/utils/validators.dart';
 import '../../controllers/auth_controller.dart';
+import '../widgets/app_card.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
@@ -56,11 +57,11 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _currentStep = step);
     _pageController.animateToPage(
       step,
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeInOutCubic,
+      duration: AppMotion.slow,
+      curve: AppMotion.enter,
     );
     if (step == 1) {
-      Future.delayed(const Duration(milliseconds: 380), () {
+      Future.delayed(AppMotion.slow, () {
         if (mounted) {
           _passwordFocusNode.requestFocus();
         }
@@ -96,7 +97,6 @@ class _LoginScreenState extends State<LoginScreen> {
         SnackBar(
           content: Text('Login Successful! Welcome, $name.'),
           backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
         ),
       );
@@ -110,7 +110,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthController>();
 
     return PopScope(
@@ -124,7 +123,10 @@ class _LoginScreenState extends State<LoginScreen> {
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.xl,
+                vertical: AppSpace.xl,
+              ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 440),
                 child: Column(
@@ -132,61 +134,28 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     // Brand Logo
                     const AppLogo(iconSize: 60),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpace.xl),
 
                     // Multi-Step Progress Indicator Header
-                    _buildStepIndicator(isDark),
-                    const SizedBox(height: 24),
+                    _buildStepIndicator(),
+                    const SizedBox(height: AppSpace.xl),
 
                     // Error Banner (if any)
                     if (auth.errorMessage != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.errorLight,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.error_outline_rounded,
-                              color: AppColors.error,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                auth.errorMessage!,
-                                style: GoogleFonts.outfit(
-                                  color: AppColors.error,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              onTap: auth.clearMessages,
-                              child: const Icon(
-                                Icons.close_rounded,
-                                color: AppColors.error,
-                                size: 18,
-                              ),
-                            ),
-                          ],
-                        ),
+                      _ErrorBanner(
+                        message: auth.errorMessage!,
+                        onDismiss: auth.clearMessages,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: AppSpace.lg),
                     ],
 
                     // Multi-Step Content View
                     AnimatedSize(
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeInOut,
+                      duration: AppMotion.normal,
+                      curve: AppMotion.enter,
                       child: _currentStep == 0
-                          ? _buildStepOne(isDark, auth)
-                          : _buildStepTwo(isDark, auth),
+                          ? _buildStepOne(auth)
+                          : _buildStepTwo(auth),
                     ),
                   ],
                 ),
@@ -199,16 +168,13 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // Visual Stepper Header
-  Widget _buildStepIndicator(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? AppColors.borderDark : AppColors.borderLight,
-        ),
+  Widget _buildStepIndicator() {
+    return AppCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
       ),
+      color: context.palette.surface,
       child: Row(
         children: [
           // Step 1 Chip
@@ -217,7 +183,6 @@ class _LoginScreenState extends State<LoginScreen> {
             title: 'Account',
             isActive: _currentStep == 0,
             isCompleted: _currentStep > 0,
-            isDark: isDark,
             onTap: () {
               if (_currentStep > 0) _goToStep(0);
             },
@@ -227,12 +192,12 @@ class _LoginScreenState extends State<LoginScreen> {
           Expanded(
             child: Container(
               height: 2,
-              margin: const EdgeInsets.symmetric(horizontal: 10),
+              margin: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
               decoration: BoxDecoration(
                 color: _currentStep > 0
-                    ? AppColors.primary
-                    : (isDark ? Colors.white12 : Colors.grey.shade300),
-                borderRadius: BorderRadius.circular(2),
+                    ? context.colors.primary
+                    : context.palette.border,
+                borderRadius: AppRadii.pillAll,
               ),
             ),
           ),
@@ -243,7 +208,6 @@ class _LoginScreenState extends State<LoginScreen> {
             title: 'Security',
             isActive: _currentStep == 1,
             isCompleted: false,
-            isDark: isDark,
             onTap: () {
               if (_emailFormKey.currentState?.validate() ?? false) {
                 _goToStep(1);
@@ -260,17 +224,19 @@ class _LoginScreenState extends State<LoginScreen> {
     required String title,
     required bool isActive,
     required bool isCompleted,
-    required bool isDark,
     required VoidCallback onTap,
   }) {
-    final Color activeColor = AppColors.primary;
-    final Color inactiveColor = isDark ? Colors.white38 : Colors.grey.shade500;
+    final palette = context.palette;
+    final activeColor = context.colors.primary;
 
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: AppRadii.pillAll,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.xs,
+          vertical: AppSpace.xxs,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -280,7 +246,7 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: BoxDecoration(
                 color: isCompleted
                     ? AppColors.success
-                    : (isActive ? activeColor : (isDark ? Colors.white10 : Colors.grey.shade200)),
+                    : (isActive ? activeColor : palette.inputFill),
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: isCompleted
@@ -294,25 +260,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
                     : Text(
                         '$stepNumber',
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
+                        style: context.label.copyWith(
+                          fontWeight: FontWeight.w700,
                           color: (isActive || isCompleted)
                               ? Colors.white
-                              : (isDark ? Colors.white70 : Colors.black87),
-                        ),
+                              : palette.textPrimary,
+                        ).tabular,
                       ),
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.sm),
             Text(
               title,
-              style: GoogleFonts.outfit(
-                fontSize: 13,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                color: isActive
-                    ? (isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight)
-                    : inactiveColor,
+              style: context.label.copyWith(
+                fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                color: isActive ? palette.textPrimary : palette.textSecondary,
               ),
             ),
           ],
@@ -322,7 +284,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // Step 1: Account Identifier (Email or Student ID)
-  Widget _buildStepOne(bool isDark, AuthController auth) {
+  Widget _buildStepOne(AuthController auth) {
+    final accent = context.colors.primary;
+
     return Form(
       key: _emailFormKey,
       child: Column(
@@ -332,22 +296,15 @@ class _LoginScreenState extends State<LoginScreen> {
           Text(
             AppStrings.welcomeBack,
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-            ),
+            style: context.headline,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
           Text(
             'Step 1 of 2: Enter your registered email address or student account.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              fontSize: 13.5,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-            ),
+            style: context.bodyMuted,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xl),
 
           // Quick account chip if remembered
           if (auth.rememberedEmail.isNotEmpty && _emailController.text != auth.rememberedEmail) ...[
@@ -357,42 +314,43 @@ class _LoginScreenState extends State<LoginScreen> {
                   _emailController.text = auth.rememberedEmail;
                 });
               },
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: AppRadii.mdAll,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.md,
+                ),
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
+                  color: accent.withValues(alpha: 0.08),
+                  borderRadius: AppRadii.mdAll,
+                  border: Border.all(color: accent.withValues(alpha: 0.2)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.history_rounded, size: 18, color: AppColors.primary),
-                    const SizedBox(width: 8),
+                    Icon(Icons.history_rounded, size: 18, color: accent),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Text(
                         'Recent: ${auth.rememberedEmail}',
-                        style: GoogleFonts.outfit(
-                          fontSize: 12.5,
+                        style: context.caption.copyWith(
+                          color: accent,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.primary,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     Text(
                       'Use',
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
+                      style: context.caption.copyWith(
+                        color: accent,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: AppSpace.lg),
           ],
 
           // Email Field
@@ -406,27 +364,21 @@ class _LoginScreenState extends State<LoginScreen> {
             validator: Validators.validateEmail,
             onSubmitted: (_) => _handleContinueToPassword(),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpace.xl),
 
           // Next Step Button
           CustomButton(
             text: 'Continue to Password →',
             onPressed: _handleContinueToPassword,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xl),
 
           // Sign Up Navigation Link
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                AppStrings.noAccountPrompt,
-                style: GoogleFonts.outfit(
-                  fontSize: 14,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                ),
-              ),
-              const SizedBox(width: 6),
+              Text(AppStrings.noAccountPrompt, style: context.bodyMuted),
+              const SizedBox(width: AppSpace.xs),
               GestureDetector(
                 onTap: () {
                   auth.clearMessages();
@@ -437,10 +389,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 },
                 child: Text(
                   AppStrings.signUpNow,
-                  style: GoogleFonts.outfit(
-                    fontSize: 14,
+                  style: context.body.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: isDark ? AppColors.primaryLight : AppColors.primary,
+                    color: accent,
                   ),
                 ),
               ),
@@ -452,8 +403,9 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // Step 2: Security & Password Verification
-  Widget _buildStepTwo(bool isDark, AuthController auth) {
+  Widget _buildStepTwo(AuthController auth) {
     final emailText = _emailController.text.trim();
+    final accent = context.colors.primary;
 
     return Form(
       key: _passwordFormKey,
@@ -461,49 +413,38 @@ class _LoginScreenState extends State<LoginScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Account Badge Chip
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isDark ? AppColors.borderDark : AppColors.borderLight,
-              ),
+          AppCard(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: AppSpace.md,
             ),
+            color: context.palette.surface,
             child: Row(
               children: [
                 CircleAvatar(
                   radius: 18,
-                  backgroundColor: AppColors.primary,
+                  backgroundColor: accent,
                   child: Text(
                     emailText.isNotEmpty ? emailText[0].toUpperCase() : 'S',
-                    style: GoogleFonts.outfit(
-                      fontWeight: FontWeight.bold,
+                    style: context.label.copyWith(
+                      fontWeight: FontWeight.w700,
                       color: Colors.white,
-                      fontSize: 14,
                     ),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         emailText,
-                        style: GoogleFonts.outfit(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                        ),
+                        style: context.label.copyWith(fontWeight: FontWeight.w700),
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         'Roots Classes Student Account',
-                        style: GoogleFonts.outfit(
-                          fontSize: 11,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                        ),
+                        style: context.caption,
                       ),
                     ],
                   ),
@@ -511,13 +452,12 @@ class _LoginScreenState extends State<LoginScreen> {
                 TextButton.icon(
                   onPressed: () => _goToStep(0),
                   icon: const Icon(Icons.edit_rounded, size: 14),
-                  label: Text(
-                    'Change',
-                    style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
+                  label: const Text('Change'),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.sm,
+                      vertical: AppSpace.xs,
+                    ),
                     minimumSize: Size.zero,
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
@@ -525,28 +465,21 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpace.xl),
 
           // Password Step Header
           Text(
             'Enter Your Password',
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-            ),
+            style: context.title,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: AppSpace.xs),
           Text(
             'Step 2 of 2: Confirm your security password to log in.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              fontSize: 13,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-            ),
+            style: context.bodyMuted,
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: AppSpace.xl),
 
           // Password Field
           CustomTextField(
@@ -560,7 +493,7 @@ class _LoginScreenState extends State<LoginScreen> {
             validator: Validators.validateLoginPassword,
             onSubmitted: (_) => _handleLogin(),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.md),
 
           // Remember Me & Forgot Password Row
           Row(
@@ -576,16 +509,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       height: 24,
                       child: Checkbox(
                         value: auth.rememberMe,
-                        activeColor: AppColors.primary,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(5),
-                        ),
                         onChanged: (val) {
                           auth.setRememberMe(val ?? false);
                         },
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     Flexible(
                       child: GestureDetector(
                         onTap: () {
@@ -594,9 +523,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Text(
                           AppStrings.rememberMe,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.outfit(
-                            fontSize: 13,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                          style: context.label.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: context.palette.textSecondary,
                           ),
                         ),
                       ),
@@ -604,7 +533,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpace.sm),
 
               // Forgot Password Link
               Flexible(
@@ -624,17 +553,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Text(
                     AppStrings.forgotPassword,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.outfit(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? AppColors.primaryLight : AppColors.primary,
-                    ),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: AppSpace.xl),
 
           // Action Buttons: Back + Sign In
           Row(
@@ -642,21 +566,9 @@ class _LoginScreenState extends State<LoginScreen> {
               OutlinedButton.icon(
                 onPressed: () => _goToStep(0),
                 icon: const Icon(Icons.arrow_back_rounded, size: 18),
-                label: Text(
-                  'Back',
-                  style: GoogleFonts.outfit(fontWeight: FontWeight.w600),
-                ),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  side: BorderSide(
-                    color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                  ),
-                ),
+                label: const Text('Back'),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpace.md),
               Expanded(
                 child: CustomButton(
                   text: AppStrings.loginButton,
@@ -666,7 +578,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpace.xl),
 
           // Switch Account Option
           Center(
@@ -675,14 +587,55 @@ class _LoginScreenState extends State<LoginScreen> {
                 _passwordController.clear();
                 _goToStep(0);
               },
-              child: Text(
-                'Log in with a different account',
-                style: GoogleFonts.outfit(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: isDark ? AppColors.primaryLight : AppColors.primary,
-                ),
+              child: const Text('Log in with a different account'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The red strip that shows what went wrong with a sign-in attempt.
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onDismiss;
+
+  const _ErrorBanner({required this.message, required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: context.isDark ? 0.16 : 0.08),
+        borderRadius: AppRadii.mdAll,
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.error,
+            size: 20,
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: context.label.copyWith(
+                color: AppColors.error,
+                fontWeight: FontWeight.w500,
               ),
+            ),
+          ),
+          InkWell(
+            onTap: onDismiss,
+            child: const Icon(
+              Icons.close_rounded,
+              color: AppColors.error,
+              size: 18,
             ),
           ),
         ],

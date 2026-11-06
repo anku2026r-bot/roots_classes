@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
+/// A labelled text field.
+///
+/// Fill, border, corner, padding, hint and error styling all come from
+/// `inputDecorationTheme` in app_theme.dart. This widget only adds the label
+/// above the field and the show/hide password toggle.
 class CustomTextField extends StatefulWidget {
   final String label;
   final String hint;
@@ -41,22 +45,11 @@ class _CustomTextFieldState extends State<CustomTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Label
-        Text(
-          widget.label,
-          style: GoogleFonts.outfit(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-          ),
-        ),
-        const SizedBox(height: 7),
-        // TextFormField
+        Text(widget.label, style: context.label),
+        const SizedBox(height: AppSpace.sm),
         TextFormField(
           controller: widget.controller,
           focusNode: widget.focusNode,
@@ -67,22 +60,23 @@ class _CustomTextFieldState extends State<CustomTextField> {
           enabled: widget.enabled,
           onChanged: widget.onChanged,
           onFieldSubmitted: widget.onSubmitted,
-          style: GoogleFonts.outfit(
-            fontSize: 15,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-          ),
+          style: context.body,
           decoration: InputDecoration(
             hintText: widget.hint,
+            // The leading icon keeps the brand blue. It was the one piece of
+            // colour on every form field, and letting it fall back to the
+            // grey iconTheme made login and sign-up look unbranded.
             prefixIcon: Icon(
               widget.prefixIcon,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.primary,
               size: 20,
+              color: context.colors.primary,
             ),
             suffixIcon: widget.isPassword
                 ? IconButton(
                     icon: Icon(
-                      _obscureText ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
+                      _obscureText
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
                       size: 20,
                     ),
                     onPressed: () {

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import 'bouncing_pressable.dart';
 
+/// The app's primary button.
+///
+/// Colour, padding, height, corner and label style all come from
+/// `elevatedButtonTheme` in app_theme.dart - this widget only adds the press
+/// bounce, the loading spinner and the optional leading icon.
 class CustomButton extends StatelessWidget {
   final String text;
   final VoidCallback? onPressed;
@@ -24,7 +28,7 @@ class CustomButton extends StatelessWidget {
     this.backgroundColor,
     this.textColor,
     this.height = 52,
-    this.borderRadius = 14,
+    this.borderRadius = AppRadii.md,
   });
 
   @override
@@ -33,16 +37,14 @@ class CustomButton extends StatelessWidget {
 
     final child = ElevatedButton(
       onPressed: isEnabled ? onPressed : null,
+      // Only the caller's own overrides are set here; everything left null
+      // falls through to the theme.
       style: ElevatedButton.styleFrom(
-        backgroundColor: backgroundColor ?? AppColors.primary,
-        foregroundColor: textColor ?? Colors.white,
-        disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.4),
-        disabledForegroundColor: Colors.white.withValues(alpha: 0.7),
-        elevation: isEnabled ? 2 : 0,
+        backgroundColor: backgroundColor,
+        foregroundColor: textColor,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(borderRadius),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
       ),
       child: isLoading
           ? const SizedBox(
@@ -59,16 +61,9 @@ class CustomButton extends StatelessWidget {
               children: [
                 if (icon != null) ...[
                   Icon(icon, size: 18),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: AppSpace.sm),
                 ],
-                Text(
-                  text,
-                  style: GoogleFonts.outfit(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                  ),
-                ),
+                Text(text),
               ],
             ),
     );

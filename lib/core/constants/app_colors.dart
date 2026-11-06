@@ -40,7 +40,10 @@ class AppColors {
   static const Color successLight = Color(0xFFD1FAE5);
   static const Color warning = Color(0xFFF59E0B);
   static const Color warningLight = Color(0xFFFEF3C7);
-  static const Color error = Color(0xFFFB0500);
+  /// Deliberately NOT the brand crimson (#FB0500). When the error colour and
+  /// the brand accent are the same red, a validation error reads as a brand
+  /// flourish and a brand flourish reads as a warning.
+  static const Color error = Color(0xFFDC2626);
   static const Color errorLight = Color(0xFFFEE2E2);
   static const Color info = Color(0xFF0078FF);
 

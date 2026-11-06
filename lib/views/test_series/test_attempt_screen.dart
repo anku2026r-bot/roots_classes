@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../controllers/test_series_controller.dart';
+import '../../models/question_model.dart';
 import 'test_result_screen.dart';
 
 class TestAttemptScreen extends StatelessWidget {
@@ -26,10 +27,9 @@ class TestAttemptScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Submit Test Paper?',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          style: ctx.title.copyWith(fontWeight: FontWeight.bold),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -37,13 +37,13 @@ class TestAttemptScreen extends StatelessWidget {
           children: [
             Text(
               'Are you sure you want to finish the examination? You will not be able to change your answers.',
-              style: GoogleFonts.outfit(fontSize: 13, height: 1.4),
+              style: ctx.label.copyWith(fontWeight: FontWeight.w400, height: 1.4),
             ),
-            const SizedBox(height: 14),
-            _buildSummaryRow('Total Questions:', '$totalQ'),
-            _buildSummaryRow('Answered:', '$answered', color: AppColors.success),
-            _buildSummaryRow('Marked for Review:', '$marked', color: AppColors.warning),
-            _buildSummaryRow('Unattempted:', '$unattempted', color: AppColors.error),
+            const SizedBox(height: AppSpace.md),
+            _buildSummaryRow(ctx, 'Total Questions:', '$totalQ'),
+            _buildSummaryRow(ctx, 'Answered:', '$answered', color: AppColors.success),
+            _buildSummaryRow(ctx, 'Marked for Review:', '$marked', color: AppColors.warning),
+            _buildSummaryRow(ctx, 'Unattempted:', '$unattempted', color: AppColors.error),
           ],
         ),
         actions: [
@@ -73,20 +73,29 @@ class TestAttemptScreen extends StatelessWidget {
     );
   }
 
-  static Widget _buildSummaryRow(String label, String value, {Color? color}) {
+  static Widget _buildSummaryRow(
+    BuildContext context,
+    String label,
+    String value, {
+    Color? color,
+  }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: GoogleFonts.outfit(fontSize: 13)),
+          Expanded(
+            child: Text(
+              label,
+              style: context.label.copyWith(fontWeight: FontWeight.w400),
+            ),
+          ),
+          const SizedBox(width: AppSpace.sm),
           Text(
             value,
-            style: GoogleFonts.outfit(
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
-              color: color,
-            ),
+            style: context.label
+                .copyWith(fontWeight: FontWeight.bold, color: color)
+                .tabular,
           ),
         ],
       ),
@@ -95,21 +104,44 @@ class TestAttemptScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final controller = context.watch<TestSeriesController>();
-    final currentQ = controller.currentQuestion;
-    final questions = controller.activeQuestions;
-    final activeTest = controller.activeTest;
+    // No `watch` here. A watch rebuilt this whole screen - question text, all
+    // four option tiles and the palette grid - on every controller notify,
+    // which includes every single answer tap. Each value below is selected on
+    // its own instead, and the countdown is not read here at all.
+    //
+    // Every select runs before the early return, so the same dependencies are
+    // registered on every build.
+    final examTitle = context.select<TestSeriesController, String?>(
+      (c) => c.activeTest?.title,
+    );
+    // QuestionModel has no custom ==, so this compares by identity. The
+    // question list is only ever replaced wholesale in startExam, so identity
+    // is exactly the right test: a new question means a real rebuild.
+    final currentQ = context.select<TestSeriesController, QuestionModel?>(
+      (c) => c.currentQuestion,
+    );
+    final questionCount = context.select<TestSeriesController, int>(
+      (c) => c.activeQuestions.length,
+    );
+    final currentIndex = context.select<TestSeriesController, int>(
+      (c) => c.currentQuestionIndex,
+    );
 
-    if (currentQ == null || questions.isEmpty) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+    final controller = context.read<TestSeriesController>();
+
+    if (currentQ == null || questionCount == 0) {
+      // Always give this branch an app bar. Without one a failed paper fetch
+      // left the student on a bare spinner with no way back.
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(
+            examTitle ?? 'CBT Examination',
+            style: context.subtitle,
+          ),
+        ),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
-
-    final currentIndex = controller.currentQuestionIndex;
-    final selectedOption = controller.userAnswers[currentQ.id];
-    final isMarked = controller.markedForReview.contains(currentQ.id);
 
     return PopScope(
       canPop: false,
@@ -121,45 +153,60 @@ class TestAttemptScreen extends StatelessWidget {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          backgroundColor: isDark ? AppColors.surfaceDark : AppColors.surfaceLight,
           elevation: 1,
           title: Text(
-            activeTest?.title ?? 'CBT Examination',
-            style: GoogleFonts.outfit(fontSize: 15, fontWeight: FontWeight.bold),
+            examTitle ?? 'CBT Examination',
+            style: context.subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
           actions: [
-            // Timer Badge
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: controller.remainingTimeSeconds < 300
-                    ? AppColors.errorLight
-                    : AppColors.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.timer_rounded,
-                    size: 16,
-                    color: controller.remainingTimeSeconds < 300
-                        ? AppColors.error
-                        : AppColors.primary,
+            // Timer Badge.
+            //
+            // The countdown lives on its own ValueNotifier, so this badge - and
+            // nothing else - rebuilds once a second.
+            ValueListenableBuilder<int>(
+              valueListenable: controller.remainingTime,
+              builder: (context, remainingSeconds, _) {
+                final isTimeLow = remainingSeconds < 300;
+
+                return Container(
+                  margin: const EdgeInsets.symmetric(vertical: AppSpace.sm),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.md,
+                    vertical: AppSpace.xs,
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _formatTime(controller.remainingTimeSeconds),
-                    style: GoogleFonts.outfit(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: controller.remainingTimeSeconds < 300
-                          ? AppColors.error
-                          : AppColors.primary,
-                    ),
+                  decoration: BoxDecoration(
+                    color: isTimeLow
+                        ? AppColors.errorLight
+                        : AppColors.primary.withValues(alpha: 0.1),
+                    borderRadius: AppRadii.lgAll,
                   ),
-                ],
-              ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.timer_rounded,
+                        size: 16,
+                        color: isTimeLow ? AppColors.error : AppColors.primary,
+                      ),
+                      const SizedBox(width: AppSpace.xs),
+                      Text(
+                        _formatTime(remainingSeconds),
+                        // Tabular figures: the countdown must not jiggle as the
+                        // digits tick over.
+                        style: context.label
+                            .copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: isTimeLow
+                                  ? AppColors.error
+                                  : AppColors.primary,
+                            )
+                            .tabular,
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             // Question Palette Drawer button
             Builder(
@@ -171,46 +218,59 @@ class TestAttemptScreen extends StatelessWidget {
             ),
           ],
         ),
-        endDrawer: _buildPaletteDrawer(context, controller, isDark),
+        // A const widget, so the palette grid is only built when the drawer is
+        // actually opened. A closed DrawerController does not build its child.
+        endDrawer: const _QuestionPaletteDrawer(),
         body: Column(
           children: [
             // Question Header Bar
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-              color: isDark ? Colors.white10 : Colors.grey.shade100,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.xl,
+                vertical: AppSpace.md,
+              ),
+              color: context.palette.inputFill,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Question ${currentIndex + 1} of ${questions.length}',
-                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 14),
+                    'Question ${currentIndex + 1} of $questionCount',
+                    style: context.label
+                        .copyWith(fontWeight: FontWeight.bold)
+                        .tabular,
                   ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      currentQ.section,
-                      style: GoogleFonts.outfit(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
+                  const SizedBox(width: AppSpace.sm),
+                  // A long section name must shrink rather than overflow.
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.sm,
+                        vertical: AppSpace.xxs,
                       ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Text(
-                        '+${currentQ.marksPositive.toInt()} / -${currentQ.marksNegative.toInt()}',
-                        style: GoogleFonts.outfit(
-                          fontSize: 12,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.1),
+                        borderRadius: AppRadii.smAll,
+                      ),
+                      child: Text(
+                        currentQ.section,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.caption.copyWith(
                           fontWeight: FontWeight.w600,
-                          color: AppColors.success,
+                          color: AppColors.primary,
                         ),
                       ),
-                    ],
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Text(
+                    '+${currentQ.marksPositive.toInt()} / -${currentQ.marksNegative.toInt()}',
+                    style: context.caption
+                        .copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.success,
+                        )
+                        .tabular,
                   ),
                 ],
               ),
@@ -219,113 +279,145 @@ class TestAttemptScreen extends StatelessWidget {
             // Question Content & Options
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(AppSpace.xl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Question Text
                     Text(
                       currentQ.questionText,
-                      style: GoogleFonts.outfit(
+                      style: context.body.copyWith(
                         fontSize: 16,
                         height: 1.5,
                         fontWeight: FontWeight.w500,
-                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpace.xl),
 
-                    // Options List
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: currentQ.options.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 12),
-                      itemBuilder: (context, optIdx) {
-                        final option = currentQ.options[optIdx];
-                        final isSelected = selectedOption == optIdx;
+                    // Options List.
+                    //
+                    // Selected option only: tapping an answer repaints these
+                    // four tiles and nothing else on the screen.
+                    Selector<TestSeriesController, int?>(
+                      selector: (_, c) => c.userAnswers[currentQ.id],
+                      builder: (context, selectedOption, _) {
+                        return ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: currentQ.options.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: AppSpace.md),
+                          itemBuilder: (context, optIdx) {
+                            final option = currentQ.options[optIdx];
+                            final isSelected = selectedOption == optIdx;
 
-                        return InkWell(
-                          onTap: () {
-                            controller.selectAnswer(currentQ.id, optIdx);
-                          },
-                          borderRadius: BorderRadius.circular(14),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 150),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? AppColors.primary.withValues(alpha: 0.08)
-                                  : (isDark ? AppColors.surfaceDark : Colors.white),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isSelected
-                                    ? AppColors.primary
-                                    : (isDark ? AppColors.borderDark : AppColors.borderLight),
-                                width: isSelected ? 2 : 1,
+                            return InkWell(
+                              onTap: () {
+                                controller.selectAnswer(currentQ.id, optIdx);
+                              },
+                              borderRadius: AppRadii.mdAll,
+                              child: AnimatedContainer(
+                                duration: AppMotion.fast,
+                                curve: AppMotion.enter,
+                                padding: const EdgeInsets.all(AppSpace.md),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? AppColors.primary.withValues(alpha: 0.08)
+                                      : context.palette.card,
+                                  borderRadius: AppRadii.mdAll,
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppColors.primary
+                                        : context.palette.border,
+                                    width: isSelected ? 2 : 1,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 14,
+                                      backgroundColor: isSelected
+                                          ? AppColors.primary
+                                          : context.palette.inputFill,
+                                      child: Text(
+                                        option.label,
+                                        style: context.caption.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : context.palette.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpace.md),
+                                    Expanded(
+                                      child: Text(
+                                        option.text,
+                                        style: context.label.copyWith(
+                                          fontWeight: isSelected
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: isSelected
-                                      ? AppColors.primary
-                                      : (isDark ? Colors.white12 : Colors.grey.shade200),
-                                  child: Text(
-                                    option.label,
-                                    style: GoogleFonts.outfit(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                      color: isSelected ? Colors.white : Colors.black87,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    option.text,
-                                    style: GoogleFonts.outfit(
-                                      fontSize: 14,
-                                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                            );
+                          },
                         );
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.lg),
 
-                    // Clear Response & Review Actions
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        if (selectedOption != null)
-                          TextButton.icon(
-                            onPressed: () => controller.clearAnswer(currentQ.id),
-                            icon: const Icon(Icons.clear_rounded, size: 16),
-                            label: const Text('Clear Response'),
-                          )
-                        else
-                          const SizedBox.shrink(),
-                        TextButton.icon(
-                          onPressed: () => controller.toggleMarkForReview(currentQ.id),
-                          icon: Icon(
-                            isMarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                            color: isMarked ? AppColors.warning : null,
-                            size: 18,
-                          ),
-                          label: Text(
-                            isMarked ? 'Marked for Review' : 'Mark for Review',
-                            style: GoogleFonts.outfit(
-                              color: isMarked ? AppColors.warning : null,
+                    // Clear Response & Review Actions.
+                    //
+                    // Two booleans with working ==, so this row rebuilds only
+                    // when the answer appears or disappears and when the review
+                    // flag flips.
+                    Selector<TestSeriesController,
+                        ({bool hasAnswer, bool isMarked})>(
+                      selector: (_, c) => (
+                        hasAnswer: c.userAnswers.containsKey(currentQ.id),
+                        isMarked: c.markedForReview.contains(currentQ.id),
+                      ),
+                      builder: (context, flags, _) {
+                        final isMarked = flags.isMarked;
+
+                        return Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (flags.hasAnswer)
+                              TextButton.icon(
+                                onPressed: () =>
+                                    controller.clearAnswer(currentQ.id),
+                                icon: const Icon(Icons.clear_rounded, size: 16),
+                                label: const Text('Clear Response'),
+                              )
+                            else
+                              const SizedBox.shrink(),
+                            TextButton.icon(
+                              onPressed: () =>
+                                  controller.toggleMarkForReview(currentQ.id),
+                              icon: Icon(
+                                isMarked
+                                    ? Icons.bookmark_rounded
+                                    : Icons.bookmark_border_rounded,
+                                color: isMarked ? AppColors.warning : null,
+                                size: 18,
+                              ),
+                              label: Text(
+                                isMarked
+                                    ? 'Marked for Review'
+                                    : 'Mark for Review',
+                                style: context.label.copyWith(
+                                  color: isMarked ? AppColors.warning : null,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -334,48 +426,93 @@ class TestAttemptScreen extends StatelessWidget {
 
             // Bottom Navigation Footer
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.md,
+              ),
               decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceDark : Colors.white,
+                color: context.palette.surface,
                 border: Border(
-                  top: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
+                  top: BorderSide(color: context.palette.border),
                 ),
               ),
               child: SafeArea(
                 child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    // Previous Button
-                    OutlinedButton(
-                      onPressed: currentIndex > 0 ? () => controller.previousQuestion() : null,
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    // Previous Button - each button takes an equal share, so
+                    // three of them cannot overflow a narrow phone.
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: currentIndex > 0
+                            ? () => controller.previousQuestion()
+                            : null,
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.sm,
+                            vertical: AppSpace.md,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.smAll,
+                          ),
+                        ),
+                        child: const Text(
+                          'Previous',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      child: const Text('Previous'),
                     ),
+                    const SizedBox(width: AppSpace.sm),
 
                     // Submit Test Button
-                    ElevatedButton(
-                      onPressed: () => _showSubmitConfirmation(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => _showSubmitConfirmation(context),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.accent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.sm,
+                            vertical: AppSpace.md,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.smAll,
+                          ),
+                        ),
+                        child: const Text(
+                          'Submit Paper',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      child: const Text('Submit Paper'),
                     ),
+                    const SizedBox(width: AppSpace.sm),
 
                     // Next / Save & Next Button
-                    ElevatedButton(
-                      onPressed: currentIndex < questions.length - 1
-                          ? () => controller.nextQuestion()
-                          : () => _showSubmitConfirmation(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: currentIndex < questionCount - 1
+                            ? () => controller.nextQuestion()
+                            : () => _showSubmitConfirmation(context),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.sm,
+                            vertical: AppSpace.md,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.smAll,
+                          ),
+                        ),
+                        child: Text(
+                          currentIndex < questionCount - 1
+                              ? 'Save & Next'
+                              : 'Finish',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      child: Text(currentIndex < questions.length - 1 ? 'Save & Next' : 'Finish'),
                     ),
                   ],
                 ),
@@ -386,40 +523,60 @@ class TestAttemptScreen extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildPaletteDrawer(
-    BuildContext context,
-    TestSeriesController controller,
-    bool isDark,
-  ) {
+/// The question navigation palette, in the end drawer.
+///
+/// This is its own widget so that Scaffold holds a `const` instance of it and
+/// the grid inside is built only while the drawer is open. It used to be a
+/// method call in the exam screen's build, so the whole grid - one tile per
+/// question in the paper - was rebuilt behind a shut drawer on every rebuild of
+/// the screen.
+class _QuestionPaletteDrawer extends StatelessWidget {
+  const _QuestionPaletteDrawer();
+
+  @override
+  Widget build(BuildContext context) {
+    // A watch is right here: this build only runs while the drawer is open, and
+    // then it does need the answer and review state for every question.
+    final controller = context.watch<TestSeriesController>();
     final questions = controller.activeQuestions;
 
     return Drawer(
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.lg),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Question Navigation Palette',
-                style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
+              Text('Question Navigation Palette', style: context.subtitle),
+              const SizedBox(height: AppSpace.md),
               // Legend
               Wrap(
-                spacing: 12,
-                runSpacing: 6,
+                spacing: AppSpace.md,
+                runSpacing: AppSpace.xs,
                 children: [
-                  _buildLegendItem('Answered', AppColors.success),
-                  _buildLegendItem('Review', AppColors.warning),
-                  _buildLegendItem('Not Visited', Colors.grey.shade400),
+                  const _LegendItem(
+                    label: 'Answered',
+                    color: AppColors.success,
+                  ),
+                  const _LegendItem(
+                    label: 'Review',
+                    color: AppColors.warning,
+                  ),
+                  _LegendItem(
+                    label: 'Not Visited',
+                    color: context.palette.border,
+                  ),
                 ],
               ),
-              const Divider(height: 24),
+              const Divider(height: AppSpace.xl),
               // Grid of question numbers
               Expanded(
                 child: GridView.builder(
+                  // Four rows of tiles either side of the viewport, so dragging
+                  // the palette of a long paper does not build as it scrolls.
+                  cacheExtent: 240,
                   gridDelegate: const SliverSimpleGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 5,
                   ),
@@ -430,8 +587,8 @@ class TestAttemptScreen extends StatelessWidget {
                     final isMarked = controller.markedForReview.contains(q.id);
                     final isCurrent = controller.currentQuestionIndex == idx;
 
-                    Color bg = Colors.grey.shade300;
-                    Color fg = Colors.black87;
+                    Color bg = context.palette.inputFill;
+                    Color fg = context.palette.textPrimary;
 
                     if (isAnswered) {
                       bg = AppColors.success;
@@ -447,10 +604,10 @@ class TestAttemptScreen extends StatelessWidget {
                         Navigator.pop(context);
                       },
                       child: Container(
-                        margin: const EdgeInsets.all(4),
+                        margin: const EdgeInsets.all(AppSpace.xs),
                         decoration: BoxDecoration(
                           color: bg,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: AppRadii.smAll,
                           border: isCurrent
                               ? Border.all(color: AppColors.primary, width: 2.5)
                               : null,
@@ -458,10 +615,12 @@ class TestAttemptScreen extends StatelessWidget {
                         child: Center(
                           child: Text(
                             '${idx + 1}',
-                            style: GoogleFonts.outfit(
-                              fontWeight: FontWeight.bold,
-                              color: fg,
-                            ),
+                            style: context.label
+                                .copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: fg,
+                                )
+                                .tabular,
                           ),
                         ),
                       ),
@@ -475,14 +634,23 @@ class TestAttemptScreen extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildLegendItem(String label, Color color) {
+/// One dot and label in the palette legend.
+class _LegendItem extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const _LegendItem({required this.label, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         CircleAvatar(radius: 5, backgroundColor: color),
-        const SizedBox(width: 4),
-        Text(label, style: GoogleFonts.outfit(fontSize: 11)),
+        const SizedBox(width: AppSpace.xs),
+        Text(label, style: context.caption),
       ],
     );
   }

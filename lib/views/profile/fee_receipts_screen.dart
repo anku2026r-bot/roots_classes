@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
+import '../widgets/app_card.dart';
 
 class FeeReceiptsScreen extends StatelessWidget {
   const FeeReceiptsScreen({super.key});
 
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final receipts = [
+  /// The three sample invoices. Built once at compile time now rather than
+  /// rebuilt on every frame of a pull-to-refresh.
+  static const List<Map<String, String>> _receipts = [
       {
         'title': 'JEE Main & Advanced 2026 Batch',
         'invoiceNo': 'RC-INV-2025-01',
@@ -35,13 +34,15 @@ class FeeReceiptsScreen extends StatelessWidget {
         'status': 'Paid',
         'mode': 'Offline Center Cash',
       },
-    ];
+  ];
 
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(
           'Enrolled Course Fee Receipts',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          style: context.title.copyWith(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -62,70 +63,54 @@ class FeeReceiptsScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.primary,
+          color: context.colors.primary,
           onRefresh: () async {
             await Future.delayed(const Duration(milliseconds: 350));
           },
           child: ListView.separated(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
-          itemCount: receipts.length,
-          separatorBuilder: (context, index) => const SizedBox(height: 14),
+            padding: const EdgeInsets.all(AppSpace.xl),
+          itemCount: _receipts.length,
+          separatorBuilder: (context, index) => const SizedBox(height: AppSpace.lg),
           itemBuilder: (context, index) {
-            final r = receipts[index];
-            return Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceDark : Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                ),
-              ),
+            final r = _receipts[index];
+            return AppCard(
+              padding: const EdgeInsets.all(AppSpace.lg),
+              radius: AppRadii.xl,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'PAYMENT VERIFIED',
-                          style: GoogleFonts.outfit(
-                            color: Colors.green,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 10.5,
-                          ),
-                        ),
+                      const AppBadge(
+                        label: 'PAYMENT VERIFIED',
+                        color: AppColors.success,
                       ),
                       Text(
                         r['amount']!,
-                        style: GoogleFonts.outfit(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
+                        style: context.subtitle
+                            .copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: context.colors.primary,
+                            )
+                            .tabular,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpace.md),
                   Text(
                     r['title']!,
-                    style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+                    style: context.body.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: AppSpace.sm),
                   Text(
                     'Invoice #${r['invoiceNo']} • Paid on ${r['date']} via ${r['mode']}',
-                    style: GoogleFonts.outfit(fontSize: 12.5, color: Colors.grey),
+                    style: context.caption.tabular,
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpace.lg),
                   const Divider(height: 1),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpace.md),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -133,13 +118,16 @@ class FeeReceiptsScreen extends StatelessWidget {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primary,
                           side: const BorderSide(color: AppColors.primary),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: AppRadii.smAll),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.lg,
+                            vertical: AppSpace.sm,
+                          ),
                         ),
                         icon: const Icon(Icons.download_rounded, size: 16),
                         label: Text(
                           'Download PDF Invoice',
-                          style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
+                          style: context.caption.copyWith(fontWeight: FontWeight.bold),
                         ),
                         onPressed: () {
                           ScaffoldMessenger.of(context).showSnackBar(

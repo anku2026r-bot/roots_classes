@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../../models/educational_video_model.dart';
+import '../widgets/app_card.dart';
 
 class VideoLectureScreen extends StatefulWidget {
   final EducationalVideoModel video;
@@ -79,7 +80,6 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final totalSec = _currentVideo.durationSeconds > 0
         ? _currentVideo.durationSeconds.toDouble()
         : 1800.0;
@@ -90,7 +90,7 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
           _currentVideo.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16),
+          style: context.subtitle.copyWith(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -133,19 +133,25 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                 fit: StackFit.expand,
                 children: [
                   // Video Thumbnail Backdrop
-                    Opacity(
-                      opacity: 0.65,
-                      child: Image.network(
-                        _currentVideo.thumbnailUrl ?? '',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          color: const Color(0xFF0F172A),
-                          child: const Center(
-                            child: Icon(Icons.videocam_rounded, size: 64, color: Colors.white24),
-                          ),
+                  Opacity(
+                    opacity: 0.65,
+                    child: Image.network(
+                      _currentVideo.thumbnailUrl ?? '',
+                      fit: BoxFit.cover,
+                      // Roughly 2x a phone's width for a full-bleed backdrop.
+                      cacheWidth: 860,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return const ColoredBox(color: Color(0xFF0F172A));
+                      },
+                      errorBuilder: (context, error, stackTrace) => Container(
+                        color: const Color(0xFF0F172A),
+                        child: const Center(
+                          child: Icon(Icons.videocam_rounded, size: 64, color: Colors.white24),
                         ),
                       ),
                     ),
+                  ),
 
 
                   // Player Controls Overlay
@@ -161,7 +167,10 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                         end: Alignment.bottomCenter,
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.lg,
+                      vertical: AppSpace.sm,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -170,18 +179,24 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.sm,
+                                vertical: AppSpace.xs,
+                              ),
                               decoration: BoxDecoration(
                                 color: AppColors.error,
-                                borderRadius: BorderRadius.circular(6),
+                                borderRadius: AppRadii.smAll,
                               ),
                               child: Row(
                                 children: [
                                   const Icon(Icons.fiber_manual_record_rounded, size: 10, color: Colors.white),
-                                  const SizedBox(width: 4),
+                                  const SizedBox(width: AppSpace.xs),
                                   Text(
                                     'ROOTS HD',
-                                    style: GoogleFonts.outfit(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                    style: context.caption.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -190,14 +205,22 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                               initialValue: _playbackSpeed,
                               tooltip: 'Playback Speed',
                               child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpace.sm,
+                                  vertical: AppSpace.xs,
+                                ),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(8),
+                                  borderRadius: AppRadii.smAll,
                                 ),
                                 child: Text(
                                   '${_playbackSpeed}x',
-                                  style: GoogleFonts.outfit(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                                  style: context.caption
+                                      .copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      )
+                                      .tabular,
                                 ),
                               ),
                               onSelected: (speed) => setState(() => _playbackSpeed = speed),
@@ -220,7 +243,7 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                                 });
                               },
                             ),
-                            const SizedBox(width: 20),
+                            const SizedBox(width: AppSpace.xl),
                             IconButton(
                               icon: Icon(
                                 _isPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_filled_rounded,
@@ -229,7 +252,7 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                               ),
                               onPressed: () => setState(() => _isPlaying = !_isPlaying),
                             ),
-                            const SizedBox(width: 20),
+                            const SizedBox(width: AppSpace.xl),
                             IconButton(
                               icon: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 30),
                               onPressed: () {
@@ -265,7 +288,11 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                               children: [
                                 Text(
                                   '${_formatDuration(_currentPositionSeconds)} / ${_formatDuration(totalSec)}',
-                                  style: GoogleFonts.outfit(color: Colors.white, fontSize: 11),
+                                  // Tabular figures so the running time does
+                                  // not shift the row every second.
+                                  style: context.caption
+                                      .copyWith(color: Colors.white)
+                                      .tabular,
                                 ),
                                 IconButton(
                                   icon: Icon(_isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded, color: Colors.white, size: 18),
@@ -292,149 +319,147 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                 },
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
-                children: [
-                  Text(
-                    _currentVideo.title,
-                    style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          _currentVideo.category,
-                          style: GoogleFonts.outfit(
-                            color: AppColors.primary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Faculty: ${_currentVideo.instructorName} • ${_currentVideo.views} views',
-                        style: GoogleFonts.outfit(fontSize: 12, color: Colors.grey),
-                      ),
-
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    _currentVideo.description,
-                    style: GoogleFonts.outfit(
-                      fontSize: 13.5,
-                      color: isDark ? Colors.white70 : Colors.grey.shade700,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Study Materials Download Bar
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceDark : Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark ? AppColors.borderDark : Colors.grey.shade200,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  padding: const EdgeInsets.all(AppSpace.pageGutter),
+                  children: [
+                    Text(_currentVideo.title, style: context.subtitle),
+                    const SizedBox(height: AppSpace.xs),
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.picture_as_pdf_rounded, color: AppColors.error, size: 24),
-                            const SizedBox(width: 10),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Lecture Notes & Problem DPP',
-                                  style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
-                                ),
-                                Text(
-                                  'High-resolution PDF with key derivations',
-                                  style: GoogleFonts.outfit(fontSize: 11, color: Colors.grey),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        AppBadge(label: _currentVideo.category),
+                        const SizedBox(width: AppSpace.sm),
+                        // Long faculty names used to push this row off the
+                        // right edge of a 360pt phone.
+                        Expanded(
+                          child: Text(
+                            'Faculty: ${_currentVideo.instructorName} • ${_currentVideo.views} views',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.caption,
                           ),
-                          icon: const Icon(Icons.download_rounded, size: 16),
-                          label: Text(
-                            'Download',
-                            style: GoogleFonts.outfit(fontSize: 12, fontWeight: FontWeight.bold),
-                          ),
-                          onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Downloading Lecture Notes PDF...'),
-                                backgroundColor: AppColors.success,
-                              ),
-                            );
-                          },
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Related Lectures
-                  if (widget.relatedVideos.isNotEmpty) ...[
+                    const SizedBox(height: AppSpace.md),
                     Text(
-                      'More Free Lectures in this Series',
-                      style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
+                      _currentVideo.description,
+                      style: context.bodyMuted.copyWith(height: 1.4),
                     ),
-                    const SizedBox(height: 12),
-                    ...widget.relatedVideos
-                        .where((v) => v.id != _currentVideo.id)
-                        .map((rv) {
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: InkWell(
-                          onTap: () => _switchVideo(rv),
-                          borderRadius: BorderRadius.circular(14),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: isDark ? AppColors.surfaceDark : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                              ),
+                    const SizedBox(height: AppSpace.xl),
+
+                    // Study Materials Download Bar
+                    AppCard(
+                      padding: const EdgeInsets.all(AppSpace.md),
+                      color: context.palette.inputFill,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                const Icon(Icons.picture_as_pdf_rounded, color: AppColors.error, size: 24),
+                                const SizedBox(width: AppSpace.sm),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Lecture Notes & Problem DPP',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.label.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Text(
+                                        'High-resolution PDF with key derivations',
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.caption,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
+                          ),
+                          const SizedBox(width: AppSpace.sm),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: AppRadii.smAll,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.md,
+                                vertical: AppSpace.sm,
+                              ),
+                              textStyle: context.caption
+                                  .copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            icon: const Icon(Icons.download_rounded, size: 16),
+                            label: const Text('Download'),
+                            onPressed: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Downloading Lecture Notes PDF...'),
+                                  backgroundColor: AppColors.success,
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: AppSpace.xl),
+
+                    // Related Lectures
+                    if (widget.relatedVideos.isNotEmpty) ...[
+                      Text(
+                        'More Free Lectures in this Series',
+                        style: context.subtitle,
+                      ),
+                      const SizedBox(height: AppSpace.md),
+                      ...widget.relatedVideos
+                          .where((v) => v.id != _currentVideo.id)
+                          .map((rv) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpace.md),
+                          child: AppCard(
+                            padding: const EdgeInsets.all(AppSpace.sm),
+                            radius: AppRadii.md,
+                            onTap: () => _switchVideo(rv),
                             child: Row(
                               children: [
                                 ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: AppRadii.smAll,
                                   child: Image.network(
                                     rv.thumbnailUrl ?? '',
                                     width: 90,
                                     height: 60,
                                     fit: BoxFit.cover,
+                                    // 2x the 90x60 slot.
+                                    cacheWidth: 180,
+                                    cacheHeight: 120,
+                                    loadingBuilder: (context, child, progress) {
+                                      if (progress == null) return child;
+                                      return SizedBox(
+                                        width: 90,
+                                        height: 60,
+                                        child: ColoredBox(
+                                          color: context.palette.inputFill,
+                                        ),
+                                      );
+                                    },
                                     errorBuilder: (context, error, stackTrace) => Container(
                                       width: 90,
                                       height: 60,
-                                      color: Colors.grey.shade300,
+                                      color: context.palette.inputFill,
                                       child: const Icon(Icons.videocam_rounded),
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 12),
+                                const SizedBox(width: AppSpace.md),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,12 +468,16 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                                         rv.title,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
+                                        style: context.label.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: AppSpace.xs),
                                       Text(
                                         '${rv.instructorName} • ${rv.duration}',
-                                        style: GoogleFonts.outfit(fontSize: 11, color: Colors.grey),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.caption,
                                       ),
                                     ],
                                   ),
@@ -458,15 +487,14 @@ class _VideoLectureScreenState extends State<VideoLectureScreen> {
                               ],
                             ),
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      }),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );

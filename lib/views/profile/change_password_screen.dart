@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../../controllers/auth_controller.dart';
 
@@ -69,7 +69,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       appBar: AppBar(
         title: Text(
           'Change Password',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          style: context.title.copyWith(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -110,7 +110,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpace.xl),
           child: Form(
             key: _formKey,
             child: Column(
@@ -118,17 +118,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               children: [
                 Text(
                   'Update Security Credentials',
-                  style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold),
+                  style: context.subtitle.copyWith(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: AppSpace.sm),
                 Text(
                   'Choose a strong password with at least 6 characters including numbers and letters.',
-                  style: GoogleFonts.outfit(fontSize: 13, color: Colors.grey, height: 1.35),
+                  style: context.bodyMuted,
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpace.xl),
 
-                Text('Current Password *', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 8),
+                Text('Current Password *', style: context.label),
+                const SizedBox(height: AppSpace.sm),
                 TextFormField(
                   controller: _oldPasswordController,
                   obscureText: _obscureOld,
@@ -138,14 +138,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       icon: Icon(_obscureOld ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                       onPressed: () => setState(() => _obscureOld = !_obscureOld),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   validator: (v) => (v == null || v.isEmpty) ? 'Please enter current password' : null,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpace.lg),
 
-                Text('New Password *', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 8),
+                Text('New Password *', style: context.label),
+                const SizedBox(height: AppSpace.sm),
                 TextFormField(
                   controller: _newPasswordController,
                   obscureText: _obscureNew,
@@ -155,7 +154,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       icon: Icon(_obscureNew ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                       onPressed: () => setState(() => _obscureNew = !_obscureNew),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   validator: (v) {
                     if (v == null || v.isEmpty) return 'Please enter new password';
@@ -163,10 +161,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     return null;
                   },
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpace.lg),
 
-                Text('Confirm New Password *', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 8),
+                Text('Confirm New Password *', style: context.label),
+                const SizedBox(height: AppSpace.sm),
                 TextFormField(
                   controller: _confirmPasswordController,
                   obscureText: _obscureConfirm,
@@ -176,14 +174,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       icon: Icon(_obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                       onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
                     ),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   validator: (v) {
                     if (v != _newPasswordController.text) return 'Passwords do not match';
                     return null;
                   },
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: AppSpace.xxl),
 
                 SizedBox(
                   width: double.infinity,
@@ -192,12 +189,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: AppRadii.lgAll),
                     ),
                     onPressed: _isLoading ? null : _handleUpdate,
                     child: _isLoading
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text('Update Password', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
+                        : Text('Update Password', style: context.body.copyWith(fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],

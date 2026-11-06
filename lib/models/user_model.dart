@@ -160,7 +160,8 @@ class UserModel {
       email: (json['email'] ?? '') as String,
       passwordHash: json['passwordHash'] as String?,
       salt: json['salt'] as String?,
-      isEmailVerified: json['isEmailVerified'] as bool? ?? true,
+      // An account is only verified if the server says so.
+      isEmailVerified: json['isEmailVerified'] as bool? ?? false,
       verificationCode: json['verificationCode'] as String?,
       resetToken: json['resetToken'] as String?,
       resetTokenExpiresAt: json['resetTokenExpiresAt'] != null

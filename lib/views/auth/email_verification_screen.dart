@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../controllers/auth_controller.dart';
 import '../widgets/custom_button.dart';
 import 'login_screen.dart';
@@ -14,7 +14,8 @@ class EmailVerificationScreen extends StatefulWidget {
   const EmailVerificationScreen({super.key});
 
   @override
-  State<EmailVerificationScreen> createState() => _EmailVerificationScreenState();
+  State<EmailVerificationScreen> createState() =>
+      _EmailVerificationScreenState();
 }
 
 class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
@@ -36,7 +37,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
         const SnackBar(
           content: Text('Please enter the 6-digit verification code.'),
           backgroundColor: AppColors.warning,
-          behavior: SnackBarBehavior.floating,
         ),
       );
       return;
@@ -50,7 +50,6 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
         SnackBar(
           content: Text(auth.successMessage ?? 'Email successfully verified!'),
           backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
         ),
       );
       Navigator.pushReplacement(
@@ -81,30 +80,23 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
   }
 
   void _openVerificationStatusPage() {
-    AppNavigator.push(
-      context,
-      const EmailVerificationHelpScreen(),
-    );
+    AppNavigator.push(context, const EmailVerificationHelpScreen());
   }
-
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthController>();
     final email = auth.currentUser?.email ?? 'your email';
+    final palette = context.palette;
+    final accent = context.colors.primary;
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        elevation: 0,
         actions: [
           IconButton(
             tooltip: 'Sign Out',
-            icon: Icon(
-              Icons.logout_rounded,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-            ),
+            icon: const Icon(Icons.logout_rounded),
             onPressed: () async {
               await auth.logout();
               if (context.mounted) {
@@ -120,7 +112,10 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.xl,
+              vertical: AppSpace.xl,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
@@ -142,77 +137,48 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpace.xl),
 
                   // Title
                   Text(
                     AppStrings.verifyEmailTitle,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.outfit(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                    ),
+                    style: context.headline,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpace.sm),
 
                   // Subtitle
                   RichText(
                     textAlign: TextAlign.center,
                     text: TextSpan(
-                      style: GoogleFonts.outfit(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                      ),
+                      style: context.bodyMuted,
                       children: [
-                        const TextSpan(text: 'We have dispatched a verification email to\n'),
+                        const TextSpan(
+                          text: 'We have dispatched a verification email to\n',
+                        ),
                         TextSpan(
                           text: email,
-                          style: GoogleFonts.outfit(
-                            fontWeight: FontWeight.bold,
-                            color: isDark ? AppColors.primaryLight : AppColors.primary,
+                          style: context.body.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: accent,
                           ),
                         ),
                         const TextSpan(
-                          text: '.\nPlease enter your 6-digit code below or click the link in your email.',
+                          text:
+                              '.\nPlease enter your 6-digit code below or click the link in your email.',
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: AppSpace.xl),
 
                   // Error Banner
                   if (auth.errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.errorLight,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.error_outline_rounded, color: AppColors.error, size: 20),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              auth.errorMessage!,
-                              style: GoogleFonts.outfit(
-                                color: AppColors.error,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                          InkWell(
-                            onTap: auth.clearMessages,
-                            child: const Icon(Icons.close_rounded, color: AppColors.error, size: 18),
-                          ),
-                        ],
-                      ),
+                    _ErrorBanner(
+                      message: auth.errorMessage!,
+                      onDismiss: auth.clearMessages,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpace.xl),
                   ],
 
                   // 6-digit Verification Code Input
@@ -221,24 +187,19 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                     keyboardType: TextInputType.number,
                     textAlign: TextAlign.center,
                     maxLength: 6,
-                    style: GoogleFonts.outfit(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 8,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                    ),
+                    // Six digits side by side: tabular figures keep the boxes
+                    // from shifting as the student types.
+                    style: context.title.copyWith(letterSpacing: 8).tabular,
                     decoration: InputDecoration(
                       hintText: '• • • • • •',
-                      hintStyle: GoogleFonts.outfit(
+                      hintStyle: context.title.copyWith(
                         letterSpacing: 6,
-                        color: isDark ? Colors.white24 : Colors.black26,
+                        color: palette.textSecondary.withValues(alpha: 0.5),
                       ),
                       counterText: '',
-                      filled: true,
-                      fillColor: isDark ? AppColors.inputFillDark : AppColors.inputFillLight,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppSpace.xl),
 
                   // Submit Code Button
                   CustomButton(
@@ -246,42 +207,39 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                     isLoading: auth.isLoading,
                     onPressed: _handleVerifyWithCode,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpace.md),
 
                   // Check Status Button
                   OutlinedButton.icon(
                     onPressed: _handleCheckStatus,
                     icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: Text(
-                      AppStrings.checkStatusButton,
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.w600),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: BorderSide(
-                        color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
+                    label: Text(AppStrings.checkStatusButton),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppSpace.xl),
 
-                  // Resend Code
+                  // Resend code.
+                  //
+                  // The countdown is on its own ValueNotifier, so only this
+                  // button rebuilds each second rather than the whole screen.
                   Center(
-                    child: TextButton(
-                      onPressed: auth.verificationCooldown > 0 ? null : auth.resendVerificationEmail,
-                      child: Text(
-                        auth.verificationCooldown > 0
-                            ? 'Resend email in ${auth.verificationCooldown}s'
-                            : AppStrings.resendVerificationButton,
-                        style: GoogleFonts.outfit(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: auth.verificationCooldown > 0
-                              ? (isDark ? Colors.white38 : Colors.black38)
-                              : (isDark ? AppColors.accentLight : AppColors.accent),
+                    child: ValueListenableBuilder<int>(
+                      valueListenable: auth.verificationCooldownNotifier,
+                      builder: (context, cooldown, _) => TextButton(
+                        onPressed: cooldown > 0
+                            ? null
+                            : auth.resendVerificationEmail,
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.accent,
+                          disabledForegroundColor: palette.textSecondary,
+                        ),
+                        child: Text(
+                          cooldown > 0
+                              ? 'Resend email in ${cooldown}s'
+                              : AppStrings.resendVerificationButton,
+                          // The countdown ticks every second.
+                          style: context.body
+                              .copyWith(fontWeight: FontWeight.w600)
+                              .tabular,
                         ),
                       ),
                     ),
@@ -295,17 +253,16 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                         if (context.mounted) {
                           Navigator.pushReplacement(
                             context,
-                            MaterialPageRoute(builder: (_) => const LoginScreen()),
+                            MaterialPageRoute(
+                              builder: (_) => const LoginScreen(),
+                            ),
                           );
                         }
                       },
-                      child: Text(
-                        AppStrings.changeAccount,
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                        ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: palette.textSecondary,
                       ),
+                      child: Text(AppStrings.changeAccount),
                     ),
                   ),
                 ],
@@ -313,6 +270,53 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The red strip that shows what went wrong while verifying.
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onDismiss;
+
+  const _ErrorBanner({required this.message, required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: context.isDark ? 0.16 : 0.08),
+        borderRadius: AppRadii.mdAll,
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.error,
+            size: 20,
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: context.label.copyWith(
+                color: AppColors.error,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: onDismiss,
+            child: const Icon(
+              Icons.close_rounded,
+              color: AppColors.error,
+              size: 18,
+            ),
+          ),
+        ],
       ),
     );
   }

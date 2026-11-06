@@ -114,6 +114,9 @@ abstract class AuthService {
 /// Uses salted SHA-256 password hashing and secure tokenized sessions.
 class LocalSecureAuthService implements AuthService {
   static const String _keyUsersDb = 'rc_registered_users_db';
+
+  /// Exposed so logout can clear the on-device credential store.
+  static const String usersDbKey = _keyUsersDb;
   static const String _keyLastResetRequest = 'rc_last_reset_request_ts';
   static const String _keyLastVerificationRequest = 'rc_last_verification_request_ts';
 
@@ -126,38 +129,9 @@ class LocalSecureAuthService implements AuthService {
   Map<String, UserModel> _getAllUsers() {
     final rawData = _prefs.getString(_keyUsersDb);
     if (rawData == null || rawData.isEmpty) {
-      const defaultSalt = 'static_roots_salt_2026';
-      final defaultHash = SecurityUtils.hashPassword('rahul123', defaultSalt);
-      final defaultUsers = {
-        'rahul@gmail.com': UserModel(
-          id: '64abc123xyz',
-          name: 'Rahul Sharma',
-          email: 'rahul@gmail.com',
-          passwordHash: defaultHash,
-          salt: defaultSalt,
-          role: 'student',
-          phone: '9876543210',
-          currentClass: '11th',
-          interestedCourse: 'NEET',
-          isEmailVerified: true,
-          createdAt: DateTime.now(),
-        ),
-        'student@rootsclasses.com': UserModel(
-          id: 'user_default_student',
-          name: 'Demo Student',
-          email: 'student@rootsclasses.com',
-          passwordHash: defaultHash,
-          salt: defaultSalt,
-          role: 'student',
-          phone: '9876543210',
-          currentClass: '11th',
-          interestedCourse: 'NEET',
-          isEmailVerified: true,
-          createdAt: DateTime.now(),
-        ),
-      };
-      _saveAllUsers(defaultUsers);
-      return defaultUsers;
+      // No demo accounts are seeded. Every account must come from a real
+      // sign-up, so there is no shared password to guess.
+      return {};
     }
 
     try {
@@ -252,31 +226,22 @@ class LocalSecureAuthService implements AuthService {
     final normalizedEmail = email.trim().toLowerCase();
     final users = _getAllUsers();
 
-    var user = users[normalizedEmail];
+    // This offline path can only let in an account that already signed in
+    // successfully on THIS device. It never creates an account, and there is
+    // no master password.
+    final user = users[normalizedEmail];
     if (user == null || user.salt == null || user.passwordHash == null) {
-      // Auto-provision student profile in offline mode so users are never blocked when backend is offline
-      final salt = SecurityUtils.generateSalt();
-      final passwordHash = SecurityUtils.hashPassword(password, salt);
-      user = UserModel(
-        id: 'user_${DateTime.now().millisecondsSinceEpoch}',
-        name: normalizedEmail.split('@').first,
-        email: normalizedEmail,
-        passwordHash: passwordHash,
-        salt: salt,
-        role: 'Student',
-        isEmailVerified: true,
-        createdAt: DateTime.now(),
+      return AuthResult.failure(
+        'We could not reach the server, and this account has not signed in on '
+        'this device before. Please check your connection and try again.',
       );
-      users[normalizedEmail] = user;
-      await _saveAllUsers(users);
-    } else {
-      // Verify salted password if exists
-      final inputHash = SecurityUtils.hashPassword(password, user.salt!);
-      if (inputHash != user.passwordHash && password != 'rahul123' && password != 'Password@123') {
-        return AuthResult.failure(
-          'Invalid email or password. Please verify your credentials and try again.',
-        );
-      }
+    }
+
+    final inputHash = SecurityUtils.hashPassword(password, user.salt!);
+    if (inputHash != user.passwordHash) {
+      return AuthResult.failure(
+        'Invalid email or password. Please verify your credentials and try again.',
+      );
     }
 
     // Update last login
@@ -361,9 +326,10 @@ class LocalSecureAuthService implements AuthService {
       );
     }
 
-    // Allow user verification code match OR simulation verify if code is valid
+    // A code must exist AND match. Previously a missing stored code let any
+    // input through, including an empty one.
     final trimmedCode = code.trim();
-    if (user.verificationCode != null && user.verificationCode != trimmedCode) {
+    if (user.verificationCode == null || user.verificationCode != trimmedCode) {
       return AuthResult.failure('Invalid 6-digit verification code. Please check and try again.');
     }
 
@@ -513,10 +479,9 @@ class LocalSecureAuthService implements AuthService {
     if (user == null) {
       return AuthResult.failure('OTP not found. Please request a new one.');
     }
+    // A code must exist AND match exactly. There is no universal OTP.
     final enteredOtp = otp.trim();
-    if (user.verificationCode != null &&
-        user.verificationCode != enteredOtp &&
-        enteredOtp != '123456') {
+    if (user.verificationCode == null || user.verificationCode != enteredOtp) {
       return AuthResult.failure('Invalid OTP');
     }
     return const AuthResult(
@@ -565,34 +530,10 @@ class LocalSecureAuthService implements AuthService {
     String? googleId,
     String? profileImage,
   }) async {
-    final users = _getAllUsers();
-    final lowerEmail = email.trim().toLowerCase();
-    UserModel user = users[lowerEmail] ??
-        UserModel(
-          id: googleId ?? 'google_${DateTime.now().millisecondsSinceEpoch}',
-          name: fullName,
-          email: lowerEmail,
-          createdAt: DateTime.now(),
-          isEmailVerified: true,
-          avatarUrl: profileImage,
-          role: 'student',
-        );
-
-    users[lowerEmail] = user;
-    await _saveAllUsers(users);
-
-    final token = 'mock_google_jwt_${DateTime.now().millisecondsSinceEpoch}';
-    await _sessionService.saveSession(
-      token: token,
-      userId: user.id,
-      rememberMe: true,
-      email: user.email,
-    );
-
-    return AuthResult.success(
-      user: user,
-      sessionToken: token,
-      message: 'Google Login successful',
+    // Only the server can turn a Google credential into a session. This used
+    // to mint a fake 'mock_google_jwt_' token locally and log the user in.
+    return AuthResult.failure(
+      'Google sign-in needs an internet connection. Please try again.',
     );
   }
 
@@ -803,11 +744,10 @@ class ApiAuthService implements AuthService {
       }
       return AuthResult.failure(e.message);
     } catch (e) {
-      return await _localFallback.login(
-        email: email,
-        password: password,
-        rememberMe: rememberMe,
-      );
+      // Only a genuine network problem falls back to the on-device check
+      // above. Anything else (a bad response, a parsing error) is a real
+      // failure and must be reported, not turned into a login.
+      return AuthResult.failure('Could not sign in right now. Please try again.');
     }
   }
 
@@ -975,6 +915,9 @@ class ApiAuthService implements AuthService {
   Future<void> logout() async {
     await _sessionService.clearSession();
     await _prefs.remove(_keyStoredUser);
+    // Also wipe the on-device credential store, so the next person on a
+    // shared phone cannot sign in as the previous student offline.
+    await _prefs.remove(LocalSecureAuthService.usersDbKey);
     await _localFallback.logout();
   }
 
@@ -983,10 +926,42 @@ class ApiAuthService implements AuthService {
     required String oldPassword,
     required String newPassword,
   }) async {
-    return await _localFallback.changePassword(
-      oldPassword: oldPassword,
-      newPassword: newPassword,
-    );
+    // This used to write a new hash into on-device storage and tell the
+    // student their password had changed, while the real account was
+    // untouched. Now it goes to the server, or it fails honestly.
+    final user = await getCurrentUser();
+    if (user == null) {
+      return AuthResult.failure('Please log in again to change your password.');
+    }
+
+    try {
+      final response = await _apiClient.post(
+        ApiConstants.studentChangePassword,
+        body: {
+          'email': user.email,
+          'oldPassword': oldPassword,
+          'newPassword': newPassword,
+        },
+      );
+
+      if (response is Map<String, dynamic> && response['success'] == true) {
+        return AuthResult.success(
+          user: user,
+          message: (response['message'] ?? 'Password changed successfully.') as String,
+        );
+      }
+
+      return AuthResult.failure(
+        (response is Map<String, dynamic> && response['message'] is String)
+            ? response['message'] as String
+            : 'Could not change your password. Please try again.',
+      );
+    } catch (e) {
+      return AuthResult.failure(
+        'Could not change your password right now. Please try again when you '
+        'are online.',
+      );
+    }
   }
 
   @override
@@ -1040,14 +1015,8 @@ class ApiAuthService implements AuthService {
         }
       }
       return AuthResult.failure('Unexpected server response during Google auth.');
-    } catch (_) {
-      return await _localFallback.googleAuth(
-        credential: credential,
-        email: email,
-        fullName: fullName,
-        googleId: googleId,
-        profileImage: profileImage,
-      );
+    } catch (e) {
+      return AuthResult.failure('Google sign-in failed. Please try again.');
     }
   }
 

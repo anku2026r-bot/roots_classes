@@ -112,18 +112,19 @@ class ClassesApiService {
     }
   }
 
-  /// Enrolls or purchases a class
+  /// Records locally that this class is unlocked.
+  ///
+  /// IMPORTANT: this is only a cache so the screen updates straight away. It
+  /// must only ever be called AFTER the server has verified a payment (see
+  /// PaymentService.verifyPayment) or for a genuinely free class.
+  ///
+  /// It used to POST to /classes/{id}/enroll - a route the backend does not
+  /// have - swallow the 404 and grant access anyway.
+  ///
+  /// TODO(backend): the real source of truth is /payment/get-my-course. Until
+  /// entitlements are re-read from there on launch, a student who reinstalls
+  /// loses paid access and a tampered device keeps it.
   Future<bool> enrollClass(String classId, {String? paymentMethod}) async {
-    try {
-      final endpoint = ApiConstants.enrollClass.replaceAll('{id}', classId);
-      await _apiClient.post(
-        endpoint,
-        body: {'paymentMethod': paymentMethod ?? 'online'},
-      );
-    } catch (_) {
-      // Local persistence fallback
-    }
-
     final enrolled = _getEnrolledClassIds();
     enrolled.add(classId);
     await _prefs.setStringList(_keyUserClassEnrollments, enrolled.toList());

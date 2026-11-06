@@ -38,23 +38,14 @@ class ApiClient {
   static DateTime? _lastUnreachableTimestamp;
   static const Duration _offlineCooldown = Duration(seconds: 15);
 
-  List<String> get _candidateBaseUrls {
-    final primary = ApiConstants.baseUrl;
-    final urls = <String>[];
-    if (_verifiedBaseUrl != null) {
-      urls.add(_verifiedBaseUrl!);
-    }
-    if (!urls.contains(primary)) {
-      urls.add(primary);
-    }
-    if (primary.contains('localhost')) {
-      final lan = primary.replaceAll('localhost', '192.168.1.26');
-      final loopback = primary.replaceAll('localhost', '10.0.2.2');
-      if (!urls.contains(lan)) urls.add(lan);
-      if (!urls.contains(loopback)) urls.add(loopback);
-    }
-    return urls;
-  }
+  /// The one and only host we talk to.
+  ///
+  /// This used to also try a hardcoded home machine (192.168.1.26) and an
+  /// emulator loopback whenever the base URL said localhost, and then latch
+  /// the app onto whichever host answered first. On a shared network that
+  /// meant a stranger's device could receive the student's login over plain
+  /// HTTP. Now there is exactly one candidate: the configured base URL.
+  List<String> get _candidateBaseUrls => [ApiConstants.baseUrl];
 
   /// Sends a GET request
   Future<dynamic> get(
@@ -105,9 +96,6 @@ class ApiClient {
 
         _verifiedBaseUrl = base;
         _lastUnreachableTimestamp = null;
-        if (base != ApiConstants.baseUrl && !endpoint.startsWith('http')) {
-          ApiConstants.baseUrl = base;
-        }
 
         return _handleResponse(response);
       } on SocketException catch (e) {
@@ -189,9 +177,6 @@ class ApiClient {
 
         _verifiedBaseUrl = base;
         _lastUnreachableTimestamp = null;
-        if (base != ApiConstants.baseUrl && !endpoint.startsWith('http')) {
-          ApiConstants.baseUrl = base;
-        }
 
         return _handleResponse(response);
       } on SocketException catch (e) {

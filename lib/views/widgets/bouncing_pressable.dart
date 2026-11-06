@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/theme/app_tokens.dart';
+
 /// A wrapper widget that gives any child a satisfying bouncy press animation
 /// and tactile haptic feedback when tapped.
 class BouncingPressable extends StatefulWidget {
@@ -18,7 +20,7 @@ class BouncingPressable extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.lowerBound = 0.95,
-    this.duration = const Duration(milliseconds: 130),
+    this.duration = AppMotion.fast,
     this.enableHaptics = true,
     this.borderRadius,
   });
@@ -29,32 +31,46 @@ class BouncingPressable extends StatefulWidget {
 
 class _BouncingPressableState extends State<BouncingPressable>
     with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<double> _scaleAnimation;
+  /// Stands in for the press animation until the card is actually pressed.
+  ///
+  /// Every card in the Home and Classes grids used to build an
+  /// AnimationController - and therefore a Ticker the scheduler has to track -
+  /// just to sit still. A ProxyAnimation costs nothing, reads as 0.0 (so the
+  /// scale below is exactly 1.0) and is swapped onto the real controller on the
+  /// first press. Because the AnimatedBuilder listens to the proxy, the swap
+  /// takes effect in the same frame as the tap: no rebuild, no dropped frame,
+  /// and the durations and curves are unchanged.
+  final ProxyAnimation _press = ProxyAnimation();
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
+  late final Animation<double> _scaleAnimation = Tween<double>(
+    begin: 1.0,
+    end: widget.lowerBound,
+  ).animate(_press);
+
+  AnimationController? _controller;
+
+  AnimationController _pressController() {
+    final existing = _controller;
+    if (existing != null) return existing;
+
+    final created = AnimationController(
       vsync: this,
       duration: widget.duration,
-      reverseDuration: const Duration(milliseconds: 200),
+      reverseDuration: AppMotion.normal,
     );
-    _scaleAnimation = Tween<double>(
-      begin: 1.0,
-      end: widget.lowerBound,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutQuad,
-        reverseCurve: Curves.easeOutBack,
-      ),
+    _press.parent = CurvedAnimation(
+      parent: created,
+      curve: AppMotion.enter,
+      reverseCurve: AppMotion.bounce,
     );
+    _controller = created;
+    return created;
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _press.parent = null;
+    _controller?.dispose();
     super.dispose();
   }
 
@@ -63,19 +79,19 @@ class _BouncingPressableState extends State<BouncingPressable>
       if (widget.enableHaptics) {
         HapticFeedback.lightImpact();
       }
-      _controller.forward();
+      _pressController().forward();
     }
   }
 
   void _onTapUp(TapUpDetails details) {
     if (widget.onTap != null || widget.onLongPress != null) {
-      _controller.reverse();
+      _controller?.reverse();
     }
   }
 
   void _onTapCancel() {
     if (widget.onTap != null || widget.onLongPress != null) {
-      _controller.reverse();
+      _controller?.reverse();
     }
   }
 
@@ -117,7 +133,7 @@ class AnimatedFadeSlide extends StatefulWidget {
   const AnimatedFadeSlide({
     super.key,
     required this.child,
-    this.duration = const Duration(milliseconds: 380),
+    this.duration = AppMotion.slow,
     this.delay = Duration.zero,
     this.offset = const Offset(0, 0.08),
   });
@@ -136,11 +152,11 @@ class _AnimatedFadeSlideState extends State<AnimatedFadeSlide>
   void initState() {
     super.initState();
     _controller = AnimationController(vsync: this, duration: widget.duration);
-    _fadeAnimation = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+    _fadeAnimation = CurvedAnimation(parent: _controller, curve: AppMotion.enter);
     _slideAnimation = Tween<Offset>(
       begin: widget.offset,
       end: Offset.zero,
-    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+    ).animate(CurvedAnimation(parent: _controller, curve: AppMotion.enter));
 
     if (widget.delay == Duration.zero) {
       _controller.forward();

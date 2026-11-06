@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 
+/// The grey placeholder shown in a card's place while it loads.
 class SkeletonCard extends StatelessWidget {
   final double height;
 
@@ -8,66 +9,41 @@ class SkeletonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseColor = isDark ? AppColors.surfaceDark : Colors.grey.shade200;
+    final palette = context.palette;
+
+    Widget block(double width, double blockHeight, {double opacity = 1}) {
+      return Container(
+        width: width,
+        height: blockHeight,
+        decoration: BoxDecoration(
+          color: palette.border.withValues(alpha: opacity),
+          borderRadius: AppRadii.smAll,
+        ),
+      );
+    }
 
     return Container(
       height: height,
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: AppSpace.lg),
+      padding: const EdgeInsets.all(AppSpace.lg),
       decoration: BoxDecoration(
-        color: baseColor,
-        borderRadius: BorderRadius.circular(16),
+        color: palette.inputFill,
+        borderRadius: AppRadii.lgAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 120,
-            height: 18,
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white12 : Colors.white60,
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            height: 22,
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white12 : Colors.white60,
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Container(
-            width: 220,
-            height: 14,
-            decoration: BoxDecoration(
-              color: isDark ? Colors.white10 : Colors.white54,
-              borderRadius: BorderRadius.circular(8),
-            ),
-          ),
+          block(120, 18),
+          const SizedBox(height: AppSpace.md),
+          block(double.infinity, 22),
+          const SizedBox(height: AppSpace.sm),
+          block(220, 14, opacity: 0.6),
           const Spacer(),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                width: 90,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white12 : Colors.white60,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              Container(
-                width: 100,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white12 : Colors.white60,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
+              block(90, 24),
+              block(100, 36),
             ],
           ),
         ],

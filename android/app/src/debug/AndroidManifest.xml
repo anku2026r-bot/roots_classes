@@ -4,4 +4,9 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Plain HTTP is allowed in DEBUG builds only, so a local backend on
+         http://localhost:5050 still works while developing. Release builds
+         must use https, so this is deliberately not in the main manifest. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

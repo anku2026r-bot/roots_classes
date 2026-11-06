@@ -11,8 +11,8 @@ class AuthController extends ChangeNotifier {
   AuthController({
     required AuthService authService,
     required SessionService sessionService,
-  })  : _authService = authService,
-        _sessionService = sessionService;
+  }) : _authService = authService,
+       _sessionService = sessionService;
 
   UserModel? _currentUser;
   bool _isLoading = false;
@@ -21,12 +21,20 @@ class AuthController extends ChangeNotifier {
   String? _successMessage;
   bool _rememberMe = false;
   String _rememberedEmail = '';
-  
+
   Timer? _resetCooldownTimer;
-  int _resetCooldown = 0;
+
+  /// Resend countdowns, deliberately kept OUT of this controller's
+  /// notifyListeners cycle.
+  ///
+  /// They used to tick with `notifyListeners()` once a second for a full
+  /// minute, which rebuilt every screen watching AuthController - including
+  /// the profile screen parked in the tab stack behind the current route.
+  /// Only the resend button listens to these, via a ValueListenableBuilder.
+  final ValueNotifier<int> resetCooldownNotifier = ValueNotifier<int>(0);
 
   Timer? _verificationCooldownTimer;
-  int _verificationCooldown = 0;
+  final ValueNotifier<int> verificationCooldownNotifier = ValueNotifier<int>(0);
 
   // Getters
   UserModel? get currentUser => _currentUser;
@@ -38,8 +46,8 @@ class AuthController extends ChangeNotifier {
   String? get successMessage => _successMessage;
   bool get rememberMe => _rememberMe;
   String get rememberedEmail => _rememberedEmail;
-  int get resetCooldown => _resetCooldown;
-  int get verificationCooldown => _verificationCooldown;
+  int get resetCooldown => resetCooldownNotifier.value;
+  int get verificationCooldown => verificationCooldownNotifier.value;
 
   /// Initializes session and auto-login state
   Future<void> initialize() async {
@@ -64,26 +72,8 @@ class AuthController extends ChangeNotifier {
     }
   }
 
-  /// Instant login with any credentials entered
-  void setAnyUser({String? name, String? email}) {
-    final effectiveEmail = email != null && email.trim().isNotEmpty
-        ? email.trim()
-        : 'student@rootsclasses.com';
-    final effectiveName = name != null && name.trim().isNotEmpty
-        ? name.trim()
-        : 'Student';
-
-    _currentUser = UserModel(
-      id: 'user_${DateTime.now().millisecondsSinceEpoch}',
-      name: effectiveName,
-      email: effectiveEmail,
-      isEmailVerified: true,
-      role: 'Student',
-      createdAt: DateTime.now(),
-    );
-    notifyListeners();
-  }
-
+  // setAnyUser() used to live here. It built a logged-in, "verified" user
+  // from any email with no credential check at all - a one-line auth bypass.
 
   void setRememberMe(bool value) {
     _rememberMe = value;
@@ -97,10 +87,7 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Sign In with real email and password
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> login({required String email, required String password}) async {
     _setLoading(true);
     _errorMessage = null;
     _successMessage = null;
@@ -164,7 +151,8 @@ class AuthController extends ChangeNotifier {
         _setLoading(false);
         return true;
       } else {
-        _errorMessage = result.message ?? 'Registration failed. Please try again.';
+        _errorMessage =
+            result.message ?? 'Registration failed. Please try again.';
         _setLoading(false);
         return false;
       }
@@ -177,8 +165,9 @@ class AuthController extends ChangeNotifier {
 
   /// Step 1: Send OTP to email for password reset
   Future<bool> sendOtp(String email) async {
-    if (_resetCooldown > 0) {
-      _errorMessage = 'Please wait $_resetCooldown seconds before resending OTP.';
+    if (resetCooldown > 0) {
+      _errorMessage =
+          'Please wait $resetCooldown seconds before resending OTP.';
       notifyListeners();
       return false;
     }
@@ -305,8 +294,9 @@ class AuthController extends ChangeNotifier {
   /// Resends email verification code
   Future<bool> resendVerificationEmail() async {
     if (_currentUser == null) return false;
-    if (_verificationCooldown > 0) {
-      _errorMessage = 'Please wait $_verificationCooldown seconds before resending.';
+    if (verificationCooldown > 0) {
+      _errorMessage =
+          'Please wait $verificationCooldown seconds before resending.';
       notifyListeners();
       return false;
     }
@@ -316,7 +306,9 @@ class AuthController extends ChangeNotifier {
     _successMessage = null;
 
     try {
-      final result = await _authService.resendVerificationEmail(_currentUser!.email);
+      final result = await _authService.resendVerificationEmail(
+        _currentUser!.email,
+      );
       if (result.isSuccess) {
         _successMessage = result.message;
         _startVerificationCooldown(60);
@@ -404,26 +396,20 @@ class AuthController extends ChangeNotifier {
     clearMessages();
 
     try {
+      // Editing a profile while logged out used to invent a verified user and
+      // then mint a session token for them. Now it simply refuses.
       if (_currentUser == null) {
-        final newId = 'user_${DateTime.now().millisecondsSinceEpoch}';
-        _currentUser = UserModel(
-          id: newId,
-          name: (name != null && name.trim().isNotEmpty) ? name.trim() : 'Student',
-          email: (email != null && email.trim().isNotEmpty) ? email.trim() : 'student@rootsclasses.com',
-          phone: phone,
-          currentClass: currentClass,
-          interestedCourse: interestedCourse,
-          gender: gender,
-          address: address,
-          dateofBirth: dateofBirth,
-          avatarUrl: avatarUrl,
-          isEmailVerified: true,
-          createdAt: DateTime.now(),
-        );
+        _errorMessage = 'Please log in again to update your profile.';
+        _setLoading(false);
+        return false;
       } else {
         _currentUser = _currentUser!.copyWith(
-          name: (name != null && name.trim().isNotEmpty) ? name.trim() : _currentUser!.name,
-          email: (email != null && email.trim().isNotEmpty) ? email.trim() : _currentUser!.email,
+          name: (name != null && name.trim().isNotEmpty)
+              ? name.trim()
+              : _currentUser!.name,
+          email: (email != null && email.trim().isNotEmpty)
+              ? email.trim()
+              : _currentUser!.email,
           phone: phone ?? _currentUser!.phone,
           currentClass: currentClass ?? _currentUser!.currentClass,
           interestedCourse: interestedCourse ?? _currentUser!.interestedCourse,
@@ -435,13 +421,8 @@ class AuthController extends ChangeNotifier {
       }
 
       await _authService.saveUser(_currentUser!);
-      final token = _sessionService.getSessionToken() ?? 'rc_token_${_currentUser!.id}';
-      await _sessionService.saveSession(
-        token: token,
-        userId: _currentUser!.id,
-        rememberMe: true,
-        email: _currentUser!.email,
-      );
+      // No session is created or refreshed here. Saving a profile is not a
+      // login, and this used to invent a 'rc_token_...' bearer token.
 
       _successMessage = 'Profile details updated successfully!';
       _setLoading(false);
@@ -459,30 +440,32 @@ class AuthController extends ChangeNotifier {
   }
 
   void _startResetCooldown(int seconds) {
-    _resetCooldown = seconds;
+    resetCooldownNotifier.value = seconds;
     _resetCooldownTimer?.cancel();
     _resetCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_resetCooldown <= 1) {
-        _resetCooldown = 0;
+      if (resetCooldownNotifier.value <= 1) {
+        resetCooldownNotifier.value = 0;
         timer.cancel();
       } else {
-        _resetCooldown--;
+        resetCooldownNotifier.value = resetCooldownNotifier.value - 1;
       }
-      notifyListeners();
+      // No notifyListeners here, on purpose - see the notifier's doc comment.
     });
   }
 
   void _startVerificationCooldown(int seconds) {
-    _verificationCooldown = seconds;
+    verificationCooldownNotifier.value = seconds;
     _verificationCooldownTimer?.cancel();
-    _verificationCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_verificationCooldown <= 1) {
-        _verificationCooldown = 0;
+    _verificationCooldownTimer = Timer.periodic(const Duration(seconds: 1), (
+      timer,
+    ) {
+      if (verificationCooldownNotifier.value <= 1) {
+        verificationCooldownNotifier.value = 0;
         timer.cancel();
       } else {
-        _verificationCooldown--;
+        verificationCooldownNotifier.value =
+            verificationCooldownNotifier.value - 1;
       }
-      notifyListeners();
     });
   }
 
@@ -490,6 +473,8 @@ class AuthController extends ChangeNotifier {
   void dispose() {
     _resetCooldownTimer?.cancel();
     _verificationCooldownTimer?.cancel();
+    resetCooldownNotifier.dispose();
+    verificationCooldownNotifier.dispose();
     super.dispose();
   }
 }

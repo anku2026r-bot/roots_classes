@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../../models/team_member_model.dart';
 import '../counseling/academic_counseling_screen.dart';
+import '../widgets/app_card.dart';
 
 class FacultyDetailScreen extends StatelessWidget {
   final TeamMemberModel member;
@@ -15,14 +16,12 @@ class FacultyDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
+    final accent = context.colors.primary;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          member.name,
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-        ),
+        title: Text(member.name),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
@@ -42,216 +41,180 @@ class FacultyDetailScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.primary,
           onRefresh: () async {
             await Future.delayed(const Duration(milliseconds: 350));
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpace.xl),
             child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Faculty Header Card
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                        : [AppColors.primary, const Color(0xFF1D4ED8)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 40,
-                      backgroundColor: Colors.white24,
-                      backgroundImage: member.avatarUrl != null && member.avatarUrl!.isNotEmpty
-                          ? NetworkImage(member.avatarUrl!)
-                          : null,
-                      child: member.avatarUrl == null || member.avatarUrl!.isEmpty
-                          ? Text(
-                              member.name.isNotEmpty ? member.name[0] : 'F',
-                              style: GoogleFonts.outfit(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                              ),
-                            )
-                          : null,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Faculty Header Card
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(AppSpace.xl),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: context.isDark
+                          ? [palette.card, palette.background]
+                          : const [AppColors.primary, Color(0xFF1D4ED8)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
                     ),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              member.subject.toUpperCase(),
-                              style: GoogleFonts.outfit(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.1,
+                    borderRadius: AppRadii.xlAll,
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 40,
+                        backgroundColor: Colors.white24,
+                        backgroundImage: member.avatarUrl != null && member.avatarUrl!.isNotEmpty
+                            ? NetworkImage(member.avatarUrl!)
+                            : null,
+                        child: member.avatarUrl == null || member.avatarUrl!.isEmpty
+                            ? Text(
+                                member.name.isNotEmpty ? member.name[0] : 'F',
+                                style: context.display.copyWith(
+                                  color: Colors.white,
+                                ),
+                              )
+                            : null,
+                      ),
+                      const SizedBox(width: AppSpace.lg),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.sm,
+                                vertical: AppSpace.xxs,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                borderRadius: AppRadii.smAll,
+                              ),
+                              child: Text(
+                                member.subject.toUpperCase(),
+                                style: context.caption.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: 1.1,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            member.name,
-                            style: GoogleFonts.outfit(
-                              color: Colors.white,
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
+                            const SizedBox(height: AppSpace.xs),
+                            Text(
+                              member.name,
+                              style: context.title.copyWith(color: Colors.white),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            member.experience,
-                            style: GoogleFonts.outfit(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 13,
+                            const SizedBox(height: AppSpace.xs),
+                            Text(
+                              member.experience,
+                              style: context.label.copyWith(
+                                fontWeight: FontWeight.w400,
+                                color: Colors.white.withValues(alpha: 0.85),
+                              ),
                             ),
-                          ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.xl),
+
+                Text('Academic Credentials & Role', style: context.subtitle),
+                const SizedBox(height: AppSpace.md),
+                AppCard(
+                  color: palette.inputFill,
+                  child: Column(
+                    children: [
+                      _buildDetailRow(context, 'Designation', member.designation),
+                      const Divider(height: AppSpace.lg),
+                      _buildDetailRow(context, 'Subject Domain', member.subject),
+                      const Divider(height: AppSpace.lg),
+                      _buildDetailRow(context, 'Teaching Experience', member.experience),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpace.xl),
+
+                Text('About Mentor', style: context.subtitle),
+                const SizedBox(height: AppSpace.md),
+                Text(
+                  member.bio.isNotEmpty
+                      ? member.bio
+                      : 'Senior academic faculty at Roots Classes dedicated to conceptual clarity, rigorous derivation mastery, and individual student problem-solving pedagogy.',
+                  style: context.bodyMuted,
+                ),
+                const SizedBox(height: AppSpace.xl),
+
+                // Mentorship CTA
+                Container(
+                  padding: const EdgeInsets.all(AppSpace.lg),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.08),
+                    borderRadius: AppRadii.xlAll,
+                    border: Border.all(color: accent.withValues(alpha: 0.2)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.school_rounded, color: accent),
+                          const SizedBox(width: AppSpace.sm),
+                          Text('Want 1-on-1 Guidance?', style: context.subtitle),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              Text(
-                'Academic Credentials & Role',
-                style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.surfaceDark : Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isDark ? AppColors.borderDark : Colors.grey.shade200,
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        'Book a personalized doubt clearance and study roadmap session with ${member.name}.',
+                        style: context.label.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpace.lg),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: () {
+                            AppNavigator.push(
+                              context,
+                              AcademicCounselingScreen(initialStream: member.subject),
+                            );
+                          },
+                          child: const Text('Schedule Mentorship Session'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                child: Column(
-                  children: [
-                    _buildDetailRow('Designation', member.designation, isDark),
-                    const Divider(height: 18),
-                    _buildDetailRow('Subject Domain', member.subject, isDark),
-                    const Divider(height: 18),
-                    _buildDetailRow('Teaching Experience', member.experience, isDark),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              Text(
-                'About Mentor',
-                style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                member.bio.isNotEmpty
-                    ? member.bio
-                    : 'Senior academic faculty at Roots Classes dedicated to conceptual clarity, rigorous derivation mastery, and individual student problem-solving pedagogy.',
-                style: GoogleFonts.outfit(
-                  fontSize: 14.5,
-                  color: isDark ? Colors.white70 : Colors.grey.shade700,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // Mentorship CTA
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.primary.withValues(alpha: 0.2)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.school_rounded, color: AppColors.primary),
-                        const SizedBox(width: 10),
-                        Text(
-                          'Want 1-on-1 Guidance?',
-                          style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Book a personalized doubt clearance and study roadmap session with ${member.name}.',
-                      style: GoogleFonts.outfit(
-                        fontSize: 13,
-                        color: isDark ? Colors.white70 : Colors.grey.shade700,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        onPressed: () {
-                          AppNavigator.push(
-                            context,
-                            AcademicCounselingScreen(initialStream: member.subject),
-                          );
-                        },
-                        child: Text(
-                          'Schedule Mentorship Session',
-                          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
-  Widget _buildDetailRow(String label, String value, bool isDark) {
+  Widget _buildDetailRow(BuildContext context, String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
-          style: GoogleFonts.outfit(
-            fontSize: 13,
-            color: isDark ? Colors.white60 : Colors.grey.shade600,
+          style: context.label.copyWith(
+            fontWeight: FontWeight.w400,
+            color: context.palette.textSecondary,
           ),
         ),
         Text(
           value,
-          style: GoogleFonts.outfit(
-            fontSize: 13.5,
-            fontWeight: FontWeight.bold,
-          ),
+          style: context.label.copyWith(fontWeight: FontWeight.w700),
         ),
       ],
     );

@@ -14,9 +14,10 @@ class ApiConstants {
         : trimmed;
   }
 
-  /// High-speed connection and receive timeouts (instant fallback, no slow hanging)
-  static const Duration connectTimeout = Duration(milliseconds: 2500);
-  static const Duration receiveTimeout = Duration(milliseconds: 3000);
+  /// Request timeouts. These are the whole budget for a request, so they have
+  /// to survive a cold TLS handshake on Indian mobile data - 3 seconds did not.
+  static const Duration connectTimeout = Duration(seconds: 10);
+  static const Duration receiveTimeout = Duration(seconds: 20);
 
   // ==========================================
   // 1. Authentication & Student Endpoints (7)
@@ -28,6 +29,10 @@ class ApiConstants {
   static const String studentVerifyOtp = '/student/verify-otp';
   static const String studentResetPassword = '/student/reset-password';
   static const String studentGetProfile = '/student/get-student';
+
+  /// NOTE: this route still has to be built on the backend. Until it exists,
+  /// changing a password fails with a clear message instead of pretending.
+  static const String studentChangePassword = '/student/change-password';
 
   // ==========================================
   // 2. Admin Endpoints (2)
@@ -55,6 +60,11 @@ class ApiConstants {
   static const String paymentVerify = '/payment/verify-payment';
   static const String paymentMyCourses = '/payment/get-my-course';
   static const String paymentPurchasedTests = '/payment/get-purchased-tests';
+
+  /// Coupon codes must be checked on the server, never in the app.
+  /// NOTE: this route still has to be built on the backend. Until it exists
+  /// every coupon is refused, which is the safe direction to fail in.
+  static const String paymentValidateCoupon = '/payment/validate-coupon';
 
   // ==========================================
   // Legacy / UI Support Endpoints

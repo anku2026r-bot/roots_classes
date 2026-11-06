@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_tokens.dart';
 
 class AppLogo extends StatelessWidget {
   final double iconSize;
@@ -17,7 +17,12 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // The wordmark is a one-off: heavier and wider-tracked than any text role.
+    final wordmark = context.headline.copyWith(
+      fontWeight: FontWeight.w800,
+      letterSpacing: 1.2,
+    );
+    final emblemRadius = BorderRadius.circular(iconSize * 0.28);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -28,17 +33,11 @@ class AppLogo extends StatelessWidget {
           height: iconSize,
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(iconSize * 0.28),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.18),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            borderRadius: emblemRadius,
+            boxShadow: AppShadows.glow(AppColors.primary),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(iconSize * 0.28),
+            borderRadius: emblemRadius,
             child: Padding(
               padding: EdgeInsets.all(iconSize * 0.08),
               child: Image.asset(
@@ -56,40 +55,30 @@ class AppLogo extends StatelessWidget {
           ),
         ),
         if (!isCompact) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: AppSpace.md),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 'ROOTS ',
-                style: GoogleFonts.outfit(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.primary,
+                style: wordmark.copyWith(
+                  color: context.isDark
+                      ? context.palette.textPrimary
+                      : AppColors.primary,
                 ),
               ),
               Text(
                 'CLASSES',
-                style: GoogleFonts.outfit(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.2,
-                  color: AppColors.accent,
-                ),
+                style: wordmark.copyWith(color: AppColors.accent),
               ),
             ],
           ),
           if (showTagline) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: AppSpace.xs),
             Text(
               AppStrings.appTagline,
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-              ),
+              style: context.caption.copyWith(fontSize: 12),
             ),
           ],
         ],

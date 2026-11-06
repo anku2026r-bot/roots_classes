@@ -1,8 +1,25 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../../core/constants/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../models/home_banner_model.dart';
+import '../../widgets/app_card.dart';
+import '../../widgets/stat_tile.dart';
+
+/// The slide headline, one step up the type scale per screen size. The slides
+/// sit inside a FittedBox, so this is the size before it is scaled to fit.
+TextStyle _heroHeadline(BuildContext context) => context.isDesktop
+    ? context.display
+    : (context.isTablet ? context.headline : context.title);
+
+/// A hero pill or inline figure: reading size on a phone, a step up on a
+/// desktop.
+TextStyle _heroPill(BuildContext context) =>
+    context.isDesktop ? context.subtitle : context.body;
+
+/// The side margin a hero slide and the stats bar share.
+double _heroGutter(BuildContext context) => context.isDesktop
+    ? AppSpace.xxl
+    : (context.isTablet ? AppSpace.xl : AppSpace.lg);
 
 class HeroBannerSection extends StatefulWidget {
   final List<HomeBannerModel> banners;
@@ -55,10 +72,8 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isDesktop = screenWidth >= 1024;
-    final isTablet = screenWidth >= 640 && screenWidth < 1024;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDesktop = context.isDesktop;
+    final isTablet = context.isTablet;
 
     if (widget.banners.isEmpty) {
       return const SizedBox.shrink();
@@ -70,21 +85,15 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
         Container(
           width: double.infinity,
           margin: EdgeInsets.symmetric(
-            horizontal: isDesktop ? 32 : (isTablet ? 20 : 16),
-            vertical: 8,
+            horizontal: _heroGutter(context),
+            vertical: AppSpace.sm,
           ),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
-                blurRadius: 24,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            borderRadius: AppRadii.xlAll,
+            boxShadow: AppShadows.raised(context.isDark),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: AppRadii.xlAll,
             child: Stack(
               children: [
                 // Carousel View
@@ -129,9 +138,9 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
 
                 // Indicators and Desktop Arrows
                 Positioned(
-                  bottom: 14,
-                  left: 20,
-                  right: 20,
+                  bottom: AppSpace.md,
+                  left: AppSpace.lg,
+                  right: AppSpace.lg,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -141,15 +150,15 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
                         children: List.generate(
                           widget.banners.length,
                           (i) => AnimatedContainer(
-                            duration: const Duration(milliseconds: 300),
-                            margin: const EdgeInsets.only(right: 6),
+                            duration: AppMotion.normal,
+                            margin: const EdgeInsets.only(right: AppSpace.xs),
                             width: _currentIndex == i ? 26 : 8,
                             height: 8,
                             decoration: BoxDecoration(
                               color: _currentIndex == i
                                   ? const Color(0xFF38BDF8)
                                   : Colors.white.withValues(alpha: 0.35),
-                              borderRadius: BorderRadius.circular(4),
+                              borderRadius: AppRadii.pillAll,
                             ),
                           ),
                         ),
@@ -169,7 +178,7 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
                                 );
                               },
                             ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: AppSpace.sm),
                             _ArrowBtn(
                               icon: Icons.chevron_right_rounded,
                               onPressed: () {
@@ -190,64 +199,68 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
         ),
 
         // 3. Statistics Bar directly from rootsclasses.in
-        Container(
-          margin: EdgeInsets.symmetric(
-            horizontal: isDesktop ? 32 : (isTablet ? 20 : 16),
-            vertical: 12,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.cardDark : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isDark ? AppColors.borderDark : AppColors.borderLight,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              Expanded(
-                child: _StatItem(
-                  value: '10,000+',
-                  label: 'STUDENTS ENROLLED',
-                  color: const Color(0xFFEF4444), // Red
-                ),
-              ),
-              _StatDivider(),
-              Expanded(
-                child: _StatItem(
-                  value: '98%',
-                  label: 'SELECTION RATE',
-                  color: const Color(0xFF2563EB), // Blue
-                ),
-              ),
-              _StatDivider(),
-              Expanded(
-                child: _StatItem(
-                  value: '50+',
-                  label: 'EXPERT FACULTY',
-                  color: const Color(0xFF10B981), // Green
-                ),
-              ),
-              _StatDivider(),
-              Expanded(
-                child: _StatItem(
-                  value: '10+',
-                  label: 'YEARS OF EXCELLENCE',
-                  color: const Color(0xFFF59E0B), // Gold
-                ),
-              ),
-            ],
-          ),
-        ),
+        // Static content, so it is const and the 6-second carousel timer no
+        // longer rebuilds it.
+        const _StatsBar(),
       ],
+    );
+  }
+}
+
+/// The four headline figures under the carousel.
+class _StatsBar extends StatelessWidget {
+  const _StatsBar();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: EdgeInsets.symmetric(
+        horizontal: _heroGutter(context),
+        vertical: AppSpace.md,
+      ),
+      child: const AppCard(
+        radius: AppRadii.xl,
+        padding: EdgeInsets.symmetric(
+          horizontal: AppSpace.lg,
+          vertical: AppSpace.lg,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            Expanded(
+              child: StatTile(
+                value: '10,000+',
+                label: 'STUDENTS ENROLLED',
+                tone: Color(0xFFEF4444), // Red
+              ),
+            ),
+            _StatDivider(),
+            Expanded(
+              child: StatTile(
+                value: '98%',
+                label: 'SELECTION RATE',
+                tone: Color(0xFF2563EB), // Blue
+              ),
+            ),
+            _StatDivider(),
+            Expanded(
+              child: StatTile(
+                value: '50+',
+                label: 'EXPERT FACULTY',
+                tone: Color(0xFF10B981), // Green
+              ),
+            ),
+            _StatDivider(),
+            Expanded(
+              child: StatTile(
+                value: '10+',
+                label: 'YEARS OF EXCELLENCE',
+                tone: Color(0xFFF59E0B), // Gold
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -301,25 +314,22 @@ class _Slide100DaysBooster extends StatelessWidget {
             top: 16,
             right: 16,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.md,
+                vertical: AppSpace.sm,
+              ),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: [Color(0xFFF59E0B), Color(0xFFEA580C)],
                 ),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
-                    blurRadius: 8,
-                  ),
-                ],
+                borderRadius: AppRadii.pillAll,
+                boxShadow: AppShadows.glow(const Color(0xFFF59E0B)),
               ),
               child: Text(
                 'DISCOUNT UP TO 40% OFF',
-                style: GoogleFonts.outfit(
+                style: context.caption.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w900,
-                  fontSize: isDesktop ? 12 : 10,
                   letterSpacing: 0.5,
                 ),
               ),
@@ -329,8 +339,8 @@ class _Slide100DaysBooster extends StatelessWidget {
           // Slide Content
           Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: isDesktop ? 36 : (isTablet ? 24 : 18),
-              vertical: 22,
+              horizontal: _heroGutter(context),
+              vertical: AppSpace.xl,
             ),
             child: Row(
               children: [
@@ -351,7 +361,7 @@ class _Slide100DaysBooster extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                           Container(
-                            padding: const EdgeInsets.all(6),
+                            padding: const EdgeInsets.all(AppSpace.sm),
                             decoration: const BoxDecoration(
                               shape: BoxShape.circle,
                               color: Color(0xFF1E3A8A),
@@ -365,7 +375,7 @@ class _Slide100DaysBooster extends StatelessWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpace.sm),
                           Row(
                             children: List.generate(
                               5,
@@ -376,7 +386,7 @@ class _Slide100DaysBooster extends StatelessWidget {
                         ],
                       ),
 
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpace.md),
 
                       // Main Hindi Headline: "100 दिनों में करें Board की तैयारी"
                       RichText(
@@ -384,26 +394,20 @@ class _Slide100DaysBooster extends StatelessWidget {
                           children: [
                             TextSpan(
                               text: '100 दिनों में करें ',
-                              style: GoogleFonts.outfit(
-                                fontSize: isDesktop ? 30 : (isTablet ? 24 : 20),
-                                fontWeight: FontWeight.w800,
+                              style: _heroHeadline(context).copyWith(
                                 color: const Color(0xFFFACC15), // Yellow
-                                height: 1.2,
                               ),
                             ),
                             TextSpan(
                               text: 'Board ',
-                              style: GoogleFonts.outfit(
-                                fontSize: isDesktop ? 32 : (isTablet ? 26 : 22),
+                              style: _heroHeadline(context).copyWith(
                                 fontWeight: FontWeight.w900,
                                 color: Colors.white,
                               ),
                             ),
                             TextSpan(
                               text: 'की तैयारी',
-                              style: GoogleFonts.outfit(
-                                fontSize: isDesktop ? 30 : (isTablet ? 24 : 20),
-                                fontWeight: FontWeight.w800,
+                              style: _heroHeadline(context).copyWith(
                                 color: const Color(0xFFFACC15),
                               ),
                             ),
@@ -411,14 +415,17 @@ class _Slide100DaysBooster extends StatelessWidget {
                         ),
                       ),
 
-                      const SizedBox(height: 10),
+                      const SizedBox(height: AppSpace.md),
 
                       // Percentage Booster Course Pill
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.md,
+                          vertical: AppSpace.sm,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: AppRadii.mdAll,
                           border: Border.all(
                             color: const Color(0xFFF59E0B).withValues(alpha: 0.6),
                           ),
@@ -428,26 +435,23 @@ class _Slide100DaysBooster extends StatelessWidget {
                             children: [
                               TextSpan(
                                 text: 'Percentage ',
-                                style: GoogleFonts.outfit(
+                                style: _heroPill(context).copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w800,
-                                  fontSize: isDesktop ? 18 : 15,
                                 ),
                               ),
                               TextSpan(
                                 text: 'Booster ',
-                                style: GoogleFonts.outfit(
+                                style: _heroPill(context).copyWith(
                                   color: const Color(0xFFFB923C),
                                   fontWeight: FontWeight.w900,
-                                  fontSize: isDesktop ? 18 : 15,
                                 ),
                               ),
                               TextSpan(
                                 text: 'Course',
-                                style: GoogleFonts.outfit(
+                                style: _heroPill(context).copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w800,
-                                  fontSize: isDesktop ? 18 : 15,
                                 ),
                               ),
                             ],
@@ -455,41 +459,45 @@ class _Slide100DaysBooster extends StatelessWidget {
                         ),
                       ),
 
-                      const SizedBox(height: 12),
+                      const SizedBox(height: AppSpace.md),
 
                       // Class: 10th & 12th + ADMISSION OPEN row
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
+                        spacing: AppSpace.sm,
+                        runSpacing: AppSpace.sm,
                         children: [
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.md,
+                              vertical: AppSpace.xs,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFF0F172A),
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: AppRadii.smAll,
                               border: Border.all(color: const Color(0xFFFACC15)),
                             ),
                             child: Text(
                               'Class: 10th & 12th',
-                              style: GoogleFonts.outfit(
+                              style: context.caption.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
-                                fontSize: 12,
                               ),
                             ),
                           ),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.md,
+                              vertical: AppSpace.xs,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFDC2626), // Red
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: AppRadii.smAll,
                             ),
                             child: Text(
                               'ADMISSION OPEN',
-                              style: GoogleFonts.outfit(
+                              style: context.caption.copyWith(
                                 color: Colors.white,
                                 fontWeight: FontWeight.w800,
-                                fontSize: 12,
                                 letterSpacing: 0.8,
                               ),
                             ),
@@ -497,19 +505,19 @@ class _Slide100DaysBooster extends StatelessWidget {
                         ],
                       ),
 
-                      const SizedBox(height: 14),
+                      const SizedBox(height: AppSpace.md),
 
                       // Contact Number 98775-15330 & CTA
                       Wrap(
                         crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 12,
-                        runSpacing: 8,
+                        spacing: AppSpace.md,
+                        runSpacing: AppSpace.sm,
                         children: [
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(5),
+                                padding: const EdgeInsets.all(AppSpace.xs),
                                 decoration: const BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: Color(0xFF22C55E),
@@ -517,15 +525,16 @@ class _Slide100DaysBooster extends StatelessWidget {
                                 child: const Icon(Icons.phone_rounded,
                                     color: Colors.white, size: 14),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: AppSpace.sm),
                               Text(
                                 '98775-15330',
-                                style: GoogleFonts.outfit(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: isDesktop ? 16 : 14,
-                                  letterSpacing: 0.5,
-                                ),
+                                style: _heroPill(context)
+                                    .copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.5,
+                                    )
+                                    .tabular,
                               ),
                             ],
                           ),
@@ -533,19 +542,14 @@ class _Slide100DaysBooster extends StatelessWidget {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: const Color(0xFF1E3A8A),
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.lg,
+                                vertical: AppSpace.md,
                               ),
+                              minimumSize: const Size(0, 40),
                             ),
                             icon: const Icon(Icons.touch_app_rounded, size: 16),
-                            label: Text(
-                              'Enroll Now',
-                              style: GoogleFonts.outfit(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
+                            label: const Text('Enroll Now'),
                             onPressed: onPrimaryCta,
                           ),
                         ],
@@ -647,28 +651,28 @@ class _SlideRootsFlagship extends StatelessWidget {
       ),
       child: Padding(
         padding: EdgeInsets.symmetric(
-          horizontal: isDesktop ? 32 : (isTablet ? 20 : 16),
-          vertical: 20,
+          horizontal: _heroGutter(context),
+          vertical: AppSpace.lg,
         ),
         child: Row(
           children: [
             // Left Streams (Class 9-12, Foundation, NEET, JEE)
             if (isDesktop || isTablet)
-              Column(
+              const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _StreamBadge(icon: Icons.school_rounded, label: 'Class 9-12'),
-                  const SizedBox(height: 8),
+                  SizedBox(height: AppSpace.sm),
                   _StreamBadge(icon: Icons.menu_book_rounded, label: 'Foundation'),
-                  const SizedBox(height: 8),
+                  SizedBox(height: AppSpace.sm),
                   _StreamBadge(icon: Icons.local_hospital_rounded, label: 'NEET'),
-                  const SizedBox(height: 8),
+                  SizedBox(height: AppSpace.sm),
                   _StreamBadge(icon: Icons.architecture_rounded, label: 'JEE'),
                 ],
               ),
 
-            if (isDesktop || isTablet) const SizedBox(width: 24),
+            if (isDesktop || isTablet) const SizedBox(width: AppSpace.xl),
 
             // Center: RC Roots Classes Logo + Motto
             Expanded(
@@ -685,10 +689,13 @@ class _SlideRootsFlagship extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.md,
+                          vertical: AppSpace.xs,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFF1E3A8A),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: AppRadii.smAll,
                         ),
                         child: const Text(
                           'RC',
@@ -699,11 +706,10 @@ class _SlideRootsFlagship extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: AppSpace.md),
                       Text(
                         'Roots Classes',
-                        style: GoogleFonts.outfit(
-                          fontSize: isDesktop ? 30 : (isTablet ? 24 : 22),
+                        style: _heroHeadline(context).copyWith(
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFF0F172A),
                         ),
@@ -711,74 +717,79 @@ class _SlideRootsFlagship extends StatelessWidget {
                     ],
                   ),
 
-                  const SizedBox(height: 12),
+                  const SizedBox(height: AppSpace.md),
 
                   // Tagline Pill: "Master the Roots, Rule the Results."
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.lg,
+                      vertical: AppSpace.sm,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF1E3A8A),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: AppRadii.pillAll,
                     ),
                     child: Text(
                       '“Master the Roots, Rule the Results.”',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.outfit(
+                      style: (context.isDesktop ? context.body : context.caption)
+                          .copyWith(
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
-                        fontSize: isDesktop ? 15 : 12,
                         letterSpacing: 0.4,
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpace.md),
 
                   // Subject Pill: 🎯 Physics | Chemistry | Maths
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.md,
+                      vertical: AppSpace.sm,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: AppRadii.lgAll,
                       border: Border.all(color: const Color(0xFFCBD5E1)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 6,
-                        ),
-                      ],
+                      // Always on a light slide, so the light-mode shadow is
+                      // the right one here.
+                      boxShadow: AppShadows.card(false),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Text('🎯', style: TextStyle(fontSize: 14)),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.sm),
                         Text(
                           'Physics  |  Chemistry  |  Maths',
-                          style: GoogleFonts.outfit(
+                          style: (context.isDesktop
+                                  ? context.label
+                                  : context.caption)
+                              .copyWith(
                             color: const Color(0xFF1E3A8A),
                             fontWeight: FontWeight.w800,
-                            fontSize: isDesktop ? 14 : 12,
                           ),
                         ),
                       ],
                     ),
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: AppSpace.md),
 
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF2563EB),
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.xl,
+                        vertical: AppSpace.md,
+                      ),
+                      minimumSize: const Size(0, 40),
                     ),
                     onPressed: onPrimaryCta,
-                    child: Text(
-                      'Explore Courses',
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
+                    child: const Text('Explore Courses'),
                   ),
                 ],
               ),
@@ -786,20 +797,20 @@ class _SlideRootsFlagship extends StatelessWidget {
           ),
         ),
 
-            if (isDesktop || isTablet) const SizedBox(width: 24),
+            if (isDesktop || isTablet) const SizedBox(width: AppSpace.xl),
 
             // Right Subjects
             if (isDesktop || isTablet)
-              Column(
+              const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   _SubjectBadge(icon: Icons.science_rounded, label: 'Physics'),
-                  const SizedBox(height: 8),
+                  SizedBox(height: AppSpace.sm),
                   _SubjectBadge(icon: Icons.biotech_rounded, label: 'Chemistry'),
-                  const SizedBox(height: 8),
+                  SizedBox(height: AppSpace.sm),
                   _SubjectBadge(icon: Icons.calculate_rounded, label: 'Maths'),
-                  const SizedBox(height: 8),
+                  SizedBox(height: AppSpace.sm),
                   _SubjectBadge(icon: Icons.eco_rounded, label: 'Biology'),
                 ],
               ),
@@ -859,23 +870,25 @@ class _SlideSmartAndStrong extends StatelessWidget {
             top: 16,
             right: 16,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.md,
+                vertical: AppSpace.xs,
+              ),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: AppRadii.smAll,
                 border: Border.all(color: const Color(0xFFF59E0B), width: 1.5),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Icon(Icons.school_rounded, color: Color(0xFF0F172A), size: 14),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: AppSpace.sm),
                   Text(
                     'For Serious Students Only!',
-                    style: GoogleFonts.outfit(
+                    style: context.caption.copyWith(
                       color: const Color(0xFF0F172A),
                       fontWeight: FontWeight.w900,
-                      fontSize: 10,
                     ),
                   ),
                 ],
@@ -885,8 +898,8 @@ class _SlideSmartAndStrong extends StatelessWidget {
 
           Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: isDesktop ? 36 : (isTablet ? 24 : 18),
-              vertical: 22,
+              horizontal: _heroGutter(context),
+              vertical: AppSpace.xl,
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -903,41 +916,33 @@ class _SlideSmartAndStrong extends StatelessWidget {
                     children: [
                       TextSpan(
                         text: 'Board ',
-                        style: GoogleFonts.outfit(
-                          fontSize: isDesktop ? 28 : (isTablet ? 22 : 19),
+                        style: _heroHeadline(context).copyWith(
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFFFACC15),
                         ),
                       ),
                       TextSpan(
                         text: 'की तैयारी\nअब होगी ',
-                        style: GoogleFonts.outfit(
-                          fontSize: isDesktop ? 26 : (isTablet ? 20 : 18),
-                          fontWeight: FontWeight.w800,
+                        style: _heroHeadline(context).copyWith(
                           color: Colors.white,
-                          height: 1.25,
                         ),
                       ),
                       TextSpan(
                         text: 'Smart ',
-                        style: GoogleFonts.outfit(
-                          fontSize: isDesktop ? 26 : (isTablet ? 20 : 18),
+                        style: _heroHeadline(context).copyWith(
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFFFACC15),
                         ),
                       ),
                       TextSpan(
                         text: 'और ',
-                        style: GoogleFonts.outfit(
-                          fontSize: isDesktop ? 26 : (isTablet ? 20 : 18),
-                          fontWeight: FontWeight.w800,
+                        style: _heroHeadline(context).copyWith(
                           color: Colors.white,
                         ),
                       ),
                       TextSpan(
                         text: 'Strong!',
-                        style: GoogleFonts.outfit(
-                          fontSize: isDesktop ? 28 : (isTablet ? 22 : 19),
+                        style: _heroHeadline(context).copyWith(
                           fontWeight: FontWeight.w900,
                           color: const Color(0xFFFACC15),
                         ),
@@ -946,14 +951,17 @@ class _SlideSmartAndStrong extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 10),
+                const SizedBox(height: AppSpace.md),
 
                 // Percentage Booster Course
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.md,
+                    vertical: AppSpace.sm,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AppRadii.smAll,
                     border: Border.all(color: Colors.white24),
                   ),
                   child: RichText(
@@ -961,26 +969,23 @@ class _SlideSmartAndStrong extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: 'Percentage ',
-                          style: GoogleFonts.outfit(
+                          style: context.label.copyWith(
                             color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         TextSpan(
                           text: 'Booster ',
-                          style: GoogleFonts.outfit(
+                          style: context.label.copyWith(
                             color: const Color(0xFFFB923C),
                             fontWeight: FontWeight.w900,
-                            fontSize: 14,
                           ),
                         ),
                         TextSpan(
                           text: 'Course',
-                          style: GoogleFonts.outfit(
+                          style: context.label.copyWith(
                             color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -988,7 +993,7 @@ class _SlideSmartAndStrong extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpace.lg),
 
                 // 4 Pillars Row from website: NCERT Line By Line, Concept Clearing, Practice & PYQs, Score Higher
                 SingleChildScrollView(
@@ -996,44 +1001,40 @@ class _SlideSmartAndStrong extends StatelessWidget {
                   child: Row(
                     children: const [
                       _PillarBadge(icon: Icons.menu_book_rounded, label: 'NCERT\nLine By Line'),
-                      SizedBox(width: 8),
+                      SizedBox(width: AppSpace.sm),
                       _PillarBadge(icon: Icons.track_changes_rounded, label: 'Concept\nClearing'),
-                      SizedBox(width: 8),
+                      SizedBox(width: AppSpace.sm),
                       _PillarBadge(icon: Icons.edit_note_rounded, label: 'Practice\n& PYQs'),
-                      SizedBox(width: 8),
+                      SizedBox(width: AppSpace.sm),
                       _PillarBadge(icon: Icons.trending_up_rounded, label: 'Score\nHigher'),
                     ],
                   ),
                 ),
 
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpace.md),
 
                 // Helpline & CTA
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 8,
+                  spacing: AppSpace.md,
+                  runSpacing: AppSpace.sm,
                   children: [
                     ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFFACC15),
                         foregroundColor: const Color(0xFF0F172A),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.lg,
+                          vertical: AppSpace.md,
+                        ),
+                        minimumSize: const Size(0, 40),
                       ),
                       onPressed: onPrimaryCta,
-                      child: Text(
-                        'Start Learning Free',
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13),
-                      ),
+                      child: const Text('Start Learning Free'),
                     ),
                     Text(
                       'Helpline: 98775-15330',
-                      style: GoogleFonts.outfit(
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13,
-                      ),
+                      style: context.label.copyWith(color: Colors.white70),
                     ),
                   ],
                 ),
@@ -1057,22 +1058,24 @@ class _PillarBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
+      ),
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: AppRadii.smAll,
         border: Border.all(color: Colors.white24),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, color: const Color(0xFFFACC15), size: 16),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.sm),
           Text(
             label,
-            style: GoogleFonts.outfit(
+            style: context.caption.copyWith(
               color: Colors.white,
-              fontSize: 10,
               fontWeight: FontWeight.w600,
               height: 1.1,
             ),
@@ -1092,27 +1095,25 @@ class _StreamBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.xs,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 4,
-          ),
-        ],
+        borderRadius: AppRadii.pillAll,
+        // Always on a light slide, so the light-mode shadow is the right one.
+        boxShadow: AppShadows.card(false),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 14, color: const Color(0xFF1E3A8A)),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.sm),
           Text(
             label,
-            style: GoogleFonts.outfit(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
+            style: context.caption.copyWith(
+              fontWeight: FontWeight.w700,
               color: const Color(0xFF0F172A),
             ),
           ),
@@ -1131,31 +1132,29 @@ class _SubjectBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.xs,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 4,
-          ),
-        ],
+        borderRadius: AppRadii.pillAll,
+        // Always on a light slide, so the light-mode shadow is the right one.
+        boxShadow: AppShadows.card(false),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             label,
-            style: GoogleFonts.outfit(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
+            style: context.caption.copyWith(
+              fontWeight: FontWeight.w700,
               color: const Color(0xFF0F172A),
             ),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: AppSpace.sm),
           Container(
-            padding: const EdgeInsets.all(2),
+            padding: const EdgeInsets.all(AppSpace.xxs),
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
               color: Color(0xFFF97316),
@@ -1168,61 +1167,15 @@ class _SubjectBadge extends StatelessWidget {
   }
 }
 
-class _StatItem extends StatelessWidget {
-  final String value;
-  final String label;
-  final Color color;
-
-  const _StatItem({
-    required this.value,
-    required this.label,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            style: GoogleFonts.outfit(
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              color: color,
-            ),
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.outfit(
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.3,
-            color: isDark ? Colors.white60 : const Color(0xFF64748B),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _StatDivider extends StatelessWidget {
+  const _StatDivider();
+
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: 28,
       width: 1,
-      color: isDark ? AppColors.borderDark : const Color(0xFFE2E8F0),
+      color: context.palette.border,
     );
   }
 }

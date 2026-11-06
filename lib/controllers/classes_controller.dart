@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import '../models/class_model.dart';
 import '../models/enrollment_model.dart';
@@ -19,6 +21,12 @@ class ClassesController extends ChangeNotifier {
   String _selectedCategory = 'All';
   String _searchQuery = '';
 
+  /// Debounce for the search box, so typing does not fire a request per key.
+  Timer? _searchDebounce;
+
+  /// Guards against an older, slower response overwriting a newer one.
+  int _fetchSequence = 0;
+
   List<ClassModel> get classes => _classes;
   List<EnrollmentModel> get userEnrollments => _userEnrollments;
   bool get isLoading => _isLoading;
@@ -33,6 +41,7 @@ class ClassesController extends ChangeNotifier {
       notifyListeners();
     }
     _errorMessage = null;
+    final sequence = ++_fetchSequence;
 
     try {
       final results = await Future.wait([
@@ -42,15 +51,24 @@ class ClassesController extends ChangeNotifier {
         ),
         _apiService.getUserEnrollments(),
       ]);
+
+      // A slower reply for an older query must not replace a newer one. Before
+      // this, a result for "phy" could land after "physics" and the student
+      // saw results for a query they had already finished typing.
+      if (sequence != _fetchSequence) return;
+
       _classes = results[0] as List<ClassModel>;
       _userEnrollments = results[1] as List<EnrollmentModel>;
     } catch (e) {
+      if (sequence != _fetchSequence) return;
       if (_classes.isEmpty) {
         _errorMessage = 'Failed to load classes: $e';
       }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (sequence == _fetchSequence) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -60,9 +78,14 @@ class ClassesController extends ChangeNotifier {
     fetchClasses();
   }
 
+  /// Waits until the student stops typing before asking the server.
+  ///
+  /// This used to call fetchClasses() on every keystroke, and each call makes
+  /// two HTTP requests - so typing "physics" fired fourteen.
   void setSearchQuery(String query) {
     _searchQuery = query;
-    fetchClasses();
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), fetchClasses);
   }
 
   /// Enrolls or buys a class
@@ -88,5 +111,11 @@ class ClassesController extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 }

@@ -1,20 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/validators.dart';
 import '../../controllers/auth_controller.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/password_strength_bar.dart';
 
-enum ForgotPasswordStep {
-  email,
-  otp,
-  newPassword,
-  completed,
-}
+enum ForgotPasswordStep { email, otp, newPassword, completed }
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -68,7 +63,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         SnackBar(
           content: Text(auth.successMessage ?? 'OTP sent to your email'),
           backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
         ),
       );
     }
@@ -96,7 +90,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         SnackBar(
           content: Text(auth.successMessage ?? 'OTP verified successfully'),
           backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
         ),
       );
     }
@@ -126,19 +119,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthController>();
+    final isDone = _currentStep == ForgotPasswordStep.completed;
+    final tone = isDone ? AppColors.success : context.colors.primary;
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-            size: 20,
-          ),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () {
             auth.clearMessages();
             if (_currentStep == ForgotPasswordStep.otp) {
@@ -154,15 +143,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.xl,
+              vertical: AppSpace.lg,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Step Indicator
-                  _buildStepIndicator(isDark),
-                  const SizedBox(height: 28),
+                  _buildStepIndicator(),
+                  const SizedBox(height: AppSpace.xl),
 
                   // Emblem Icon
                   Center(
@@ -170,120 +162,62 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       width: 72,
                       height: 72,
                       decoration: BoxDecoration(
-                        color: (_currentStep == ForgotPasswordStep.completed
-                                ? AppColors.success
-                                : AppColors.primary)
-                            .withValues(alpha: 0.12),
+                        color: tone.withValues(alpha: 0.12),
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(
-                        _getStepIcon(),
-                        color: _currentStep == ForgotPasswordStep.completed
-                            ? AppColors.success
-                            : AppColors.primary,
-                        size: 36,
-                      ),
+                      child: Icon(_getStepIcon(), color: tone, size: 36),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpace.xl),
 
                   // Title
                   Text(
                     _getStepTitle(),
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.outfit(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                    ),
+                    style: context.headline,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpace.sm),
 
                   // Subtitle
                   Text(
                     _getStepSubtitle(),
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.outfit(
-                      fontSize: 14,
-                      height: 1.5,
-                      color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                    ),
+                    style: context.bodyMuted,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: AppSpace.xl),
 
                   // Error Banner
                   if (auth.errorMessage != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.errorLight,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(
-                            Icons.error_outline_rounded,
-                            color: AppColors.error,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              auth.errorMessage!,
-                              style: GoogleFonts.outfit(
-                                color: AppColors.error,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                          InkWell(
-                            onTap: auth.clearMessages,
-                            child: const Icon(
-                              Icons.close_rounded,
-                              color: AppColors.error,
-                              size: 18,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _ErrorBanner(
+                      message: auth.errorMessage!,
+                      onDismiss: auth.clearMessages,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpace.xl),
                   ],
 
                   // Dynamic Step Form
                   if (_currentStep == ForgotPasswordStep.email)
                     _buildEmailForm(auth)
                   else if (_currentStep == ForgotPasswordStep.otp)
-                    _buildOtpForm(auth, isDark)
+                    _buildOtpForm(auth)
                   else if (_currentStep == ForgotPasswordStep.newPassword)
                     _buildNewPasswordForm(auth)
                   else
                     _buildCompletedView(),
 
-                  const SizedBox(height: 20),
+                  const SizedBox(height: AppSpace.xl),
 
                   // Back to Login Link
-                  if (_currentStep != ForgotPasswordStep.completed)
+                  if (!isDone)
                     TextButton.icon(
                       onPressed: () {
                         auth.clearMessages();
                         Navigator.pop(context);
                       },
-                      icon: Icon(
-                        Icons.arrow_back_rounded,
-                        size: 16,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                      ),
-                      label: Text(
-                        AppStrings.backToLogin,
-                        style: GoogleFonts.outfit(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                        ),
+                      icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                      label: Text(AppStrings.backToLogin),
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.palette.textSecondary,
                       ),
                     ),
                 ],
@@ -296,7 +230,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   // Visual Step Progress Bar
-  Widget _buildStepIndicator(bool isDark) {
+  Widget _buildStepIndicator() {
     final steps = [
       {'num': '1', 'title': 'Email'},
       {'num': '2', 'title': 'OTP'},
@@ -308,6 +242,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (_currentStep == ForgotPasswordStep.newPassword) activeIdx = 2;
     if (_currentStep == ForgotPasswordStep.completed) activeIdx = 3;
 
+    final palette = context.palette;
+    final accent = context.colors.primary;
+
     return Row(
       children: List.generate(steps.length * 2 - 1, (index) {
         if (index.isOdd) {
@@ -315,9 +252,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           return Expanded(
             child: Container(
               height: 2,
-              color: isPast
-                  ? AppColors.primary
-                  : (isDark ? Colors.white12 : Colors.black12),
+              color: isPast ? accent : palette.border,
             ),
           );
         }
@@ -335,14 +270,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isDone
-                    ? AppColors.primary
+                    ? accent
                     : isCurrent
-                        ? AppColors.primary.withValues(alpha: 0.15)
-                        : Colors.transparent,
+                    ? accent.withValues(alpha: 0.15)
+                    : Colors.transparent,
                 border: Border.all(
-                  color: (isDone || isCurrent)
-                      ? AppColors.primary
-                      : (isDark ? Colors.white24 : Colors.black26),
+                  color: (isDone || isCurrent) ? accent : palette.border,
                   width: 2,
                 ),
               ),
@@ -351,13 +284,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ? const Icon(Icons.check, size: 16, color: Colors.white)
                     : Text(
                         steps[stepIdx]['num']!,
-                        style: GoogleFonts.outfit(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: isCurrent
-                              ? AppColors.primary
-                              : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
-                        ),
+                        style: context.caption
+                            .copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: isCurrent ? accent : palette.textSecondary,
+                            )
+                            .tabular,
                       ),
               ),
             ),
@@ -384,7 +317,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             validator: Validators.validateEmail,
             onSubmitted: (_) => _handleSendOtp(),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xl),
           CustomButton(
             text: 'Send OTP',
             icon: Icons.send_rounded,
@@ -397,7 +330,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   // Step 2: OTP Verification Form
-  Widget _buildOtpForm(AuthController auth, bool isDark) {
+  Widget _buildOtpForm(AuthController auth) {
+    final palette = context.palette;
+    final accent = context.colors.primary;
+
     return Form(
       key: _otpFormKey,
       child: Column(
@@ -405,22 +341,22 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         children: [
           // Current Email badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: AppSpace.md,
+            ),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(12),
+              color: palette.inputFill,
+              borderRadius: AppRadii.mdAll,
             ),
             child: Row(
               children: [
-                const Icon(Icons.email_outlined, size: 18, color: AppColors.primary),
-                const SizedBox(width: 10),
+                Icon(Icons.email_outlined, size: 18, color: accent),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Text(
                     _emailController.text.trim(),
-                    style: GoogleFonts.outfit(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 13,
-                    ),
+                    style: context.label.copyWith(fontWeight: FontWeight.w600),
                   ),
                 ),
                 TextButton(
@@ -428,19 +364,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     auth.clearMessages();
                     setState(() => _currentStep = ForgotPasswordStep.email);
                   },
-                  child: Text(
-                    'Change',
-                    style: GoogleFonts.outfit(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    ),
-                  ),
+                  child: const Text('Change'),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: AppSpace.xl),
 
           // 6-digit OTP Field
           CustomTextField(
@@ -462,27 +391,33 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             },
             onSubmitted: (_) => _handleVerifyOtp(),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
 
-          // Resend OTP Countdown
+          // Resend OTP countdown.
+          //
+          // The countdown lives on its own ValueNotifier, so only this button
+          // rebuilds each second - not the whole screen, and not every other
+          // screen watching AuthController.
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: auth.resetCooldown > 0 ? null : _handleSendOtp,
-              icon: const Icon(Icons.refresh_rounded, size: 16),
-              label: Text(
-                auth.resetCooldown > 0
-                    ? 'Resend OTP in ${auth.resetCooldown}s'
-                    : 'Resend OTP',
-                style: GoogleFonts.outfit(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: auth.resetCooldown > 0 ? Colors.grey : AppColors.primary,
+            child: ValueListenableBuilder<int>(
+              valueListenable: auth.resetCooldownNotifier,
+              builder: (context, cooldown, _) => TextButton.icon(
+                onPressed: cooldown > 0 ? null : _handleSendOtp,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: Text(
+                  cooldown > 0 ? 'Resend OTP in ${cooldown}s' : 'Resend OTP',
+                  // The countdown changes every second, so the digits must not
+                  // change width.
+                  style: context.label.tabular,
+                ),
+                style: TextButton.styleFrom(
+                  disabledForegroundColor: palette.textSecondary,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.lg),
 
           // Verify OTP Button
           CustomButton(
@@ -514,9 +449,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             onChanged: (val) => setState(() => _currentPasswordInput = val),
             onSubmitted: (_) => _confirmPasswordFocus.requestFocus(),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           PasswordStrengthBar(password: _currentPasswordInput),
-          const SizedBox(height: 16),
+          const SizedBox(height: AppSpace.lg),
           CustomTextField(
             label: 'Confirm New Password',
             hint: 'Re-enter your new password',
@@ -536,7 +471,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             },
             onSubmitted: (_) => _handleResetPassword(),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xl),
           CustomButton(
             text: 'Reset Password',
             icon: Icons.lock_reset_rounded,
@@ -554,38 +489,40 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(AppSpace.lg),
           decoration: BoxDecoration(
-            color: AppColors.successLight,
-            borderRadius: BorderRadius.circular(16),
+            color: AppColors.success.withValues(
+              alpha: context.isDark ? 0.16 : 0.08,
+            ),
+            borderRadius: AppRadii.lgAll,
             border: Border.all(color: AppColors.success.withValues(alpha: 0.3)),
           ),
           child: Column(
             children: [
-              const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 48),
-              const SizedBox(height: 12),
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.success,
+                size: 48,
+              ),
+              const SizedBox(height: AppSpace.md),
               Text(
                 'Password Reset Successfully!',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.success,
-                ),
+                style: context.subtitle.copyWith(color: AppColors.success),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 'You can now log in to Roots Classes with your new password.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
-                  fontSize: 13,
+                style: context.label.copyWith(
+                  fontWeight: FontWeight.w500,
                   color: AppColors.success,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpace.xl),
         CustomButton(
           text: 'Login Now',
           icon: Icons.login_rounded,
@@ -635,5 +572,53 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       case ForgotPasswordStep.completed:
         return 'Your password has been updated securely. Proceed to sign in.';
     }
+  }
+}
+
+/// The red strip that shows what went wrong with a password reset attempt.
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onDismiss;
+
+  const _ErrorBanner({required this.message, required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: context.isDark ? 0.16 : 0.08),
+        borderRadius: AppRadii.mdAll,
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.error,
+            size: 20,
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: context.label.copyWith(
+                color: AppColors.error,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: onDismiss,
+            child: const Icon(
+              Icons.close_rounded,
+              color: AppColors.error,
+              size: 18,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

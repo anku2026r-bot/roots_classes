@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
+import '../widgets/app_card.dart';
 import '../../models/class_model.dart';
 import '../../models/test_series_model.dart';
 import '../../controllers/classes_controller.dart';
@@ -31,10 +32,25 @@ class CourseEnrollmentScreen extends StatefulWidget {
 class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
   final _couponController = TextEditingController();
   late Razorpay _razorpay;
-  String _selectedPaymentMethod = 'UPI';
+  /// A stable id, not a label. This used to hold `title.split(' ')[0]`, so
+  /// picking "Pay at Offline Center (Ludhiana)" stored 'Pay' while
+  /// _handlePayment compared against the full sentence - meaning the offline
+  /// branch could never fire and an offline pick silently opened Razorpay.
+  String _selectedPaymentMethod = 'upi';
+
+  static const Map<String, String> _paymentMethodLabels = {
+    'upi': 'UPI (Google Pay, PhonePe, Paytm)',
+    'card': 'Credit / Debit Card',
+    'netbanking': 'Net Banking',
+    'offline': 'Pay at Offline Center (Ludhiana)',
+  };
+
+  String get _paymentMethodLabel =>
+      _paymentMethodLabels[_selectedPaymentMethod] ?? _selectedPaymentMethod;
   bool _isProcessing = false;
   bool _isSuccess = false;
   String? _appliedCoupon;
+  bool _isCheckingCoupon = false;
   double _discountAmount = 0.0;
   String? _transactionId;
   String? _currentOrderId;
@@ -62,45 +78,76 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
     super.dispose();
   }
 
-  void _applyCoupon() {
+  /// Coupons are checked by the server, never by the app. A code the server
+  /// cannot confirm gives no discount.
+  Future<void> _applyCoupon() async {
     final code = _couponController.text.trim().toUpperCase();
     if (code.isEmpty) return;
 
-    if (code == 'ROOTS100' || code == 'RSAT100') {
-      setState(() {
-        _appliedCoupon = code;
-        _discountAmount = _rawPrice;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('🎉 100% RSAT Scholarship Coupon Applied!'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-    } else if (code == 'ROOTS50') {
-      setState(() {
-        _appliedCoupon = code;
-        _discountAmount = _rawPrice * 0.5;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('🎉 50% Tuition Waiver Coupon Applied!'),
-          backgroundColor: AppColors.success,
-        ),
-      );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Invalid coupon code. Try ROOTS100 or ROOTS50'),
-          backgroundColor: AppColors.error,
-        ),
-      );
+    PaymentService? paymentService;
+    try {
+      paymentService = context.read<PaymentService>();
+    } catch (_) {}
+
+    if (paymentService == null) {
+      _showCouponMessage('Coupons cannot be checked right now.', isError: true);
+      return;
     }
+
+    setState(() => _isCheckingCoupon = true);
+
+    final result = await paymentService.validateCoupon(
+      code: code,
+      courseId: widget.classItem?.id,
+      testId: widget.testSeriesItem?.id,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      _isCheckingCoupon = false;
+      if (result.valid) {
+        _appliedCoupon = code;
+        _discountAmount = result.discountInRupees.clamp(0.0, _rawPrice);
+      } else {
+        _appliedCoupon = null;
+        _discountAmount = 0.0;
+      }
+    });
+
+    _showCouponMessage(result.message, isError: !result.valid);
+  }
+
+  void _showCouponMessage(String message, {required bool isError}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.error : AppColors.success,
+      ),
+    );
+  }
+
+  /// Stops a checkout and tells the student why, without unlocking anything.
+  void _failCheckout(String message) {
+    if (!mounted) return;
+    setState(() {
+      _isProcessing = false;
+      _isSuccess = false;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: AppColors.error,
+        duration: const Duration(seconds: 8),
+      ),
+    );
   }
 
   Future<void> _handlePayment() async {
-    // 1. If 100% Scholarship / Free Enrollment (Price is 0)
-    if (_finalPrice == 0) {
+    // 1. Genuinely free item (the course itself costs nothing).
+    // A discount can no longer open this path - a 100% coupon still has to be
+    // confirmed by the server through the normal order flow.
+    if (_rawPrice == 0 && _discountAmount == 0) {
       setState(() => _isProcessing = true);
       try {
         final classesController = context.read<ClassesController>();
@@ -132,17 +179,20 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
       return;
     }
 
-    // 2. If student chose Offline Center Payment
-    if (_selectedPaymentMethod == 'Pay at Offline Center (Ludhiana)') {
-      setState(() => _isProcessing = true);
-      await Future.delayed(const Duration(milliseconds: 350));
-      if (mounted) {
-        setState(() {
-          _isProcessing = false;
-          _isSuccess = true;
-          _transactionId = 'OFFLINE_LUDHIANA_${DateTime.now().millisecondsSinceEpoch}';
-        });
-      }
+    // 2. Offline centre payment. No money has been received yet, so we must
+    // not show a paid-and-done screen or unlock anything.
+    if (_selectedPaymentMethod == 'offline') {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Please pay ₹${_finalPrice.toInt()} at the Ludhiana centre. '
+            'Your access opens once the centre records the payment.',
+          ),
+          backgroundColor: AppColors.primary,
+          duration: const Duration(seconds: 6),
+        ),
+      );
       return;
     }
 
@@ -165,37 +215,62 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
         authController = context.read<AuthController>();
       } catch (_) {}
 
-      final studentId = sessionService?.getActiveUserId() ?? authController?.currentUser?.id ?? 'student_guest';
-      final user = authController?.currentUser;
-      final userName = (user?.name != null && user!.name.isNotEmpty) ? user.name : 'Student';
-      final userEmail = (user?.email != null && user!.email.isNotEmpty) ? user.email : 'student@rootsclasses.in';
-      final userPhone = (user?.phone != null && user!.phone!.isNotEmpty) ? user.phone! : '9876543210';
-
-      // Create Razorpay live order
-      PaymentOrderModel? order;
-      if (paymentService != null) {
-        order = await paymentService.createPaymentOrder(
-          courseId: widget.classItem?.id,
-          testId: widget.testSeriesItem?.id,
-          studentId: studentId,
-          amountInRupees: _finalPrice,
-        );
+      // A payment the server cannot attribute to a real student is useless.
+      final studentId = sessionService?.getActiveUserId() ?? authController?.currentUser?.id;
+      if (studentId == null || studentId.isEmpty) {
+        _failCheckout('Please log in again before paying.');
+        return;
       }
 
-      _currentOrderId = order?.orderId;
-      _currentEnrollmentId = order?.enrollmentId;
+      final user = authController?.currentUser;
+      final userName = user?.name ?? '';
+      final userEmail = user?.email ?? '';
+      final userPhone = user?.phone ?? '';
+
+      if (paymentService == null) {
+        _failCheckout('Payments are unavailable right now. Please try again.');
+        return;
+      }
+
+      // Ask our server to create the order. It decides the real price.
+      final PaymentOrderModel? order = await paymentService.createPaymentOrder(
+        courseId: widget.classItem?.id,
+        testId: widget.testSeriesItem?.id,
+        studentId: studentId,
+        expectedAmountInPaise: (_finalPrice * 100).round(),
+        couponCode: _appliedCoupon,
+      );
+
+      if (!mounted) return;
+
+      // Without a server order this payment could never be tied to anything,
+      // and so could never be verified. Refuse rather than take money blindly.
+      if (order == null) {
+        _failCheckout(
+          'We could not start this payment. Please check your connection and '
+          'try again, or pay at the centre.',
+        );
+        return;
+      }
+
+      _currentOrderId = order.orderId;
+      _currentEnrollmentId = order.enrollmentId;
+
+      final prefill = <String, dynamic>{};
+      if (userPhone.isNotEmpty) prefill['contact'] = userPhone;
+      if (userEmail.isNotEmpty) prefill['email'] = userEmail;
+      if (userName.isNotEmpty) prefill['name'] = userName;
 
       final options = <String, dynamic>{
-        'key': PaymentService.razorpayKeyId,
-        'amount': (_finalPrice * 100).toInt(), // in paise
+        // All three come from our server, never from this screen.
+        'key': order.keyId,
+        'order_id': order.orderId,
+        'amount': order.amount,
+        'currency': order.currency,
         'name': 'Roots Classes Ludhiana',
         'description': _title,
         'timeout': 300,
-        'prefill': {
-          'contact': userPhone,
-          'email': userEmail,
-          'name': userName,
-        },
+        if (prefill.isNotEmpty) 'prefill': prefill,
         'retry': {'enabled': true, 'max_count': 1},
         'send_sms_hash': true,
         'external': {
@@ -203,13 +278,8 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
         }
       };
 
-      if (order != null && order.orderId.isNotEmpty && order.orderId.startsWith('order_') && !order.orderId.startsWith('order_live')) {
-        options['order_id'] = order.orderId;
-      }
-
-      // Open Razorpay Standard Checkout (PhonePe / GPay / Paytm / Cards / NetBanking)
-      // NOTE: We DO NOT set _isSuccess = true here!
-      // The screen will remain on checkout until _handlePaymentSuccess is triggered.
+      // Nothing is marked successful here. Only a server-verified payment in
+      // _handlePaymentSuccess may unlock anything.
       _razorpay.open(options);
     } catch (e) {
       if (mounted) {
@@ -248,19 +318,32 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
         homeController = context.read<HomeController>();
       } catch (_) {}
 
-      final paymentId = response.paymentId ?? 'pay_${DateTime.now().millisecondsSinceEpoch}';
-      final orderId = response.orderId ?? _currentOrderId ?? 'order_live';
+      final paymentId = response.paymentId ?? '';
+      final orderId = response.orderId ?? _currentOrderId ?? '';
       final signature = response.signature ?? '';
 
-      // 1. Verify payment with backend / Razorpay
-      if (paymentService != null) {
-        await paymentService.verifyPayment(
-          razorpayOrderId: orderId,
-          razorpayPaymentId: paymentId,
-          razorpaySignature: signature,
-          enrollmentId: _currentEnrollmentId ?? 'enroll_${DateTime.now().millisecondsSinceEpoch}',
-          isTest: false,
+      // 1. The server must confirm the payment before anything opens up.
+      if (paymentService == null) {
+        _failCheckout(
+          'Your payment went through but we could not confirm it. Please keep '
+          'transaction ID $paymentId and contact the centre - do not pay again.',
         );
+        return;
+      }
+
+      final verification = await paymentService.verifyPayment(
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+        razorpaySignature: signature,
+        enrollmentId: _currentEnrollmentId ?? '',
+        isTest: false,
+      );
+
+      if (!mounted) return;
+
+      if (!verification.success) {
+        _failCheckout('${verification.message} Transaction ID: $paymentId');
+        return;
       }
 
       // 2. Unlock batch or test series
@@ -323,13 +406,10 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
         title: Text(
           _isSuccess ? 'Enrollment Confirmed' : 'Checkout & Enrollment',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -351,36 +431,39 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.primary,
           onRefresh: () async {
             await Future.delayed(const Duration(milliseconds: 350));
             if (mounted) setState(() {});
           },
-          child: _isSuccess ? _buildSuccessView(isDark) : _buildCheckoutView(isDark),
+          child: _isSuccess ? _buildSuccessView() : _buildCheckoutView(),
         ),
       ),
     );
   }
 
-  Widget _buildCheckoutView(bool isDark) {
+  Widget _buildCheckoutView() {
+    final palette = context.palette;
+    final accent = context.colors.primary;
+
     return SingleChildScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpace.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Order Summary Card
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpace.xl),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                    : [AppColors.primary, const Color(0xFF1D4ED8)],
+                colors: context.isDark
+                    ? [palette.card, palette.background]
+                    : const [AppColors.primary, Color(0xFF1D4ED8)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: AppRadii.xlAll,
+              boxShadow: AppShadows.raised(context.isDark),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -389,150 +472,151 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.sm,
+                        vertical: AppSpace.xs,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: AppRadii.smAll,
                       ),
                       child: Text(
                         _category.toUpperCase(),
-                        style: GoogleFonts.outfit(
+                        style: context.caption.copyWith(
                           color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 1.1,
                         ),
                       ),
                     ),
                     Text(
                       'Validity: $_validity',
-                      style: GoogleFonts.outfit(color: Colors.white70, fontSize: 12),
+                      style: context.caption.copyWith(
+                        fontSize: 12,
+                        color: Colors.white70,
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: AppSpace.md),
                 Text(
                   _title,
-                  style: GoogleFonts.outfit(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: context.title.copyWith(color: Colors.white),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: AppSpace.lg),
                 Row(
                   children: [
                     _buildFeatureChip(Icons.video_camera_front_rounded, 'Live Lectures'),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     _buildFeatureChip(Icons.description_rounded, 'Notes & DPPs'),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: AppSpace.sm),
                     _buildFeatureChip(Icons.quiz_rounded, 'Test Series'),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xl),
 
           // Coupon Code Section
-          Text('Have a Scholarship or Promo Code?', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 15)),
-          const SizedBox(height: 8),
+          Text(
+            'Have a Scholarship or Promo Code?',
+            style: context.body.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpace.sm),
           Row(
             children: [
               Expanded(
                 child: TextField(
                   controller: _couponController,
                   textCapitalization: TextCapitalization.characters,
-                  decoration: InputDecoration(
-                    hintText: 'Enter code (e.g. ROOTS100)',
-                    prefixIcon: const Icon(Icons.confirmation_number_outlined),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  decoration: const InputDecoration(
+                    hintText: 'Enter your code',
+                    prefixIcon: Icon(Icons.confirmation_number_outlined),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpace.md),
               ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: _applyCoupon,
-                child: Text('Apply', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+                onPressed: _isCheckingCoupon ? null : () => _applyCoupon(),
+                child: Text(_isCheckingCoupon ? 'Checking...' : 'Apply'),
               ),
             ],
           ),
           if (_appliedCoupon != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.sm),
             Text(
               '✓ Coupon $_appliedCoupon applied: -₹${_discountAmount.toInt()}',
-              style: GoogleFonts.outfit(color: AppColors.success, fontWeight: FontWeight.bold, fontSize: 13),
+              style: context.label.copyWith(
+                color: AppColors.success,
+                fontWeight: FontWeight.w700,
+              ).tabular,
             ),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xl),
 
           // Payment Methods
-          Text('Select Payment Method', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 15)),
-          const SizedBox(height: 10),
-          _buildPaymentOption(isDark, 'UPI (Google Pay, PhonePe, Paytm)', 'Instant activation with zero processing fees', Icons.qr_code_2_rounded),
-          const SizedBox(height: 8),
-          _buildPaymentOption(isDark, 'Credit / Debit Card', 'Visa, MasterCard, RuPay cards accepted', Icons.credit_card_rounded),
-          const SizedBox(height: 8),
-          _buildPaymentOption(isDark, 'Net Banking', 'All major Indian banks supported', Icons.account_balance_rounded),
-          const SizedBox(height: 8),
-          _buildPaymentOption(isDark, 'Pay at Offline Center (Ludhiana)', 'Pay fee in cash or card at Gill Rd campus', Icons.storefront_rounded),
-          const SizedBox(height: 24),
+          Text(
+            'Select Payment Method',
+            style: context.body.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: AppSpace.md),
+          _buildPaymentOption('upi', 'UPI (Google Pay, PhonePe, Paytm)', 'Instant activation with zero processing fees', Icons.qr_code_2_rounded),
+          const SizedBox(height: AppSpace.sm),
+          _buildPaymentOption('card', 'Credit / Debit Card', 'Visa, MasterCard, RuPay cards accepted', Icons.credit_card_rounded),
+          const SizedBox(height: AppSpace.sm),
+          _buildPaymentOption('netbanking', 'Net Banking', 'All major Indian banks supported', Icons.account_balance_rounded),
+          const SizedBox(height: AppSpace.sm),
+          _buildPaymentOption('offline', 'Pay at Offline Center (Ludhiana)', 'Pay fee in cash or card at Gill Rd campus', Icons.storefront_rounded),
+          const SizedBox(height: AppSpace.xl),
 
           // Pricing Summary Table
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.surfaceDark : Colors.grey.shade50,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: isDark ? AppColors.borderDark : Colors.grey.shade200),
-            ),
+          AppCard(
+            color: palette.inputFill,
             child: Column(
               children: [
                 _buildPriceRow('Course / Program Fee', '₹${_rawPrice.toInt()}'),
                 if (_discountAmount > 0) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpace.sm),
                   _buildPriceRow('Scholarship Discount', '-₹${_discountAmount.toInt()}', isDiscount: true),
                 ],
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 _buildPriceRow('Taxes & GST (18%)', 'Included'),
-                const Divider(height: 20),
+                const Divider(height: AppSpace.xl),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Total Amount Payable:', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16)),
+                    Text(
+                      'Total Amount Payable:',
+                      style: context.subtitle,
+                    ),
                     Text(
                       '₹${_finalPrice.toInt()}',
-                      style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 22, color: AppColors.primary),
+                      // The amount the student is about to pay.
+                      style: context.title.copyWith(color: accent).tabular,
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: AppSpace.xl),
 
           // Pay / Enroll Button
           SizedBox(
             width: double.infinity,
             height: 54,
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
               onPressed: _isProcessing ? null : _handlePayment,
               child: _isProcessing
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                   : Text(
                       _finalPrice == 0 ? 'Activate Free Enrollment' : 'Proceed to Pay ₹${_finalPrice.toInt()}',
-                      style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
+                      style: context.label.copyWith(
+                        fontSize: 16,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ).tabular,
                     ),
             ),
           ),
@@ -541,62 +625,55 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
     );
   }
 
-  Widget _buildSuccessView(bool isDark) {
+  Widget _buildSuccessView() {
     return Center(
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpace.xl),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(24),
+              padding: const EdgeInsets.all(AppSpace.xl),
               decoration: BoxDecoration(
-                color: Colors.green.withValues(alpha: 0.15),
+                color: AppColors.success.withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 72),
+              child: const Icon(
+                Icons.check_circle_rounded,
+                color: AppColors.success,
+                size: 72,
+              ),
             ),
-            const SizedBox(height: 24),
-            Text('Enrollment Successful!', style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpace.xl),
+            Text('Enrollment Successful!', style: context.headline),
+            const SizedBox(height: AppSpace.sm),
             Text(
               'You have been successfully enrolled into $_title.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.outfit(fontSize: 14, color: isDark ? Colors.white70 : Colors.grey.shade700, height: 1.4),
+              style: context.bodyMuted,
             ),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: isDark ? AppColors.borderDark : Colors.grey.shade300),
-              ),
+            const SizedBox(height: AppSpace.xl),
+            AppCard(
+              color: context.palette.inputFill,
               child: Column(
                 children: [
                   _buildPriceRow('Payment Gateway', 'Razorpay Live'),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpace.sm),
                   _buildPriceRow('Razorpay Order ID', _transactionId ?? 'N/A'),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: AppSpace.sm),
                   _buildPriceRow('Amount Paid', '₹${_finalPrice.toInt()}'),
-                  const SizedBox(height: 8),
-                  _buildPriceRow('Payment Method', _selectedPaymentMethod),
+                  const SizedBox(height: AppSpace.sm),
+                  _buildPriceRow('Payment Method', _paymentMethodLabel),
                 ],
               ),
             ),
-            const SizedBox(height: 28),
+            const SizedBox(height: AppSpace.xl),
             SizedBox(
               width: double.infinity,
-              height: 52,
               child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                ),
                 onPressed: () => AppNavigator.pop(context),
-                child: Text('Start Learning Now', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
+                child: const Text('Start Learning Now'),
               ),
             ),
           ],
@@ -607,56 +684,61 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
 
   Widget _buildFeatureChip(IconData icon, String label) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xs,
+      ),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: AppRadii.smAll,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, color: Colors.white, size: 14),
-          const SizedBox(width: 4),
-          Text(label, style: GoogleFonts.outfit(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w500)),
+          const SizedBox(width: AppSpace.xs),
+          Text(label, style: context.caption.copyWith(color: Colors.white)),
         ],
       ),
     );
   }
 
-  Widget _buildPaymentOption(bool isDark, String title, String subtitle, IconData icon) {
-    final isSelected = _selectedPaymentMethod == title.split(' ')[0];
-    return InkWell(
-      onTap: () => setState(() => _selectedPaymentMethod = title.split(' ')[0]),
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.surfaceDark : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : (isDark ? AppColors.borderDark : AppColors.borderLight),
-            width: isSelected ? 2 : 1,
+  Widget _buildPaymentOption(
+    String id,
+    String title,
+    String subtitle,
+    IconData icon,
+  ) {
+    final isSelected = _selectedPaymentMethod == id;
+    final accent = context.colors.primary;
+    final quiet = context.palette.textSecondary;
+
+    return AppCard(
+      onTap: () => setState(() => _selectedPaymentMethod = id),
+      padding: const EdgeInsets.all(AppSpace.md),
+      radius: AppRadii.md,
+      selected: isSelected,
+      child: Row(
+        children: [
+          Icon(icon, color: isSelected ? accent : quiet),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: context.label.copyWith(fontWeight: FontWeight.w700),
+                ),
+                Text(subtitle, style: context.caption),
+              ],
+            ),
           ),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: isSelected ? AppColors.primary : Colors.grey),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                  Text(subtitle, style: GoogleFonts.outfit(fontSize: 11.5, color: Colors.grey)),
-                ],
-              ),
-            ),
-            Icon(
-              isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-              color: isSelected ? AppColors.primary : Colors.grey,
-            ),
-          ],
-        ),
+          Icon(
+            isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+            color: isSelected ? accent : quiet,
+          ),
+        ],
       ),
     );
   }
@@ -665,14 +747,21 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: GoogleFonts.outfit(fontSize: 13.5, color: Colors.grey.shade700)),
+        Text(
+          label,
+          style: context.label.copyWith(
+            fontWeight: FontWeight.w400,
+            color: context.palette.textSecondary,
+          ),
+        ),
         Text(
           value,
-          style: GoogleFonts.outfit(
+          // Amounts and IDs, so the column of figures lines up.
+          style: context.label.copyWith(
             fontSize: 14,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w700,
             color: isDiscount ? AppColors.success : null,
-          ),
+          ).tabular,
         ),
       ],
     );

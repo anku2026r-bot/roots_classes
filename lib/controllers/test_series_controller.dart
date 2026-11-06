@@ -27,11 +27,29 @@ class TestSeriesController extends ChangeNotifier {
   int _currentQuestionIndex = 0;
   final Map<String, int> _userAnswers = {}; // questionId -> optionIndex
   final Set<String> _markedForReview = {};
-  int _remainingTimeSeconds = 0;
   int _totalDurationSeconds = 0;
   Timer? _examTimer;
   bool _isSubmitting = false;
   TestResultModel? _lastResult;
+
+  /// The exam countdown, deliberately NOT part of this controller's
+  /// notifyListeners cycle.
+  ///
+  /// It used to tick with `notifyListeners()` once a second, which rebuilt the
+  /// whole exam screen - question text, all four options and the entire
+  /// question-palette grid - sixty times a minute, plus three more screens
+  /// still mounted behind it (the profile screen's 1186-line build, My
+  /// Learnings, and the drawer). On a cheap phone that is visible jank and a
+  /// hot battery through a 90-minute paper.
+  ///
+  /// Only the timer badge listens to this, through a ValueListenableBuilder.
+  final ValueNotifier<int> remainingTime = ValueNotifier<int>(0);
+
+  /// Debounce for the search box, so typing does not fire a request per key.
+  Timer? _searchDebounce;
+
+  /// Guards against an older, slower response overwriting a newer one.
+  int _fetchSequence = 0;
 
   // Getters
   List<TestSeriesModel> get testSeriesList => _testSeriesList;
@@ -46,7 +64,7 @@ class TestSeriesController extends ChangeNotifier {
   int get currentQuestionIndex => _currentQuestionIndex;
   Map<String, int> get userAnswers => _userAnswers;
   Set<String> get markedForReview => _markedForReview;
-  int get remainingTimeSeconds => _remainingTimeSeconds;
+  int get remainingTimeSeconds => remainingTime.value;
   int get totalDurationSeconds => _totalDurationSeconds;
   bool get isSubmitting => _isSubmitting;
   TestResultModel? get lastResult => _lastResult;
@@ -63,6 +81,7 @@ class TestSeriesController extends ChangeNotifier {
       notifyListeners();
     }
     _errorMessage = null;
+    final sequence = ++_fetchSequence;
 
     try {
       final results = await Future.wait([
@@ -72,15 +91,22 @@ class TestSeriesController extends ChangeNotifier {
         ),
         _apiService.getUserTestAttempts(),
       ]);
+
+      // A slower reply for an older query must not replace a newer one.
+      if (sequence != _fetchSequence) return;
+
       _testSeriesList = results[0] as List<TestSeriesModel>;
       _userAttempts = results[1] as List<TestResultModel>;
     } catch (e) {
+      if (sequence != _fetchSequence) return;
       if (_testSeriesList.isEmpty) {
         _errorMessage = 'Failed to load test series: $e';
       }
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (sequence == _fetchSequence) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -90,9 +116,15 @@ class TestSeriesController extends ChangeNotifier {
     fetchTestSeries();
   }
 
+  /// Waits until the student stops typing before asking the server.
+  ///
+  /// This used to call fetchTestSeries() on every keystroke - typing
+  /// "physics" sent fourteen requests, and the list flickered through its
+  /// loading state on each letter.
   void setSearchQuery(String query) {
     _searchQuery = query;
-    fetchTestSeries();
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 350), fetchTestSeries);
   }
 
   /// Purchase or unlock a test series
@@ -128,7 +160,7 @@ class TestSeriesController extends ChangeNotifier {
     try {
       _activeQuestions = await _apiService.getTestQuestions(test.id);
       _totalDurationSeconds = test.durationMinutes * 60;
-      _remainingTimeSeconds = _totalDurationSeconds;
+      remainingTime.value = _totalDurationSeconds;
 
       _startTimer();
       _isLoading = false;
@@ -145,15 +177,15 @@ class TestSeriesController extends ChangeNotifier {
   void _startTimer() {
     _examTimer?.cancel();
     _examTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_remainingTimeSeconds <= 1) {
-        _remainingTimeSeconds = 0;
+      if (remainingTime.value <= 1) {
+        remainingTime.value = 0;
         timer.cancel();
-        notifyListeners();
-        // Auto-submit when time expires
+        // Auto-submit when time expires. submitExam notifies, which is
+        // correct - the screen really does need to rebuild at that point.
         submitExam();
       } else {
-        _remainingTimeSeconds--;
-        notifyListeners();
+        // Updates only the timer badge. No notifyListeners here, on purpose.
+        remainingTime.value = remainingTime.value - 1;
       }
     });
   }
@@ -205,7 +237,7 @@ class TestSeriesController extends ChangeNotifier {
     _isSubmitting = true;
     notifyListeners();
 
-    final timeTaken = _totalDurationSeconds - _remainingTimeSeconds;
+    final timeTaken = _totalDurationSeconds - remainingTime.value;
 
     try {
       final result = await _apiService.submitTest(
@@ -230,6 +262,8 @@ class TestSeriesController extends ChangeNotifier {
   @override
   void dispose() {
     _examTimer?.cancel();
+    _searchDebounce?.cancel();
+    remainingTime.dispose();
     super.dispose();
   }
 }

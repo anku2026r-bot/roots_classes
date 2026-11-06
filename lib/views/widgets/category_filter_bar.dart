@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import 'bouncing_pressable.dart';
 
+/// A horizontal row of category pills, one of them selected.
 class CategoryFilterBar extends StatelessWidget {
   final List<String> categories;
   final String selectedCategory;
@@ -17,14 +17,15 @@ class CategoryFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final palette = context.palette;
+    final accent = context.colors.primary;
 
     return SizedBox(
       height: 38,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm),
         itemBuilder: (context, index) {
           final cat = categories[index];
           final isSelected = cat == selectedCategory;
@@ -33,37 +34,25 @@ class CategoryFilterBar extends StatelessWidget {
             onTap: () => onSelected(cat),
             lowerBound: 0.92,
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              duration: AppMotion.normal,
+              curve: AppMotion.enter,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.sm,
+              ),
               decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.primary
-                    : (isDark ? AppColors.surfaceDark : AppColors.surfaceLight),
-                borderRadius: BorderRadius.circular(20),
+                color: isSelected ? accent : palette.surface,
+                borderRadius: AppRadii.pillAll,
                 border: Border.all(
-                  color: isSelected
-                      ? AppColors.primary
-                      : (isDark ? AppColors.borderDark : AppColors.borderLight),
+                  color: isSelected ? accent : palette.border,
                 ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.25),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : null,
+                boxShadow: isSelected ? AppShadows.glow(accent) : null,
               ),
               child: Center(
                 child: Text(
                   cat,
-                  style: GoogleFonts.outfit(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-                    color: isSelected
-                        ? Colors.white
-                        : (isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight),
+                  style: context.label.copyWith(
+                    color: isSelected ? Colors.white : palette.textSecondary,
                   ),
                 ),
               ),

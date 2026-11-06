@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
+import '../widgets/app_card.dart';
 
 class StudyMaterialsScreen extends StatefulWidget {
   const StudyMaterialsScreen({super.key});
@@ -96,18 +97,13 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final filtered = _selectedSubject == 'All'
         ? _materials
         : _materials.where((m) => m['subject'] == _selectedSubject).toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Free Study Materials & DPP',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Free Study Materials & DPP'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
@@ -132,24 +128,19 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             // Filter Pills
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.md,
+              ),
               child: Row(
                 children: ['All', 'Physics', 'Chemistry', 'Mathematics', 'Biology', 'Board Booster']
                     .map((sub) {
                   final isSelected = _selectedSubject == sub;
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(right: AppSpace.sm),
                     child: FilterChip(
                       selected: isSelected,
                       label: Text(sub),
-                      labelStyle: GoogleFonts.outfit(
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected
-                            ? Colors.white
-                            : (isDark ? Colors.white70 : Colors.black87),
-                      ),
-                      selectedColor: AppColors.primary,
-                      backgroundColor: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
                       onSelected: (_) => setState(() => _selectedSubject = sub),
                     ),
                   );
@@ -161,31 +152,22 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             // Material Cards
             Expanded(
               child: RefreshIndicator(
-                color: AppColors.primary,
                 onRefresh: () async {
                   await Future.delayed(const Duration(milliseconds: 350));
                   if (mounted) setState(() {});
                 },
                 child: ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(AppSpace.lg),
                 itemCount: filtered.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 12),
+                separatorBuilder: (context, index) => const SizedBox(height: AppSpace.md),
                 itemBuilder: (context, index) {
                   final m = filtered[index];
                   final color = m['color'] as Color;
                   final title = m['title'] as String;
                   final isDownloading = _downloadingTitles.contains(title);
 
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: isDark ? AppColors.surfaceDark : Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: isDark ? AppColors.borderDark : AppColors.borderLight,
-                      ),
-                    ),
-                    padding: const EdgeInsets.all(16),
+                  return AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -193,31 +175,30 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(12),
+                              padding: const EdgeInsets.all(AppSpace.md),
                               decoration: BoxDecoration(
                                 color: color.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(14),
+                                borderRadius: AppRadii.mdAll,
                               ),
                               child: Icon(m['icon'] as IconData, color: color, size: 26),
                             ),
-                            const SizedBox(width: 14),
+                            const SizedBox(width: AppSpace.md),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
                                     title,
-                                    style: GoogleFonts.outfit(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15.5,
+                                    style: context.body.copyWith(
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: AppSpace.xs),
                                   Text(
                                     m['desc'] as String,
-                                    style: GoogleFonts.outfit(
-                                      fontSize: 13,
-                                      color: isDark ? Colors.white70 : Colors.grey.shade700,
+                                    style: context.label.copyWith(
+                                      fontWeight: FontWeight.w400,
+                                      color: context.palette.textSecondary,
                                       height: 1.35,
                                     ),
                                   ),
@@ -226,43 +207,37 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: AppSpace.md),
                         const Divider(height: 1),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: AppSpace.md),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Row(
                               children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: color.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    m['subject'] as String,
-                                    style: GoogleFonts.outfit(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold,
-                                      color: color,
-                                    ),
-                                  ),
+                                AppBadge(
+                                  label: m['subject'] as String,
+                                  color: color,
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: AppSpace.sm),
                                 Text(
                                   '${m['fileSize']} • ${m['downloads']} downloads',
-                                  style: GoogleFonts.outfit(fontSize: 11.5, color: Colors.grey),
+                                  // A file size and a download count: figures
+                                  // that should not jiggle between rows.
+                                  style: context.caption.tabular,
                                 ),
                               ],
                             ),
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: isDark ? color.withValues(alpha: 0.25) : color,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                backgroundColor: context.isDark
+                                    ? color.withValues(alpha: 0.25)
+                                    : color,
+                                minimumSize: const Size(0, 40),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpace.md,
+                                  vertical: AppSpace.sm,
+                                ),
                               ),
                               icon: isDownloading
                                   ? const SizedBox(
@@ -273,7 +248,10 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                                   : const Icon(Icons.download_rounded, size: 16),
                               label: Text(
                                 isDownloading ? 'Downloading...' : 'Download',
-                                style: GoogleFonts.outfit(fontSize: 12.5, fontWeight: FontWeight.bold),
+                                style: context.label.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                               onPressed: isDownloading ? null : () => _handleDownload(title),
                             ),

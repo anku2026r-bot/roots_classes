@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/validators.dart';
 import '../../controllers/auth_controller.dart';
 import '../home/home_screen.dart';
@@ -51,7 +51,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
     'CBSE Board',
   ];
 
-  bool _agreeToTerms = true;
+  /// Consent has to be given, not assumed: this box starts empty and the
+  /// student has to tick it themselves.
+  bool _agreeToTerms = false;
   String _currentPassword = '';
 
   @override
@@ -77,7 +79,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
         const SnackBar(
           content: Text('Please accept the Terms of Service and Privacy Policy to continue.'),
           backgroundColor: AppColors.warning,
-          behavior: SnackBarBehavior.floating,
         ),
       );
       return;
@@ -103,7 +104,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
         SnackBar(
           content: Text(auth.successMessage ?? 'Account created successfully!'),
           backgroundColor: AppColors.success,
-          behavior: SnackBarBehavior.floating,
         ),
       );
 
@@ -117,19 +117,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final auth = context.watch<AuthController>();
+    final accent = context.colors.primary;
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
-        elevation: 0,
         leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-            size: 20,
-          ),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () {
             auth.clearMessages();
             Navigator.pop(context);
@@ -139,7 +134,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.xl,
+              vertical: AppSpace.sm,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Form(
@@ -149,69 +147,29 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   children: [
                     // Brand Logo
                     const AppLogo(iconSize: 52, showTagline: false),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpace.xl),
 
                     // Header
                     Text(
                       AppStrings.createAccountTitle,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.outfit(
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                      ),
+                      style: context.headline,
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: AppSpace.xs),
                     Text(
                       'Join Roots Classes to start your learning journey',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.outfit(
-                        fontSize: 14,
-                        color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                      ),
+                      style: context.bodyMuted,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpace.xl),
 
                     // Error Banner
                     if (auth.errorMessage != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.errorLight,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.error_outline_rounded,
-                              color: AppColors.error,
-                              size: 20,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                auth.errorMessage!,
-                                style: GoogleFonts.outfit(
-                                  color: AppColors.error,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              onTap: auth.clearMessages,
-                              child: const Icon(
-                                Icons.close_rounded,
-                                color: AppColors.error,
-                                size: 18,
-                              ),
-                            ),
-                          ],
-                        ),
+                      _ErrorBanner(
+                        message: auth.errorMessage!,
+                        onDismiss: auth.clearMessages,
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: AppSpace.lg),
                     ],
 
                     // Full Name Field
@@ -225,7 +183,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       validator: Validators.validateFullName,
                       onSubmitted: (_) => _emailFocus.requestFocus(),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Email Field
                     CustomTextField(
@@ -239,7 +197,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       validator: Validators.validateEmail,
                       onSubmitted: (_) => _phoneFocus.requestFocus(),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Mobile Number Field
                     CustomTextField(
@@ -253,117 +211,36 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       validator: Validators.validatePhone,
                       onSubmitted: (_) => _passwordFocus.requestFocus(),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Class & Course Selection Row
                     Row(
                       children: [
                         // Current Class Dropdown
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Class',
-                                style: GoogleFonts.outfit(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                                  ),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: _selectedClass,
-                                    isExpanded: true,
-                                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                    items: _classList.map((cls) {
-                                      return DropdownMenuItem(
-                                        value: cls,
-                                        child: Text(
-                                          cls,
-                                          style: GoogleFonts.outfit(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w500,
-                                            color: isDark ? Colors.white : Colors.black87,
-                                          ),
-                                        ),
-                                      );
-                                    }).toList(),
-                                    onChanged: (val) {
-                                      if (val != null) setState(() => _selectedClass = val);
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
+                          child: _DropdownField(
+                            label: 'Class',
+                            value: _selectedClass,
+                            options: _classList,
+                            onChanged: (val) =>
+                                setState(() => _selectedClass = val),
                           ),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: AppSpace.md),
 
                         // Interested Course Dropdown
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Course Target',
-                                style: GoogleFonts.outfit(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                decoration: BoxDecoration(
-                                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
-                                  ),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: _selectedCourse,
-                                    isExpanded: true,
-                                    dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                                    items: _courseList.map((course) {
-                                      return DropdownMenuItem(
-                                        value: course,
-                                        child: Text(
-                                          course,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: GoogleFonts.outfit(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w500,
-                                            color: isDark ? Colors.white : Colors.black87,
-                                          ),
-                                        ),
-                                      );
-                                    }).toList(),
-                                    onChanged: (val) {
-                                      if (val != null) setState(() => _selectedCourse = val);
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
+                          child: _DropdownField(
+                            label: 'Course Target',
+                            value: _selectedCourse,
+                            options: _courseList,
+                            onChanged: (val) =>
+                                setState(() => _selectedCourse = val),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Password Field
                     CustomTextField(
@@ -385,7 +262,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                     // Password Strength Indicator Bar
                     PasswordStrengthBar(password: _currentPassword),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Confirm Password Field
                     CustomTextField(
@@ -402,7 +279,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       ),
                       onSubmitted: (_) => _handleSignUp(),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Terms and Conditions Checkbox
                     Row(
@@ -413,10 +290,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           height: 24,
                           child: Checkbox(
                             value: _agreeToTerms,
-                            activeColor: AppColors.primary,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(5),
-                            ),
                             onChanged: (val) {
                               setState(() {
                                 _agreeToTerms = val ?? false;
@@ -424,45 +297,39 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             },
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: AppSpace.sm),
                         Expanded(
                           child: Wrap(
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
                               Text(
                                 AppStrings.termsAcceptPrefix,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 12,
-                                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                ),
+                                style: context.caption.copyWith(fontSize: 12),
                               ),
                               GestureDetector(
                                 onTap: () => TermsConditionsSheet.show(context, isPrivacyPolicy: false),
                                 child: Text(
                                   AppStrings.termsAndConditions,
-                                  style: GoogleFonts.outfit(
+                                  style: context.caption.copyWith(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: isDark ? AppColors.primaryLight : AppColors.primary,
+                                    color: accent,
                                     decoration: TextDecoration.underline,
                                   ),
                                 ),
                               ),
                               Text(
                                 AppStrings.and,
-                                style: GoogleFonts.outfit(
-                                  fontSize: 12,
-                                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                                ),
+                                style: context.caption.copyWith(fontSize: 12),
                               ),
                               GestureDetector(
                                 onTap: () => TermsConditionsSheet.show(context, isPrivacyPolicy: true),
                                 child: Text(
                                   AppStrings.privacyPolicy,
-                                  style: GoogleFonts.outfit(
+                                  style: context.caption.copyWith(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
-                                    color: isDark ? AppColors.primaryLight : AppColors.primary,
+                                    color: accent,
                                     decoration: TextDecoration.underline,
                                   ),
                                 ),
@@ -472,7 +339,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: AppSpace.xl),
 
                     // Sign Up Button
                     CustomButton(
@@ -480,7 +347,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       isLoading: auth.isLoading,
                       onPressed: _handleSignUp,
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpace.xl),
 
                     // Already have an account? Sign in
                     Wrap(
@@ -489,12 +356,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       children: [
                         Text(
                           AppStrings.haveAccountPrompt,
-                          style: GoogleFonts.outfit(
-                            fontSize: 14,
-                            color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                          ),
+                          style: context.bodyMuted,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: AppSpace.xs),
                         GestureDetector(
                           onTap: () {
                             auth.clearMessages();
@@ -502,22 +366,129 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           },
                           child: Text(
                             AppStrings.signInNow,
-                            style: GoogleFonts.outfit(
-                              fontSize: 14,
+                            style: context.body.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: isDark ? AppColors.primaryLight : AppColors.primary,
+                              color: accent,
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: AppSpace.xl),
                   ],
                 ),
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A labelled dropdown that borrows the app's input styling.
+class _DropdownField extends StatelessWidget {
+  final String label;
+  final String value;
+  final List<String> options;
+  final ValueChanged<String> onChanged;
+
+  const _DropdownField({
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: context.label.copyWith(color: palette.textSecondary),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpace.md),
+          decoration: BoxDecoration(
+            color: palette.inputFill,
+            borderRadius: AppRadii.mdAll,
+            border: Border.all(color: palette.border),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              value: value,
+              isExpanded: true,
+              dropdownColor: palette.card,
+              borderRadius: AppRadii.mdAll,
+              items: options.map((option) {
+                return DropdownMenuItem(
+                  value: option,
+                  child: Text(
+                    option,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.body,
+                  ),
+                );
+              }).toList(),
+              onChanged: (val) {
+                if (val != null) onChanged(val);
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The red strip that shows what went wrong with a sign-up attempt.
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onDismiss;
+
+  const _ErrorBanner({required this.message, required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: context.isDark ? 0.16 : 0.08),
+        borderRadius: AppRadii.mdAll,
+        border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.error,
+            size: 20,
+          ),
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Text(
+              message,
+              style: context.label.copyWith(
+                color: AppColors.error,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: onDismiss,
+            child: const Icon(
+              Icons.close_rounded,
+              color: AppColors.error,
+              size: 18,
+            ),
+          ),
+        ],
       ),
     );
   }

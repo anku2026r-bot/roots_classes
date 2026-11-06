@@ -119,7 +119,12 @@ class TestSeriesApiService {
     }
   }
 
-  /// Unlocks or purchases a test series
+  /// Records locally that this test series is unlocked.
+  ///
+  /// IMPORTANT: a cache only, for an instant UI update. Call it only AFTER the
+  /// server has verified the payment.
+  ///
+  /// TODO(backend): the real source of truth is /payment/get-purchased-tests.
   Future<bool> purchaseTestSeries(String testSeriesId) async {
     final purchased = _getPurchasedIds();
     purchased.add(testSeriesId);
@@ -155,7 +160,10 @@ class TestSeriesApiService {
         response = await _apiClient.post(
           ApiConstants.testSubmitAndScore,
           body: {
-            'studentId': _prefs.getString('rc_active_user_id') ?? 'student_active',
+            // Must match SessionService._keyUserId ('rc_user_id'). This read
+            // 'rc_active_user_id', which nothing ever writes, so every result
+            // was filed against the literal 'student_active'.
+            'studentId': _prefs.getString('rc_user_id') ?? '',
             'testId': testId,
             'answers': answers,
           },

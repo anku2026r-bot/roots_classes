@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../counseling/academic_counseling_screen.dart';
+import '../widgets/app_card.dart';
+import '../widgets/empty_state.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -59,18 +60,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     final filtered = _selectedCategory == 'All'
         ? _notifications
         : _notifications.where((n) => n['category'] == _selectedCategory).toList();
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Notifications',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Notifications'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
@@ -109,23 +105,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             // Filter categories
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.lg,
+                vertical: AppSpace.md,
+              ),
               child: Row(
                 children: ['All', 'Admissions', 'Tests', 'Classes', 'Materials'].map((cat) {
                   final isSelected = _selectedCategory == cat;
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsets.only(right: AppSpace.sm),
                     child: FilterChip(
                       selected: isSelected,
                       label: Text(cat),
-                      labelStyle: GoogleFonts.outfit(
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected
-                            ? Colors.white
-                            : (isDark ? Colors.white70 : Colors.black87),
-                      ),
-                      selectedColor: AppColors.primary,
-                      backgroundColor: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
                       onSelected: (_) => setState(() => _selectedCategory = cat),
                     ),
                   );
@@ -137,7 +128,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             // Notification List
             Expanded(
               child: RefreshIndicator(
-                color: AppColors.primary,
                 onRefresh: () async {
                   await Future.delayed(const Duration(milliseconds: 350));
                   if (mounted) setState(() {});
@@ -146,117 +136,107 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     ? ListView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         children: [
-                          SizedBox(height: MediaQuery.of(context).size.height * 0.25),
-                          Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.notifications_none_rounded, size: 64, color: Colors.grey.shade400),
-                                const SizedBox(height: 12),
-                                Text('No notifications found', style: GoogleFonts.outfit(fontSize: 16, color: Colors.grey)),
-                              ],
-                            ),
+                          SizedBox(height: MediaQuery.of(context).size.height * 0.2),
+                          const EmptyState(
+                            icon: Icons.notifications_none_rounded,
+                            title: 'No notifications found',
                           ),
                         ],
                       )
                     : ListView.separated(
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.all(16),
-                      itemCount: filtered.length,
-                      separatorBuilder: (context, index) => const SizedBox(height: 12),
-                      itemBuilder: (context, index) {
-                        final item = filtered[index];
-                        final isUnread = !(item['isRead'] as bool);
-                        final color = item['color'] as Color;
+                        padding: const EdgeInsets.all(AppSpace.lg),
+                        itemCount: filtered.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: AppSpace.md),
+                        itemBuilder: (context, index) {
+                          final item = filtered[index];
+                          final isUnread = !(item['isRead'] as bool);
+                          final color = item['color'] as Color;
 
-                        return Container(
-                          decoration: BoxDecoration(
+                          return AppCard(
+                            // An unread notice is tinted with its own category
+                            // colour so it stands out from the read ones.
                             color: isUnread
-                                ? (isDark ? color.withValues(alpha: 0.12) : color.withValues(alpha: 0.05))
-                                : (isDark ? AppColors.surfaceDark : Colors.white),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isUnread
-                                  ? color.withValues(alpha: 0.3)
-                                  : (isDark ? AppColors.borderDark : AppColors.borderLight),
-                            ),
-                          ),
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.15),
-                                  shape: BoxShape.circle,
+                                ? color.withValues(
+                                    alpha: context.isDark ? 0.12 : 0.05)
+                                : null,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(AppSpace.sm),
+                                  decoration: BoxDecoration(
+                                    color: color.withValues(alpha: 0.15),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(item['icon'] as IconData, color: color, size: 22),
                                 ),
-                                child: Icon(item['icon'] as IconData, color: color, size: 22),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Expanded(
+                                const SizedBox(width: AppSpace.md),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              item['title'] as String,
+                                              style: context.body.copyWith(
+                                                fontWeight: isUnread
+                                                    ? FontWeight.w700
+                                                    : FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: AppSpace.sm),
+                                          Text(
+                                            item['time'] as String,
+                                            style: context.caption,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: AppSpace.xs),
+                                      Text(
+                                        item['desc'] as String,
+                                        style: context.label.copyWith(
+                                          fontWeight: FontWeight.w400,
+                                          color: context.palette.textSecondary,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                      if (item['category'] == 'Admissions') ...[
+                                        const SizedBox(height: AppSpace.sm),
+                                        GestureDetector(
+                                          onTap: () {
+                                            AppNavigator.push(
+                                              context,
+                                              const AcademicCounselingScreen(),
+                                            );
+                                          },
                                           child: Text(
-                                            item['title'] as String,
-                                            style: GoogleFonts.outfit(
-                                              fontWeight: isUnread ? FontWeight.bold : FontWeight.w600,
-                                              fontSize: 15,
+                                            'Apply for RSAT Scholarship →',
+                                            style: context.label.copyWith(
+                                              color: context.colors.primary,
+                                              fontWeight: FontWeight.w700,
                                             ),
                                           ),
                                         ),
-                                        Text(
-                                          item['time'] as String,
-                                          style: GoogleFonts.outfit(fontSize: 11, color: Colors.grey),
-                                        ),
                                       ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      item['desc'] as String,
-                                      style: GoogleFonts.outfit(
-                                        fontSize: 13,
-                                        color: isDark ? Colors.white70 : Colors.grey.shade700,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                    if (item['category'] == 'Admissions') ...[
-                                      const SizedBox(height: 10),
-                                      GestureDetector(
-                                        onTap: () {
-                                          AppNavigator.push(
-                                            context,
-                                            const AcademicCounselingScreen(),
-                                          );
-                                        },
-                                        child: Text(
-                                          'Apply for RSAT Scholarship →',
-                                          style: GoogleFonts.outfit(
-                                            color: AppColors.primary,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ),
                                     ],
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
-    }
+      ),
+    );
   }
+}

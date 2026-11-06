@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/network/api_constants.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../controllers/test_series_controller.dart';
+import '../../models/test_attempt_model.dart';
 import '../../models/test_series_model.dart';
+import '../widgets/app_card.dart';
 import '../widgets/category_filter_bar.dart';
 import '../widgets/custom_search_bar.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/status_badge.dart';
 import 'test_detail_screen.dart';
@@ -47,8 +50,20 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final controller = context.watch<TestSeriesController>();
+    // Read, not watch. This screen stays mounted underneath the exam screen, so
+    // a watch here meant the whole header, tab bar and both tab bodies were
+    // rebuilt on every notify from a running paper. The header needs three
+    // small values; each tab body selects its own below.
+    final controller = context.read<TestSeriesController>();
+    final selectedCategory = context.select<TestSeriesController, String>(
+      (c) => c.selectedCategory,
+    );
+    final seriesCount = context.select<TestSeriesController, int>(
+      (c) => c.testSeriesList.length,
+    );
+    final attemptsCount = context.select<TestSeriesController, int>(
+      (c) => c.userAttempts.length,
+    );
 
     return Scaffold(
       body: RefreshIndicator(
@@ -60,239 +75,64 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
           ]);
         },
         child: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) {
-          return [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Column(
-                  children: [
-                    CustomSearchBar(
-                      hintText: 'Search mock tests and exam series...',
-                      onChanged: (q) => controller.setSearchQuery(q),
-                    ),
-                    const SizedBox(height: 12),
-                    CategoryFilterBar(
-                      categories: ApiConstants.categories,
-                      selectedCategory: controller.selectedCategory,
-                      onSelected: (cat) => controller.setCategory(cat),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TabBar(
-                  controller: _tabController,
-                  dividerColor: Colors.transparent,
-                  dividerHeight: 0,
-                  indicatorColor: AppColors.primary,
-                  indicatorWeight: 3,
-                  indicatorSize: TabBarIndicatorSize.tab,
-                  labelColor: isDark ? AppColors.primaryLight : AppColors.primary,
-                  unselectedLabelColor: Colors.grey,
-                  labelStyle: GoogleFonts.outfit(fontWeight: FontWeight.w700),
-                  tabs: [
-                    Tab(text: 'Available Series (${controller.testSeriesList.length})'),
-                    Tab(text: 'Attempted Tests (${controller.userAttempts.length})'),
-                  ],
-                ),
-              ),
-            ),
-          ];
-        },
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            // Series Catalog
-            _buildCatalogTab(controller, isDark),
-            // Attempts History
-            _buildAttemptsTab(controller, isDark),
-          ],
-        ),
-      ),
-    ),
-  );
-  }
-
-  Widget _buildCatalogTab(TestSeriesController controller, bool isDark) {
-    if (controller.isLoading && controller.testSeriesList.isEmpty) {
-      return ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: 4,
-        itemBuilder: (_, _) => const SkeletonCard(height: 200),
-      );
-    }
-
-    if (controller.errorMessage != null && controller.testSeriesList.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.error),
-            const SizedBox(height: 12),
-            Text(controller.errorMessage!, style: GoogleFonts.outfit()),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () => controller.fetchTestSeries(),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (controller.testSeriesList.isEmpty) {
-      return Center(
-        child: Text(
-          'No test series found.',
-          style: GoogleFonts.outfit(color: Colors.grey),
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      itemCount: controller.testSeriesList.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 16),
-      itemBuilder: (context, index) {
-        final item = controller.testSeriesList[index];
-        return _buildTestSeriesCard(context, item, isDark);
-      },
-    );
-  }
-
-  Widget _buildTestSeriesCard(BuildContext context, TestSeriesModel item, bool isDark) {
-    final canAccess = item.canAccess;
-
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-      ),
-      child: InkWell(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => TestDetailScreen(testSeriesId: item.id)),
-          );
-        },
-        borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Badge row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  StatusBadge(label: item.category, type: BadgeType.category),
-                  if (item.isPurchased)
-                    const StatusBadge(label: 'Purchased', type: BadgeType.purchased)
-                  else if (item.isFree)
-                    const StatusBadge(label: 'Free Access', type: BadgeType.free)
-                  else
-                    StatusBadge(label: 'Locked', type: BadgeType.locked),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Title
-              Text(
-                item.title,
-                style: GoogleFonts.outfit(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? AppColors.textPrimaryDark : AppColors.textPrimaryLight,
-                ),
-              ),
-              const SizedBox(height: 6),
-
-              // Description
-              Text(
-                item.description,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.outfit(
-                  fontSize: 13,
-                  color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-                ),
-              ),
-              const SizedBox(height: 14),
-
-              // Exam metrics pills
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  _buildMetricPill(Icons.assignment_outlined, '${item.numberOfTests} Mock Tests', isDark),
-                  _buildMetricPill(Icons.help_outline_rounded, '${item.totalQuestions} Questions', isDark),
-                  _buildMetricPill(Icons.timer_outlined, '${item.durationMinutes} Mins', isDark),
-                  _buildMetricPill(Icons.star_outline_rounded, '${item.totalMarks} Marks', isDark),
-                  _buildMetricPill(Icons.remove_circle_outline_rounded, '-${item.negativeMarking} Neg Marking', isDark),
-                ],
-              ),
-              const Divider(height: 24),
-
-              // Price and CTA
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Full Access Package',
-                          style: GoogleFonts.outfit(fontSize: 11, color: Colors.grey),
-                        ),
-                        Text(
-                          item.isFree ? 'FREE' : '₹${item.price.toInt()}',
-                          style: GoogleFonts.outfit(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            color: item.isFree ? AppColors.success : AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
+          headerSliverBuilder: (context, innerBoxIsScrolled) {
+            return [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.pageGutter,
+                    AppSpace.lg,
+                    AppSpace.pageGutter,
+                    AppSpace.sm,
                   ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          if (canAccess) {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (_) => TestDetailScreen(testSeriesId: item.id)),
-                            );
-                          } else {
-                            _showUnlockDialog(context, item);
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: canAccess ? AppColors.primary : AppColors.accent,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                        ),
-                        child: Text(
-                          canAccess ? 'View Tests' : 'Unlock Series',
-                          style: GoogleFonts.outfit(fontWeight: FontWeight.w600),
-                        ),
+                  child: Column(
+                    children: [
+                      CustomSearchBar(
+                        hintText: 'Search mock tests and exam series...',
+                        onChanged: (q) => controller.setSearchQuery(q),
                       ),
-                    ),
+                      const SizedBox(height: AppSpace.md),
+                      CategoryFilterBar(
+                        categories: ApiConstants.categories,
+                        selectedCategory: selectedCategory,
+                        onSelected: (cat) => controller.setCategory(cat),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.pageGutter,
+                  ),
+                  child: TabBar(
+                    controller: _tabController,
+                    dividerColor: Colors.transparent,
+                    dividerHeight: 0,
+                    indicatorColor: context.colors.primary,
+                    indicatorWeight: 3,
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    labelColor: context.colors.primary,
+                    unselectedLabelColor: context.palette.textSecondary,
+                    labelStyle:
+                        context.label.copyWith(fontWeight: FontWeight.w700),
+                    tabs: [
+                      Tab(text: 'Available Series ($seriesCount)'),
+                      Tab(text: 'Attempted Tests ($attemptsCount)'),
+                    ],
+                  ),
+                ),
+              ),
+            ];
+          },
+          body: TabBarView(
+            controller: _tabController,
+            children: [
+              // Series Catalog
+              _buildCatalogTab(),
+              // Attempts History
+              _buildAttemptsTab(),
             ],
           ),
         ),
@@ -300,139 +140,324 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
     );
   }
 
-  Widget _buildMetricPill(IconData icon, String text, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.surfaceDark : Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(8),
+  /// The catalog list.
+  ///
+  /// Selects the three things this tab draws from, as a record. A record is
+  /// compared field by field with `==`, so the list inside it is compared by
+  /// identity - which is both free and the right test here: the controller only
+  /// ever replaces `testSeriesList` wholesale, it never mutates it in place, so
+  /// a new list object means genuinely new content.
+  Widget _buildCatalogTab() {
+    return Selector<TestSeriesController,
+        ({List<TestSeriesModel> items, bool isLoading, String? error})>(
+      selector: (_, c) => (
+        items: c.testSeriesList,
+        isLoading: c.isLoading,
+        error: c.errorMessage,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      builder: (context, data, _) {
+        if (data.isLoading && data.items.isEmpty) {
+          return ListView.builder(
+            // Pull-to-refresh must still work while the skeletons are up.
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(AppSpace.pageGutter),
+            itemCount: 4,
+            // Every skeleton is exactly 200 tall plus its 16 bottom margin, so
+            // the list can lay itself out without measuring each one.
+            itemExtent: 216,
+            itemBuilder: (_, _) => const SkeletonCard(height: 200),
+          );
+        }
+
+        if (data.error != null && data.items.isEmpty) {
+          return EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: data.error!,
+            isError: true,
+            actionLabel: 'Retry',
+            onAction: () =>
+                context.read<TestSeriesController>().fetchTestSeries(),
+          );
+        }
+
+        if (data.items.isEmpty) {
+          return const EmptyState(
+            icon: Icons.assignment_outlined,
+            title: 'No test series found.',
+          );
+        }
+
+        return ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          // Keep about one card's worth of list built either side of the
+          // viewport, so a flick does not build cards mid-scroll.
+          cacheExtent: 600,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpace.pageGutter,
+            AppSpace.lg,
+            AppSpace.pageGutter,
+            AppSpace.xl,
+          ),
+          itemCount: data.items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.lg),
+          itemBuilder: (context, index) {
+            final item = data.items[index];
+            return _buildTestSeriesCard(context, item);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildTestSeriesCard(BuildContext context, TestSeriesModel item) {
+    final canAccess = item.canAccess;
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => TestDetailScreen(testSeriesId: item.id)),
+        );
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 12, color: AppColors.primary),
-          const SizedBox(width: 4),
+          // Badge row
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              StatusBadge(label: item.category, type: BadgeType.category),
+              if (item.isPurchased)
+                const StatusBadge(label: 'Purchased', type: BadgeType.purchased)
+              else if (item.isFree)
+                const StatusBadge(label: 'Free Access', type: BadgeType.free)
+              else
+                StatusBadge(label: 'Locked', type: BadgeType.locked),
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+
+          // Title
+          Text(item.title, style: context.subtitle),
+          const SizedBox(height: AppSpace.xs),
+
+          // Description
           Text(
-            text,
-            style: GoogleFonts.outfit(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight,
-            ),
+            item.description,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: context.bodyMuted,
+          ),
+          const SizedBox(height: AppSpace.md),
+
+          // Exam metrics pills
+          Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xs,
+            children: [
+              _buildMetricPill(Icons.assignment_outlined, '${item.numberOfTests} Mock Tests'),
+              _buildMetricPill(Icons.help_outline_rounded, '${item.totalQuestions} Questions'),
+              _buildMetricPill(Icons.timer_outlined, '${item.durationMinutes} Mins'),
+              _buildMetricPill(Icons.star_outline_rounded, '${item.totalMarks} Marks'),
+              _buildMetricPill(Icons.remove_circle_outline_rounded, '-${item.negativeMarking} Neg Marking'),
+            ],
+          ),
+          const Divider(height: AppSpace.xl),
+
+          // Price and CTA
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Full Access Package', style: context.caption),
+                    Text(
+                      item.isFree ? 'FREE' : '₹${item.price.toInt()}',
+                      style: context.subtitle
+                          .copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: item.isFree
+                                ? AppColors.success
+                                : AppColors.primary,
+                          )
+                          .tabular,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton(
+                    onPressed: () {
+                      if (canAccess) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => TestDetailScreen(testSeriesId: item.id)),
+                        );
+                      } else {
+                        _showUnlockDialog(context, item);
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: canAccess ? AppColors.primary : AppColors.accent,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.xl,
+                        vertical: AppSpace.md,
+                      ),
+                    ),
+                    child: Text(canAccess ? 'View Tests' : 'Unlock Series'),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildAttemptsTab(TestSeriesController controller, bool isDark) {
-    if (controller.userAttempts.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.history_edu_outlined,
-              size: 64,
-              color: isDark ? Colors.white24 : Colors.black26,
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'No tests attempted yet.',
-              style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Start any test in the catalog to see real-time scores and ranking.',
-              style: GoogleFonts.outfit(fontSize: 13, color: Colors.grey),
-            ),
-          ],
-        ),
-      );
-    }
+  Widget _buildMetricPill(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xs,
+      ),
+      decoration: BoxDecoration(
+        color: context.palette.inputFill,
+        borderRadius: AppRadii.smAll,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: AppColors.primary),
+          const SizedBox(width: AppSpace.xs),
+          Text(text, style: context.caption.tabular),
+        ],
+      ),
+    );
+  }
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: controller.userAttempts.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 14),
-      itemBuilder: (context, index) {
-        final attempt = controller.userAttempts[index];
-        return Card(
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: isDark ? AppColors.borderDark : AppColors.borderLight),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        attempt.testTitle,
-                        style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 15),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.successLight,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Score: ${attempt.totalScore.toInt()} / ${attempt.maxMarks}',
-                        style: GoogleFonts.outfit(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.success,
+  /// The attempt history list.
+  ///
+  /// Selector compares a bare list element by element, which is fine for a
+  /// handful of attempts and errs on the safe side: a refetch that hands back
+  /// new objects rebuilds, and a notify from a running exam does not.
+  Widget _buildAttemptsTab() {
+    return Selector<TestSeriesController, List<TestResultModel>>(
+      selector: (_, c) => c.userAttempts,
+      builder: (context, attempts, _) {
+        if (attempts.isEmpty) {
+          return const EmptyState(
+            icon: Icons.history_edu_outlined,
+            title: 'No tests attempted yet.',
+            message:
+                'Start any test in the catalog to see real-time scores and ranking.',
+          );
+        }
+
+        return ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          cacheExtent: 600,
+          padding: const EdgeInsets.all(AppSpace.pageGutter),
+          itemCount: attempts.length,
+          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
+          itemBuilder: (context, index) {
+            final attempt = attempts[index];
+            return AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          attempt.testTitle,
+                          style: context.body
+                              .copyWith(fontWeight: FontWeight.bold),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Accuracy: ${attempt.accuracyPercentage}%',
-                      style: GoogleFonts.outfit(fontSize: 13, color: Colors.grey.shade700),
-                    ),
-                    Text(
-                      'AIR Rank: #${attempt.rank} (Top ${(100 - attempt.percentile).toStringAsFixed(1)}%)',
-                      style: GoogleFonts.outfit(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => TestResultScreen(result: attempt),
+                      const SizedBox(width: AppSpace.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.sm,
+                          vertical: AppSpace.xs,
                         ),
-                      );
-                    },
-                    style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    child: const Text('View Detailed Solutions & Analytics'),
+                        decoration: BoxDecoration(
+                          color: AppColors.successLight,
+                          borderRadius: AppRadii.smAll,
+                        ),
+                        child: Text(
+                          'Score: ${attempt.totalScore.toInt()} / ${attempt.maxMarks}',
+                          style: context.caption
+                              .copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.success,
+                              )
+                              .tabular,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ),
+                  const SizedBox(height: AppSpace.md),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Accuracy: ${attempt.accuracyPercentage}%',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.label
+                              .copyWith(color: context.palette.textSecondary)
+                              .tabular,
+                        ),
+                      ),
+                      const SizedBox(width: AppSpace.sm),
+                      Flexible(
+                        child: Text(
+                          'AIR Rank: #${attempt.rank} (Top ${(100 - attempt.percentile).toStringAsFixed(1)}%)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: context.label
+                              .copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primary,
+                              )
+                              .tabular,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpace.md),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => TestResultScreen(result: attempt),
+                          ),
+                        );
+                      },
+                      child: const Text('View Detailed Solutions & Analytics'),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         );
       },
     );

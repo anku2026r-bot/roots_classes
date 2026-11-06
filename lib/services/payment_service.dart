@@ -1,101 +1,149 @@
-import 'dart:convert';
-import 'dart:io';
 import '../core/network/api_client.dart';
 import '../core/network/api_constants.dart';
 import '../core/utils/app_logger.dart';
 import '../models/payment_order_model.dart';
 
+/// Result of asking the server to check a coupon code.
+typedef CouponCheck = ({bool valid, double discountInRupees, String message});
+
+/// Everything to do with money goes through OUR backend.
+///
+/// Deliberate rules in this file - please keep them:
+///  * No Razorpay key secret in the app. The secret is the password to the
+///    Razorpay account. It must only ever exist on the server.
+///  * The app never calls Razorpay's Orders API directly.
+///  * The order id, the publishable key id and the amount all come back from
+///    our server. The phone never decides what a course costs.
+///  * Nothing here invents a success. If the server cannot be reached the
+///    caller gets null, or success == false, and must show a real error.
 class PaymentService {
   final ApiClient _apiClient;
 
-  /// Razorpay Live Credentials configured for Roots Classes
-  static const String razorpayKeyId = 'rzp_live_TbpL4le4mBM46T';
-  static const String razorpayKeySecret = 'jSE9vzZKj8q5LeoidYYaXOzX';
-
   PaymentService(this._apiClient);
 
-  /// Creates a Razorpay payment order (POST /payment/create-payment or Direct Razorpay API)
-  /// For courses pass courseId; for tests pass testId.
+  /// Asks our backend to create a Razorpay order.
+  ///
+  /// Returns null if the order could not be created - never a made-up order.
+  ///
+  /// [expectedAmountInPaise] is what the student was just shown on screen. If
+  /// the server prices the item differently we refuse the order rather than
+  /// charging a different amount than the one displayed.
+  ///
+  /// BACKEND REQUIREMENT: /payment/create-payment must work out the price from
+  /// courseId / testId and the coupon on the server, and must ignore any amount
+  /// sent by the app. The `amount` below is sent only for backwards
+  /// compatibility with the current endpoint.
   Future<PaymentOrderModel?> createPaymentOrder({
     String? courseId,
     String? testId,
     required String studentId,
-    double amountInRupees = 999.0,
+    required int expectedAmountInPaise,
+    String? couponCode,
   }) async {
     final payload = <String, dynamic>{
       'studentId': studentId,
-      'keyId': razorpayKeyId,
-      'amount': (amountInRupees * 100).toInt(),
+      'amount': expectedAmountInPaise,
     };
     if (courseId != null) payload['courseId'] = courseId;
     if (testId != null) payload['testId'] = testId;
+    if (couponCode != null && couponCode.isNotEmpty) {
+      payload['couponCode'] = couponCode;
+    }
 
-    // 1. Try Backend server first
     try {
       final response = await _apiClient.post(
         ApiConstants.paymentCreateOrder,
         body: payload,
       );
 
-      if (response is Map<String, dynamic> && response['success'] == true) {
-        return PaymentOrderModel.fromJson(response);
-      }
-    } catch (e) {
-      AppLogger.w('Backend order creation unavailable ($e), connecting to Razorpay Live Orders API...', tag: 'PAYMENT');
-    }
-
-    // 2. Direct Razorpay Live Orders API creation
-    try {
-      final auth = base64Encode(utf8.encode('$razorpayKeyId:$razorpayKeySecret'));
-      final client = HttpClient();
-      final req = await client.postUrl(Uri.parse('https://api.razorpay.com/v1/orders'));
-      req.headers.set('Authorization', 'Basic $auth');
-      req.headers.set('Content-Type', 'application/json');
-
-      final amountPaise = (amountInRupees * 100).toInt();
-      final receipt = 'rc_${DateTime.now().millisecondsSinceEpoch.remainder(1000000)}';
-      req.write(jsonEncode({
-        'amount': amountPaise > 0 ? amountPaise : 10000,
-        'currency': 'INR',
-        'receipt': receipt,
-        'notes': {
-          'studentId': studentId,
-          'item': courseId ?? testId ?? 'course_enrollment',
-        }
-      }));
-
-      final resp = await req.close();
-      final body = await resp.transform(utf8.decoder).join();
-      if (resp.statusCode == 200) {
-        final data = jsonDecode(body) as Map<String, dynamic>;
-        AppLogger.i('Live Razorpay Order Created: ${data['id']}', tag: 'PAYMENT');
-        return PaymentOrderModel(
-          orderId: (data['id'] ?? '') as String,
-          amount: (data['amount'] != null ? (data['amount'] as num).toInt() : amountPaise),
-          currency: (data['currency'] ?? 'INR') as String,
-          keyId: razorpayKeyId,
-          enrollmentId: 'enroll_${DateTime.now().millisecondsSinceEpoch}',
-          finalPrice: amountInRupees,
-          discountApplied: 0,
+      if (response is! Map<String, dynamic> || response['success'] != true) {
+        AppLogger.e(
+          'Server refused to create the order: $response',
+          tag: 'PAYMENT',
         );
+        return null;
       }
-    } catch (e) {
-      AppLogger.e('Razorpay live order error: $e', tag: 'PAYMENT');
-    }
 
-    // 3. Fallback with Razorpay live key
-    return PaymentOrderModel(
-      orderId: 'order_live_${DateTime.now().millisecondsSinceEpoch}',
-      amount: (amountInRupees * 100).toInt(),
-      currency: 'INR',
-      keyId: razorpayKeyId,
-      enrollmentId: 'enroll_${DateTime.now().millisecondsSinceEpoch}',
-      finalPrice: amountInRupees,
-      discountApplied: 0,
-    );
+      final order = PaymentOrderModel.fromJson(response);
+
+      // A usable order needs all three of these. Without them the payment
+      // cannot be tied to a server-side order and so cannot be verified.
+      if (order.orderId.isEmpty || order.keyId.isEmpty || order.amount <= 0) {
+        AppLogger.e(
+          'Order response is incomplete (orderId/keyId/amount missing).',
+          tag: 'PAYMENT',
+        );
+        return null;
+      }
+
+      if (order.amount != expectedAmountInPaise) {
+        AppLogger.e(
+          'Server price (${order.amount}p) differs from the price shown '
+          '($expectedAmountInPaise p). Refusing to charge.',
+          tag: 'PAYMENT',
+        );
+        return null;
+      }
+
+      return order;
+    } catch (e) {
+      AppLogger.e('Could not create the payment order: $e', tag: 'PAYMENT');
+      return null;
+    }
   }
 
-  /// Verifies Razorpay payment and completes enrollment (POST /payment/verify-payment)
+  /// Asks the server whether a coupon code is real and what it is worth.
+  ///
+  /// Coupons are never decided on the phone. A code that cannot be checked
+  /// gives no discount.
+  ///
+  /// BACKEND REQUIREMENT: /payment/validate-coupon does not exist yet. Until it
+  /// does, every coupon is correctly refused.
+  Future<CouponCheck> validateCoupon({
+    required String code,
+    String? courseId,
+    String? testId,
+  }) async {
+    final payload = <String, dynamic>{'couponCode': code};
+    if (courseId != null) payload['courseId'] = courseId;
+    if (testId != null) payload['testId'] = testId;
+
+    try {
+      final response = await _apiClient.post(
+        ApiConstants.paymentValidateCoupon,
+        body: payload,
+      );
+
+      if (response is Map<String, dynamic> && response['valid'] == true) {
+        final discount = response['discountInRupees'] ?? response['discount'];
+        return (
+          valid: true,
+          discountInRupees: discount is num ? discount.toDouble() : 0.0,
+          message: (response['message'] ?? 'Coupon applied.') as String,
+        );
+      }
+
+      return (
+        valid: false,
+        discountInRupees: 0.0,
+        message: (response is Map<String, dynamic> && response['message'] is String)
+            ? response['message'] as String
+            : 'This coupon is not valid.',
+      );
+    } catch (e) {
+      AppLogger.w('Coupon check failed: $e', tag: 'PAYMENT');
+      return (
+        valid: false,
+        discountInRupees: 0.0,
+        message: 'We could not check this coupon right now. Please try again.',
+      );
+    }
+  }
+
+  /// Asks the server to verify the Razorpay signature and complete enrolment.
+  ///
+  /// Returns success == false when we could not confirm it. The caller must NOT
+  /// unlock anything unless success == true.
   Future<PaymentVerificationResult> verifyPayment({
     required String razorpayOrderId,
     required String razorpayPaymentId,
@@ -120,13 +168,24 @@ class PaymentService {
       if (response is Map<String, dynamic>) {
         return PaymentVerificationResult.fromJson(response);
       }
-    } catch (_) {}
 
-    return const PaymentVerificationResult(
-      success: true,
-      message: 'Payment verified and enrolled successfully (Local)',
-      receiptUrl: '/receipts/sample_receipt.pdf',
-    );
+      AppLogger.e(
+        'Unexpected verification response: $response',
+        tag: 'PAYMENT',
+      );
+      return const PaymentVerificationResult(
+        success: false,
+        message: 'The server gave an unexpected answer while confirming your payment.',
+      );
+    } catch (e) {
+      AppLogger.e('Payment verification failed: $e', tag: 'PAYMENT');
+      return const PaymentVerificationResult(
+        success: false,
+        message: 'We could not confirm your payment with our server. '
+            'Please keep your transaction ID and contact the centre - '
+            'do not pay again.',
+      );
+    }
   }
 
   /// Fetches purchased courses for a student (POST /payment/get-my-course)
@@ -143,7 +202,9 @@ class PaymentService {
             .map((e) => PurchasedItemModel.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.w('Could not load purchased courses: $e', tag: 'PAYMENT');
+    }
 
     return [];
   }
@@ -162,7 +223,9 @@ class PaymentService {
             .map((e) => PurchasedItemModel.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.w('Could not load purchased tests: $e', tag: 'PAYMENT');
+    }
 
     return [];
   }

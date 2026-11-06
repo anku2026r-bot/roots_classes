@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../../controllers/auth_controller.dart';
 import '../../models/user_model.dart';
@@ -103,7 +103,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       appBar: AppBar(
         title: Text(
           'Edit Student Profile',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          style: context.title.copyWith(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -160,7 +160,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpace.xl),
           child: Form(
             key: _formKey,
             child: Column(
@@ -175,7 +175,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         backgroundColor: AppColors.primary,
                         child: Text(
                           _nameController.text.isNotEmpty ? _nameController.text[0].toUpperCase() : 'S',
-                          style: GoogleFonts.outfit(fontSize: 38, fontWeight: FontWeight.bold, color: Colors.white),
+                          style: context.display.copyWith(color: Colors.white),
                         ),
                       ),
                       Positioned(
@@ -193,62 +193,58 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: AppSpace.xl),
 
-                Text('Full Legal Name *', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 8),
+                Text('Full Legal Name *', style: context.label),
+                const SizedBox(height: AppSpace.sm),
                 TextFormField(
                   controller: _nameController,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.person_outline_rounded),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.person_outline_rounded),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter student name' : null,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpace.lg),
 
-                Text('Phone Number *', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 8),
+                Text('Phone Number *', style: context.label),
+                const SizedBox(height: AppSpace.sm),
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.phone_outlined),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.phone_outlined),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter phone' : null,
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpace.lg),
 
-                Text('Current Class / Standard *', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 8),
+                Text('Current Class / Standard *', style: context.label),
+                const SizedBox(height: AppSpace.sm),
                 DropdownButtonFormField<String>(
                   initialValue: _selectedClass,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.school_outlined),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.school_outlined),
                   ),
                   items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                   onChanged: (val) {
                     if (val != null) setState(() => _selectedClass = val);
                   },
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpace.lg),
 
-                Text('Target Stream / Competitive Goal *', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 8),
+                Text('Target Stream / Competitive Goal *', style: context.label),
+                const SizedBox(height: AppSpace.sm),
                 DropdownButtonFormField<String>(
                   initialValue: _selectedCourse,
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.flag_outlined),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                  decoration: const InputDecoration(
+                    prefixIcon: Icon(Icons.flag_outlined),
                   ),
                   items: _courses.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                   onChanged: (val) {
                     if (val != null) setState(() => _selectedCourse = val);
                   },
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: AppSpace.lg),
 
                 Row(
                   children: [
@@ -256,13 +252,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Gender *', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                          const SizedBox(height: 8),
+                          Text('Gender *', style: context.label),
+                          const SizedBox(height: AppSpace.sm),
                           DropdownButtonFormField<String>(
                             initialValue: _selectedGender,
-                            decoration: InputDecoration(
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                            ),
                             items: ['Male', 'Female', 'Other'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
                             onChanged: (val) {
                               if (val != null) setState(() => _selectedGender = val);
@@ -271,19 +264,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 14),
+                    const SizedBox(width: AppSpace.lg),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Date of Birth', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                          const SizedBox(height: 8),
+                          Text('Date of Birth', style: context.label),
+                          const SizedBox(height: AppSpace.sm),
                           TextFormField(
                             controller: _dobController,
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               hintText: 'YYYY-MM-DD',
-                              prefixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                              prefixIcon: Icon(Icons.calendar_today_outlined, size: 18),
                             ),
                           ),
                         ],
@@ -293,18 +285,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 ),
                 const SizedBox(height: 18),
 
-                Text('Residential Address', style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14)),
-                const SizedBox(height: 8),
+                Text('Residential Address', style: context.label),
+                const SizedBox(height: AppSpace.sm),
                 TextFormField(
                   controller: _addressController,
                   maxLines: 2,
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     hintText: 'City, State, Country',
-                    prefixIcon: const Icon(Icons.home_outlined),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                    prefixIcon: Icon(Icons.home_outlined),
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: AppSpace.xxl),
 
                 SizedBox(
                   width: double.infinity,
@@ -313,12 +304,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(borderRadius: AppRadii.lgAll),
                     ),
                     onPressed: _isSaving ? null : _handleSave,
                     child: _isSaving
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text('Save Changes', style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold)),
+                        : Text('Save Changes', style: context.body.copyWith(fontWeight: FontWeight.bold)),
                   ),
                 ),
               ],

@@ -97,10 +97,22 @@ class RootsClassesApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       darkTheme: AppTheme.darkTheme,
-      themeMode: ThemeMode.light,
+      // Dark mode now follows the phone's own setting. The dark theme and the
+      // per-screen dark colours were already written - they were simply
+      // unreachable while this was pinned to light.
+      themeMode: ThemeMode.system,
       home: const AuthGate(),
       builder: (context, child) {
-        return GlobalTapEffect(child: child ?? const SizedBox.shrink());
+        // Respect the student's font-size setting, but cap it. Several cards
+        // have a fixed height, so an unbounded scale pushes text out of them.
+        final scale = MediaQuery.textScalerOf(context).clamp(
+          minScaleFactor: 0.9,
+          maxScaleFactor: 1.3,
+        );
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: scale),
+          child: GlobalTapEffect(child: child ?? const SizedBox.shrink()),
+        );
       },
     );
   }

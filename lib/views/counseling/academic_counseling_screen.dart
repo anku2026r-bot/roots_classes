@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 
 class AcademicCounselingScreen extends StatefulWidget {
@@ -61,14 +61,9 @@ class _AcademicCounselingScreenState extends State<AcademicCounselingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Academic Counseling & RSAT',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Academic Counseling & RSAT'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
@@ -96,7 +91,6 @@ class _AcademicCounselingScreenState extends State<AcademicCounselingScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.primary,
           onRefresh: () async {
             await Future.delayed(const Duration(milliseconds: 350));
             if (mounted) {
@@ -110,15 +104,15 @@ class _AcademicCounselingScreenState extends State<AcademicCounselingScreen> {
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(20),
-            child: _isSubmitted ? _buildSuccessView(isDark) : _buildFormView(isDark),
+            padding: const EdgeInsets.all(AppSpace.xl),
+            child: _isSubmitted ? _buildSuccessView() : _buildFormView(),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFormView(bool isDark) {
+  Widget _buildFormView() {
     return Form(
       key: _formKey,
       child: Column(
@@ -126,46 +120,44 @@ class _AcademicCounselingScreenState extends State<AcademicCounselingScreen> {
         children: [
           // Header Card
           Container(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(AppSpace.lg),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF1E3A8A), const Color(0xFF0F172A)]
-                    : [AppColors.primary, const Color(0xFF1D4ED8)],
+                colors: context.isDark
+                    ? [const Color(0xFF1E3A8A), context.palette.background]
+                    : const [AppColors.primary, Color(0xFF1D4ED8)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: AppRadii.xlAll,
             ),
             child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(AppSpace.md),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.15),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.school_rounded, color: Colors.white, size: 28),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: AppSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         '1-on-1 Academic Counseling',
-                        style: GoogleFonts.outfit(
+                        style: context.subtitle.copyWith(
                           color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: AppSpace.xs),
                       Text(
                         'Book a free session with Senior Faculty or apply for up to 100% RSAT Scholarship.',
-                        style: GoogleFonts.outfit(
+                        style: context.caption.copyWith(
                           color: Colors.white.withValues(alpha: 0.85),
-                          fontSize: 12.5,
                           height: 1.3,
                         ),
                       ),
@@ -175,36 +167,34 @@ class _AcademicCounselingScreenState extends State<AcademicCounselingScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xl),
 
           Text(
             'Student Full Name *',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14),
+            style: context.label.copyWith(fontSize: 14),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           TextFormField(
             controller: _nameController,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               hintText: 'Enter student full name',
-              prefixIcon: const Icon(Icons.person_outline_rounded),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              prefixIcon: Icon(Icons.person_outline_rounded),
             ),
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter name' : null,
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpace.lg),
 
           Text(
             'Mobile / WhatsApp Number *',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14),
+            style: context.label.copyWith(fontSize: 14),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           TextFormField(
             controller: _phoneController,
             keyboardType: TextInputType.phone,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               hintText: '10-digit mobile number',
-              prefixIcon: const Icon(Icons.phone_outlined),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              prefixIcon: Icon(Icons.phone_outlined),
             ),
             validator: (v) {
               if (v == null || v.trim().isEmpty) return 'Please enter phone';
@@ -212,52 +202,49 @@ class _AcademicCounselingScreenState extends State<AcademicCounselingScreen> {
               return null;
             },
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpace.lg),
 
           Text(
             'Email Address (Optional)',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14),
+            style: context.label.copyWith(fontSize: 14),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           TextFormField(
             controller: _emailController,
             keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               hintText: 'student@example.com',
-              prefixIcon: const Icon(Icons.email_outlined),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              prefixIcon: Icon(Icons.email_outlined),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpace.lg),
 
           Text(
             'Target Course / Stream *',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14),
+            style: context.label.copyWith(fontSize: 14),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           DropdownButtonFormField<String>(
             initialValue: _selectedStream,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.menu_book_rounded),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.menu_book_rounded),
             ),
             items: _streams.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
             onChanged: (val) {
               if (val != null) setState(() => _selectedStream = val);
             },
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: AppSpace.lg),
 
           Text(
             'Preferred Consultation Slot *',
-            style: GoogleFonts.outfit(fontWeight: FontWeight.w600, fontSize: 14),
+            style: context.label.copyWith(fontSize: 14),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: AppSpace.sm),
           DropdownButtonFormField<String>(
             initialValue: _selectedSlot,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(Icons.access_time_rounded),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+            decoration: const InputDecoration(
+              prefixIcon: Icon(Icons.access_time_rounded),
             ),
             items: _slots.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
             onChanged: (val) {
@@ -265,22 +252,13 @@ class _AcademicCounselingScreenState extends State<AcademicCounselingScreen> {
             },
           ),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: AppSpace.xxl),
 
           SizedBox(
             width: double.infinity,
-            height: 52,
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              ),
               onPressed: _handleSubmit,
-              child: Text(
-                'Submit Counseling Request',
-                style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+              child: const Text('Submit Counseling Request'),
             ),
           ),
         ],
@@ -288,51 +266,42 @@ class _AcademicCounselingScreenState extends State<AcademicCounselingScreen> {
     );
   }
 
-  Widget _buildSuccessView(bool isDark) {
+  Widget _buildSuccessView() {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const SizedBox(height: 40),
+          const SizedBox(height: AppSpace.huge),
           Container(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpace.xl),
             decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.15),
+              color: AppColors.success.withValues(alpha: 0.15),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.check_circle_rounded, color: Colors.green, size: 64),
+            child: const Icon(
+              Icons.check_circle_rounded,
+              color: AppColors.success,
+              size: 64,
+            ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: AppSpace.xl),
           Text(
             'Request Submitted Successfully!',
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(fontSize: 22, fontWeight: FontWeight.bold),
+            style: context.title,
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: AppSpace.md),
           Text(
             'Thank you, ${_nameController.text.trim()}!\nOur senior academic counselor will call you at ${_phoneController.text.trim()} during your preferred slot ($selectedSlotShort).',
             textAlign: TextAlign.center,
-            style: GoogleFonts.outfit(
-              fontSize: 14,
-              color: isDark ? Colors.white70 : Colors.grey.shade700,
-              height: 1.4,
-            ),
+            style: context.bodyMuted,
           ),
-          const SizedBox(height: 36),
+          const SizedBox(height: AppSpace.xxl),
           SizedBox(
             width: double.infinity,
-            height: 50,
             child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              ),
               onPressed: () => AppNavigator.pop(context),
-              child: Text(
-                'Return to Home',
-                style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
+              child: const Text('Return to Home'),
             ),
           ),
         ],

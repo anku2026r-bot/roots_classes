@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 
 class StudentIdCardScreen extends StatelessWidget {
@@ -25,7 +25,7 @@ class StudentIdCardScreen extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           'Student Identity Card',
-          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+          style: context.title.copyWith(fontWeight: FontWeight.bold),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -57,13 +57,13 @@ class StudentIdCardScreen extends StatelessWidget {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          color: AppColors.primary,
+          color: context.colors.primary,
           onRefresh: () async {
             await Future.delayed(const Duration(milliseconds: 350));
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(AppSpace.xl),
             child: Column(
             children: [
               // Premium Digital ID Card
@@ -72,59 +72,60 @@ class StudentIdCardScreen extends StatelessWidget {
                   width: double.infinity,
                   constraints: const BoxConstraints(maxWidth: 360),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: AppRadii.xlAll,
                     gradient: const LinearGradient(
                       colors: [Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF172554)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.35),
-                        blurRadius: 28,
-                        offset: const Offset(0, 10),
-                      ),
-                    ],
+                    boxShadow: AppShadows.raised(context.isDark),
                   ),
                   child: Column(
                     children: [
                       // Header
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpace.xl,
+                          vertical: AppSpace.lg,
+                        ),
                         decoration: const BoxDecoration(
                           color: Color(0xFF2563EB),
-                          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(AppRadii.xl),
+                          ),
                         ),
                         child: Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(6),
+                              padding: const EdgeInsets.all(AppSpace.sm),
                               decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
                               child: const Icon(Icons.school_rounded, color: Color(0xFF2563EB), size: 20),
                             ),
-                            const SizedBox(width: 12),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'ROOTS CLASSES',
-                                  style: GoogleFonts.outfit(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 14,
-                                    letterSpacing: 1.2,
+                            const SizedBox(width: AppSpace.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'ROOTS CLASSES',
+                                    style: context.label.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 1.2,
+                                    ),
                                   ),
-                                ),
-                                Text(
-                                  'OFFICIAL STUDENT IDENTITY CARD',
-                                  style: GoogleFonts.outfit(
-                                    color: Colors.white.withValues(alpha: 0.85),
-                                    fontSize: 9,
-                                    letterSpacing: 0.8,
-                                    fontWeight: FontWeight.w600,
+                                  Text(
+                                    'OFFICIAL STUDENT IDENTITY CARD',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.caption.copyWith(
+                                      color: Colors.white.withValues(alpha: 0.85),
+                                      letterSpacing: 0.8,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -132,7 +133,7 @@ class StudentIdCardScreen extends StatelessWidget {
 
                       // Card Body
                       Padding(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(AppSpace.xl),
                         child: Column(
                           children: [
                             CircleAvatar(
@@ -140,47 +141,59 @@ class StudentIdCardScreen extends StatelessWidget {
                               backgroundColor: const Color(0xFF3B82F6),
                               child: Text(
                                 studentName.isNotEmpty ? studentName[0].toUpperCase() : 'S',
-                                style: GoogleFonts.outfit(fontSize: 36, fontWeight: FontWeight.bold, color: Colors.white),
+                                style: context.display.copyWith(color: Colors.white),
                               ),
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: AppSpace.lg),
                             Text(
                               studentName,
-                              style: GoogleFonts.outfit(color: Colors.white, fontSize: 19, fontWeight: FontWeight.bold),
+                              textAlign: TextAlign.center,
+                              style: context.subtitle.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppSpace.xs),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.sm,
+                                vertical: AppSpace.xxs,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius: AppRadii.smAll,
                               ),
                               child: Text(
                                 'ID: ${studentId.length > 12 ? studentId.substring(0, 12) : studentId}',
-                                style: GoogleFonts.outfit(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600),
+                                style: context.caption
+                                    .copyWith(color: Colors.white70, fontWeight: FontWeight.w600)
+                                    .tabular,
                               ),
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: AppSpace.xl),
                             const Divider(color: Colors.white24, height: 1),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: AppSpace.lg),
 
-                            _buildRow('Target Course', course),
-                            const SizedBox(height: 10),
-                            _buildRow('Class / Batch', className),
-                            const SizedBox(height: 10),
-                            _buildRow('Registered Contact', phone),
-                            const SizedBox(height: 10),
-                            _buildRow('Campus', 'Ludhiana Flagship Center'),
-                            const SizedBox(height: 10),
-                            _buildRow('Academic Year', '2025 - 2026'),
-                            const SizedBox(height: 20),
+                            _buildRow(context, 'Target Course', course),
+                            const SizedBox(height: AppSpace.sm),
+                            _buildRow(context, 'Class / Batch', className),
+                            const SizedBox(height: AppSpace.sm),
+                            _buildRow(context, 'Registered Contact', phone),
+                            const SizedBox(height: AppSpace.sm),
+                            _buildRow(context, 'Campus', 'Ludhiana Flagship Center'),
+                            const SizedBox(height: AppSpace.sm),
+                            _buildRow(context, 'Academic Year', '2025 - 2026'),
+                            const SizedBox(height: AppSpace.xl),
 
                             // Simulated Barcode
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.lg,
+                                vertical: AppSpace.sm,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: AppRadii.smAll,
                               ),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -202,7 +215,7 @@ class StudentIdCardScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: AppSpace.xxl),
 
               // Action Buttons
               ConstrainedBox(
@@ -214,10 +227,13 @@ class StudentIdCardScreen extends StatelessWidget {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
                     ),
                     icon: const Icon(Icons.download_rounded),
-                    label: Text('Download ID Card (PDF)', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 15)),
+                    label: Text(
+                      'Download ID Card (PDF)',
+                      style: context.body.copyWith(fontWeight: FontWeight.bold),
+                    ),
                     onPressed: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -237,12 +253,21 @@ class StudentIdCardScreen extends StatelessWidget {
   );
 }
 
-  Widget _buildRow(String label, String value) {
+  Widget _buildRow(BuildContext context, String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: GoogleFonts.outfit(color: Colors.white70, fontSize: 12)),
-        Text(value, style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12.5)),
+        Text(label, style: context.caption.copyWith(color: Colors.white70)),
+        const SizedBox(width: AppSpace.sm),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: context.caption
+                .copyWith(color: Colors.white, fontWeight: FontWeight.bold)
+                .tabular,
+          ),
+        ),
       ],
     );
   }
