@@ -20,6 +20,41 @@ class TestSeriesApiService {
     return list.toSet();
   }
 
+  /// Replaces the on-device list of unlocked series with the server's.
+  ///
+  /// The server is the authority on what a student has paid for. Keeping the
+  /// list only on the handset meant a student lost everything they had bought
+  /// when they reinstalled or changed phone, and that a tampered device kept
+  /// access it had never paid for.
+  ///
+  /// Quiet on failure: we keep the cached list and carry on, because losing
+  /// the network should not lock a student out of a paper they own.
+  Future<void> syncPurchasedFromServer() async {
+    final studentId = _prefs.getString('rc_user_id');
+    if (studentId == null || studentId.isEmpty) return;
+
+    try {
+      final response = await _apiClient.post(
+        ApiConstants.paymentPurchasedTests,
+        body: {'studentId': studentId},
+      );
+
+      if (response is! Map<String, dynamic> || response['tests'] is! List) {
+        return;
+      }
+
+      final ids = (response['tests'] as List)
+          .map((e) => Map<String, dynamic>.from(e))
+          .map((t) => (t['testSeriesId'] ?? t['_id'] ?? t['id'] ?? '') as String)
+          .where((id) => id.isNotEmpty)
+          .toList();
+
+      await _prefs.setStringList(_keyPurchasedTestSeries, ids);
+    } catch (_) {
+      // Keep whatever is cached.
+    }
+  }
+
   Map<String, TestResultModel> _getStoredAttempts() {
     final raw = _prefs.getString(_keyStoredAttempts);
     if (raw == null || raw.isEmpty) return {};
@@ -40,15 +75,14 @@ class TestSeriesApiService {
     await _prefs.setString(_keyStoredAttempts, jsonEncode(map));
   }
 
-  /// Instant dynamic test series catalog for immediate rendering
-  List<TestSeriesModel> getDynamicTestSeriesCatalog({String? category, String? search}) =>
-      _getDynamicTestSeriesCatalog(category: category, search: search);
-
   /// Fetches test series from backend API (/test/get_isPublish)
   Future<List<TestSeriesModel>> getTestSeries({
     String? category,
     String? search,
   }) async {
+    // Refresh what the student owns before deciding what is locked.
+    await syncPurchasedFromServer();
+
     try {
       dynamic response;
       try {
@@ -93,9 +127,11 @@ class TestSeriesApiService {
             .toList();
       }
 
-      return list.isNotEmpty ? list : _getDynamicTestSeriesCatalog(category: category, search: search);
+      // An empty list means there are no published series for this filter.
+      return list;
     } catch (_) {
-      return _getDynamicTestSeriesCatalog(category: category, search: search);
+      // Let the controller show a real error rather than a canned catalogue.
+      rethrow;
     }
   }
 
@@ -112,10 +148,7 @@ class TestSeriesApiService {
       final model = TestSeriesModel.fromJson(data);
       return model.copyWith(isPurchased: purchased.contains(id));
     } catch (_) {
-      final all = _getDynamicTestSeriesCatalog();
-      final found = all.firstWhere((t) => t.id == id, orElse: () => all.first);
-      final purchased = _getPurchasedIds();
-      return found.copyWith(isPurchased: purchased.contains(id));
+      rethrow;
     }
   }
 
@@ -143,7 +176,14 @@ class TestSeriesApiService {
 
       return data.map((e) => QuestionModel.fromJson(Map<String, dynamic>.from(e))).toList();
     } catch (_) {
-      return _getDynamicQuestions(testId);
+      // This used to fall back to five hardcoded JEE questions, so a NEET
+      // student, a CUET student and an SSC student all sat the same two
+      // Physics, two Chemistry and one Maths question - and they looked real.
+      //
+      // TODO(backend): /tests/{id}/questions is not part of the backend
+      // contract, so this always fails today and no paper can be sat. The
+      // route has to exist before the exam flow can work at all.
+      rethrow;
     }
   }
 
@@ -186,7 +226,17 @@ class TestSeriesApiService {
       // In-engine scoring fallback
     }
 
-    // Dynamic accurate test evaluation
+    // On-device marking, used when the server could not mark the paper.
+    //
+    // This is honest arithmetic - the student's real answers against the real
+    // paper - so it is right to show them their marks rather than nothing.
+    // But note what it is NOT: the server never learns the paper was sat, so
+    // this attempt exists only on this handset, and it carries no rank
+    // (rank/percentile are 0, and the scorecard hides that section).
+    //
+    // TODO(backend): /result/submit_test should be the only marker, and should
+    // return the rank. Until then an attempt marked here is provisional, and
+    // the app has no way to show the student that it is.
     final questions = await getTestQuestions(testId);
     int correctCount = 0;
     int incorrectCount = 0;
@@ -197,10 +247,15 @@ class TestSeriesApiService {
     for (final q in questions) {
       final selected = answers[q.id];
       final isAttempted = selected != null;
-      final isCorrect = isAttempted && selected == q.correctOptionIndex;
+
+      // A question whose correct option the server never told us about cannot
+      // be scored. QuestionModel now reports -1 for that instead of silently
+      // defaulting to option A, so skip it rather than mark the student wrong.
+      final isScorable = q.correctOptionIndex >= 0;
+      final isCorrect = isAttempted && isScorable && selected == q.correctOptionIndex;
       double marks = 0.0;
 
-      if (!isAttempted) {
+      if (!isAttempted || !isScorable) {
         unattemptedCount++;
         marks = 0.0;
       } else if (isCorrect) {
@@ -232,7 +287,10 @@ class TestSeriesApiService {
 
     final totalQ = questions.length;
     final attemptedCount = correctCount + incorrectCount;
-    final maxMarks = totalQ * 4;
+    // Add up the paper's own marks instead of assuming 4 per question.
+    final maxMarks = questions
+        .fold<double>(0, (sum, q) => sum + q.marksPositive)
+        .round();
     final accuracy = attemptedCount > 0 ? (correctCount / attemptedCount) * 100 : 0.0;
     final attemptId = 'att_${DateTime.now().millisecondsSinceEpoch}';
 
@@ -249,9 +307,13 @@ class TestSeriesApiService {
       maxMarks: maxMarks,
       accuracyPercentage: double.parse(accuracy.toStringAsFixed(1)),
       timeTakenSeconds: timeTakenSeconds,
-      percentile: 94.2,
-      rank: 24,
-      totalParticipants: 420,
+      // Not ranked. Every student who finished any test used to be told they
+      // were rank 24 of 420 at the 94.2nd percentile, shown as "All India
+      // Rank". A rank needs every other student's score, so only the server
+      // can produce one - and it must come back from /result/submit_test.
+      percentile: 0,
+      rank: 0,
+      totalParticipants: 0,
       submittedAt: DateTime.now(),
       questionsAnalysis: analysisList,
     );
@@ -268,259 +330,5 @@ class TestSeriesApiService {
     return list;
   }
 
-  List<TestSeriesModel> _getDynamicTestSeriesCatalog({String? category, String? search}) {
-    final purchased = _getPurchasedIds();
 
-    final List<TestSeriesModel> list = [
-      TestSeriesModel(
-        id: 'ts_jee_main_01',
-        title: 'JEE Main 2026: All India CBT Test Series',
-        description:
-            'Engineered strictly as per NTA pattern. 25 Full Length Mock Tests + 30 Chapter-wise DPPs. Detailed video solutions and comparative AIR percentile analytics.',
-        category: 'JEE (Main + Adv)',
-        numberOfTests: 25,
-        totalQuestions: 75,
-        totalMarks: 300,
-        durationMinutes: 180,
-        price: 999,
-        originalPrice: 2999,
-        isFree: false,
-        isLocked: false,
-        attemptsCount: 6800,
-        tests: const [
-          TestItemModel(
-            id: 'test_jee_01',
-            testSeriesId: 'ts_jee_main_01',
-            title: 'JEE Main All India Open Mock 1 (Free Diagnostic)',
-            durationMinutes: 180,
-            totalQuestions: 75,
-            totalMarks: 300,
-            isFree: true,
-          ),
-          TestItemModel(
-            id: 'test_jee_02',
-            testSeriesId: 'ts_jee_main_01',
-            title: 'Mechanics & Physical Chemistry Sectional Pro',
-            durationMinutes: 120,
-            totalQuestions: 50,
-            totalMarks: 200,
-            isFree: false,
-          ),
-          TestItemModel(
-            id: 'test_jee_03',
-            testSeriesId: 'ts_jee_main_01',
-            title: 'JEE Main Full Syllabus Grand Test 2',
-            durationMinutes: 180,
-            totalQuestions: 75,
-            totalMarks: 300,
-            isFree: false,
-          ),
-        ],
-      ),
-      TestSeriesModel(
-        id: 'ts_neet_02',
-        title: 'NEET UG 2026: Grand Rank Booster Series',
-        description:
-            'Strictly NCERT mapped. 20 Full Syllabus Mock Papers (200 Questions / 720 Marks) with Section A and Section B format. Instant Rank, Accuracy & Negative marking diagnostic.',
-        category: 'NEET',
-        numberOfTests: 20,
-        totalQuestions: 200,
-        totalMarks: 720,
-        durationMinutes: 200,
-        price: 899,
-        originalPrice: 2499,
-        isFree: false,
-        isLocked: false,
-        attemptsCount: 9400,
-        tests: const [
-          TestItemModel(
-            id: 'test_neet_01',
-            testSeriesId: 'ts_neet_02',
-            title: 'NEET Open Mock Test 1 (All India Challenger)',
-            durationMinutes: 200,
-            totalQuestions: 200,
-            totalMarks: 720,
-            isFree: true,
-          ),
-          TestItemModel(
-            id: 'test_neet_02',
-            testSeriesId: 'ts_neet_02',
-            title: 'Botany & Zoology High-Yield Speed Drill',
-            durationMinutes: 90,
-            totalQuestions: 100,
-            totalMarks: 360,
-            isFree: false,
-          ),
-        ],
-      ),
-      TestSeriesModel(
-        id: 'ts_cuet_03',
-        title: 'CUET UG 2026: General Test + Domain Mock Pack',
-        description:
-            '15 Sectional Mock Tests covering Numerical Ability, Logical Reasoning, Current Events, English, and Domain Subjects designed for NTA CUET.',
-        category: 'CUET',
-        numberOfTests: 15,
-        totalQuestions: 60,
-        totalMarks: 250,
-        durationMinutes: 60,
-        price: 499,
-        originalPrice: 1499,
-        isFree: false,
-        isLocked: false,
-        attemptsCount: 3100,
-        tests: const [
-          TestItemModel(
-            id: 'test_cuet_01',
-            testSeriesId: 'ts_cuet_03',
-            title: 'CUET General Test Diagnostic Mock 1',
-            durationMinutes: 60,
-            totalQuestions: 60,
-            totalMarks: 250,
-            isFree: true,
-          ),
-        ],
-      ),
-      TestSeriesModel(
-        id: 'ts_ssc_04',
-        title: 'SSC CGL 2026 Tier 1 Speed Test Series',
-        description:
-            '100 Questions / 200 Marks in 60 minutes real exam interface. Covers Quant, Reasoning, English, and GK with negative marking.',
-        category: 'SSC',
-        numberOfTests: 30,
-        totalQuestions: 100,
-        totalMarks: 200,
-        durationMinutes: 60,
-        price: 399,
-        originalPrice: 1199,
-        isFree: false,
-        isLocked: false,
-        attemptsCount: 8200,
-        tests: const [
-          TestItemModel(
-            id: 'test_ssc_01',
-            testSeriesId: 'ts_ssc_04',
-            title: 'SSC CGL Tier 1 All India Live Mock 1',
-            durationMinutes: 60,
-            totalQuestions: 100,
-            totalMarks: 200,
-            isFree: true,
-          ),
-        ],
-      ),
-    ];
-
-    var filtered = list;
-    if (category != null && category.isNotEmpty && category != 'All') {
-      filtered = filtered.where((t) => t.category == category).toList();
-    }
-    if (search != null && search.trim().isNotEmpty) {
-      final q = search.trim().toLowerCase();
-      filtered = filtered.where((t) =>
-          t.title.toLowerCase().contains(q) ||
-          t.description.toLowerCase().contains(q) ||
-          t.category.toLowerCase().contains(q)).toList();
-    }
-
-    return filtered.map((t) => t.copyWith(isPurchased: purchased.contains(t.id))).toList();
-  }
-
-  List<QuestionModel> _getDynamicQuestions(String testId) {
-    return const [
-      QuestionModel(
-        id: 'q_01',
-        testId: 'test_jee_01',
-        questionNumber: 1,
-        section: 'Physics',
-        questionText:
-            'A particle of mass m moves in a circular path of radius R under the action of an attractive central force F = -k / r^2. What is the total mechanical energy of the particle?',
-        options: [
-          QuestionOptionModel(id: 'opt_1', text: '-k / (2R)', label: 'A'),
-          QuestionOptionModel(id: 'opt_2', text: 'k / (2R)', label: 'B'),
-          QuestionOptionModel(id: 'opt_3', text: '-k / R', label: 'C'),
-          QuestionOptionModel(id: 'opt_4', text: '0', label: 'D'),
-        ],
-        correctOptionIndex: 0,
-        marksPositive: 4.0,
-        marksNegative: 1.0,
-        explanation:
-            'Centripetal force is provided by the central force: m*v^2 / R = k / R^2, so Kinetic Energy K = (1/2)*m*v^2 = k / (2R). Potential energy U = -k / R. Therefore, Total Energy E = K + U = k/(2R) - k/R = -k / (2R).',
-      ),
-      QuestionModel(
-        id: 'q_02',
-        testId: 'test_jee_01',
-        questionNumber: 2,
-        section: 'Physics',
-        questionText:
-            'In Young’s double slit experiment, if the slit separation is halved and the distance between screen and slits is doubled, what happens to the fringe width beta?',
-        options: [
-          QuestionOptionModel(id: 'opt_1', text: 'Remains unchanged', label: 'A'),
-          QuestionOptionModel(id: 'opt_2', text: 'Doubled', label: 'B'),
-          QuestionOptionModel(id: 'opt_3', text: 'Quadrupled (4 times)', label: 'C'),
-          QuestionOptionModel(id: 'opt_4', text: 'Halved', label: 'D'),
-        ],
-        correctOptionIndex: 2,
-        marksPositive: 4.0,
-        marksNegative: 1.0,
-        explanation:
-            'Fringe width beta = (lambda * D) / d. When d is halved (d/2) and D is doubled (2D), the new fringe width beta\' = (lambda * 2D) / (d/2) = 4 * ((lambda * D) / d) = 4*beta.',
-      ),
-      QuestionModel(
-        id: 'q_03',
-        testId: 'test_jee_01',
-        questionNumber: 3,
-        section: 'Chemistry',
-        questionText:
-            'Which among the following coordination compounds exhibits optical isomerism?',
-        options: [
-          QuestionOptionModel(id: 'opt_1', text: '[Co(NH3)6]3+', label: 'A'),
-          QuestionOptionModel(id: 'opt_2', text: '[Co(en)3]3+', label: 'B'),
-          QuestionOptionModel(id: 'opt_3', text: 'trans-[Co(en)2Cl2]+', label: 'C'),
-          QuestionOptionModel(id: 'opt_4', text: '[Pt(NH3)2Cl2]', label: 'D'),
-        ],
-        correctOptionIndex: 1,
-        marksPositive: 4.0,
-        marksNegative: 1.0,
-        explanation:
-            '[Co(en)3]3+ has no plane of symmetry (D3 symmetry) and exists as a pair of non-superimposable mirror images (dextro and laevo isomers), thus showing optical isomerism.',
-      ),
-      QuestionModel(
-        id: 'q_04',
-        testId: 'test_jee_01',
-        questionNumber: 4,
-        section: 'Chemistry',
-        questionText:
-            'The oxidation states of Cr in CrO5 and Cr2O7^(2-) are respectively:',
-        options: [
-          QuestionOptionModel(id: 'opt_1', text: '+6 and +6', label: 'A'),
-          QuestionOptionModel(id: 'opt_2', text: '+10 and +6', label: 'B'),
-          QuestionOptionModel(id: 'opt_3', text: '+6 and +7', label: 'C'),
-          QuestionOptionModel(id: 'opt_4', text: '+4 and +6', label: 'D'),
-        ],
-        correctOptionIndex: 0,
-        marksPositive: 4.0,
-        marksNegative: 1.0,
-        explanation:
-            'In CrO5 (butterfly structure), there are two peroxo bonds (-O-O- each having oxidation state -1) and one oxo bond (=O with -2). Thus, Cr + 4(-1) + (-2) = 0 => Cr = +6. In dichromate ion Cr2O7^(2-), 2x + 7(-2) = -2 => 2x = 12 => x = +6.',
-      ),
-      QuestionModel(
-        id: 'q_05',
-        testId: 'test_jee_01',
-        questionNumber: 5,
-        section: 'Mathematics',
-        questionText:
-            'The value of the definite integral ∫ (from 0 to π/2) [sin(x) / (sin(x) + cos(x))] dx is equal to:',
-        options: [
-          QuestionOptionModel(id: 'opt_1', text: 'π', label: 'A'),
-          QuestionOptionModel(id: 'opt_2', text: 'π / 2', label: 'B'),
-          QuestionOptionModel(id: 'opt_3', text: 'π / 4', label: 'C'),
-          QuestionOptionModel(id: 'opt_4', text: '1', label: 'D'),
-        ],
-        correctOptionIndex: 2,
-        marksPositive: 4.0,
-        marksNegative: 1.0,
-        explanation:
-            'Using the King’s property ∫_0^a f(x) dx = ∫_0^a f(a - x) dx: I = ∫_0^(π/2) [cos(x) / (cos(x) + sin(x))] dx. Adding 2I = ∫_0^(π/2) 1 dx = π/2 => I = π/4.',
-      ),
-    ];
-  }
 }

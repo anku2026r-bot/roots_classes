@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
-import '../../../core/constants/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import 'profile_tiles.dart';
 
 /// Tab 2 of the profile: the digital ID pass, fee receipts and the
-/// official-documents list.
+/// documents list.
+///
+/// An "RSAT 2025 Scholarship Certificate / 100% Tuition Fee Waiver
+/// Authorization Letter" row used to sit at the bottom with a Download button
+/// that showed a success message and produced no file. It is gone: no account
+/// field says who holds that award, and there was nothing to download.
+///
+/// TODO(backend): to list a student's documents the server would need to send
+/// them per student - e.g. a `documents` list of { title, kind, issuedAt, url }
+/// on the profile response - and the app would then download from `url`
+/// instead of claiming it had.
 class IdAndReceiptsTab extends StatelessWidget {
   final VoidCallback onShowIdCard;
   final VoidCallback onShowReceipts;
@@ -26,7 +35,9 @@ class IdAndReceiptsTab extends StatelessWidget {
               child: ProfileActionTile(
                 title: 'Digital ID Pass',
                 value: 'Campus Pass',
-                subtitle: 'QR Entry & Attendance',
+                // Said "QR Entry & Attendance". The card carries no QR code
+                // and the app records no attendance.
+                subtitle: 'Name, ID & programme',
                 icon: Icons.badge_rounded,
                 color: const Color(0xFF059669),
                 onTap: onShowIdCard,
@@ -37,7 +48,8 @@ class IdAndReceiptsTab extends StatelessWidget {
               child: ProfileActionTile(
                 title: 'Fee Receipts',
                 value: 'Payment History',
-                subtitle: 'Official Invoices & Dues',
+                // Said "Official Invoices & Dues". Nothing here tracks dues.
+                subtitle: 'Recorded payments',
                 icon: Icons.receipt_long_rounded,
                 color: const Color(0xFFD97706),
                 onTap: onShowReceipts,
@@ -57,7 +69,10 @@ class IdAndReceiptsTab extends StatelessWidget {
               icon: Icons.badge_rounded,
               iconColor: const Color(0xFF0078FF),
               title: 'Digital Student Identity Card',
-              subtitle: 'Official barcode & QR access card for Ludhiana Center',
+              // Said "Official barcode & QR access card for Ludhiana Center".
+              // The barcode was decorative and has been removed, there is no
+              // QR code, and no account field names a centre.
+              subtitle: 'Your name, ID and programme',
               actionLabel: 'View ID',
               onTap: onShowIdCard,
             ),
@@ -66,26 +81,12 @@ class IdAndReceiptsTab extends StatelessWidget {
               icon: Icons.receipt_long_rounded,
               iconColor: const Color(0xFFD97706),
               title: 'Course Fee Receipts & Invoices',
-              subtitle: 'Download official admission & installment fee receipts',
+              // Said "Download official admission & installment fee
+              // receipts". Nothing downloads, and the screen has no receipts
+              // to show until the server serves them.
+              subtitle: 'Payments recorded on your account',
               actionLabel: 'Receipts',
               onTap: onShowReceipts,
-            ),
-            const SizedBox(height: AppSpace.md),
-            ProfileDocumentTile(
-              icon: Icons.military_tech_rounded,
-              iconColor: const Color(0xFFF59E0B),
-              title: 'RSAT 2025 Scholarship Certificate',
-              subtitle: '100% Tuition Fee Waiver Authorization Letter',
-              actionLabel: 'Download',
-              actionIcon: Icons.download_rounded,
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Downloading RSAT Scholarship Letter...'),
-                    backgroundColor: AppColors.success,
-                  ),
-                );
-              },
             ),
           ],
         ),

@@ -102,8 +102,12 @@ class AdminService {
             .map((e) => AdminStudentModel.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
-    } catch (_) {}
+    } catch (_) {
+      // Let the caller tell them apart. Swallowing this made "you are not
+      // allowed to see this" and "there are no students" look identical.
+      rethrow;
+    }
 
-    return [];
+    return const [];
   }
 }

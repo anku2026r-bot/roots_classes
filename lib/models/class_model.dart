@@ -15,13 +15,18 @@ class EducatorModel {
     this.avatarUrl,
   });
 
+  /// True only when the server actually named an educator.
+  bool get isKnown => name.trim().isNotEmpty;
+
   factory EducatorModel.fromJson(Map<String, dynamic> json) {
     return EducatorModel(
       id: json['id'] as String? ?? '',
-      name: json['name'] as String? ?? 'Faculty Member',
-      subject: json['subject'] as String? ?? 'Subject Expert',
-      experience: json['experience'] as String? ?? '5+ Years',
-      qualification: json['qualification'] as String? ?? 'M.Sc., B.Ed.',
+      // Empty means "the server did not tell us". The UI must hide the field
+      // rather than show an invented name or qualification.
+      name: json['name'] as String? ?? '',
+      subject: json['subject'] as String? ?? '',
+      experience: json['experience'] as String? ?? '',
+      qualification: json['qualification'] as String? ?? '',
       avatarUrl: json['avatarUrl'] as String?,
     );
   }
@@ -58,8 +63,8 @@ class LectureModel {
   factory LectureModel.fromJson(Map<String, dynamic> json) {
     return LectureModel(
       id: json['id'] as String? ?? '',
-      title: json['title'] as String? ?? 'Class Lecture',
-      durationMinutes: json['durationMinutes'] as int? ?? 60,
+      title: json['title'] as String? ?? '',
+      durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       isLive: json['isLive'] as bool? ?? false,
       isCompleted: json['isCompleted'] as bool? ?? false,
       videoUrl: json['videoUrl'] as String?,
@@ -89,16 +94,17 @@ class StudyMaterialModel {
     required this.id,
     required this.title,
     this.fileType = 'PDF',
-    this.fileSize = '2.4 MB',
+    this.fileSize = '',
     this.downloadUrl,
   });
 
   factory StudyMaterialModel.fromJson(Map<String, dynamic> json) {
     return StudyMaterialModel(
       id: json['id'] as String? ?? '',
-      title: json['title'] as String? ?? 'Lecture Notes',
+      title: json['title'] as String? ?? '',
       fileType: json['fileType'] as String? ?? 'PDF',
-      fileSize: json['fileSize'] as String? ?? '2.4 MB',
+      // No invented file size - the old default claimed every file was 2.4 MB.
+      fileSize: json['fileSize'] as String? ?? '',
       downloadUrl: json['downloadUrl'] as String?,
     );
   }
@@ -144,13 +150,13 @@ class ClassModel {
     required this.price,
     required this.originalPrice,
     this.isEnrolled = false,
-    this.rating = 4.8,
-    this.totalStudents = 1250,
+    this.rating = 0,
+    this.totalStudents = 0,
     this.bannerUrl,
-    this.liveClassesCount = 45,
-    this.recordedLecturesCount = 120,
-    this.studyMaterialsCount = 35,
-    this.testSeriesCount = 12,
+    this.liveClassesCount = 0,
+    this.recordedLecturesCount = 0,
+    this.studyMaterialsCount = 0,
+    this.testSeriesCount = 0,
     this.lectures = const [],
     this.materials = const [],
   });
@@ -208,14 +214,17 @@ class ClassModel {
       subtitle: json['subtitle'] as String? ?? (json['description'] as String? ?? ''),
       description: json['description'] as String? ?? '',
       category: json['category'] as String? ?? 'General',
+      // This used to invent "Dr. R.K. Verma, Ph.D. IIT Delhi" and show him as
+      // the teacher of any real course whose payload had no educator - a
+      // name-shaped claim printed next to a paid course.
       educator: json['educator'] != null
           ? EducatorModel.fromJson(Map<String, dynamic>.from(json['educator']))
           : const EducatorModel(
-              id: 'edu_1',
-              name: 'Dr. R.K. Verma',
-              subject: 'Physics',
-              experience: '12+ Years',
-              qualification: 'Ph.D. IIT Delhi',
+              id: '',
+              name: '',
+              subject: '',
+              experience: '',
+              qualification: '',
             ),
       validity: json['validity'] as String? ?? '1 Year',
       price: (json['discountPrice'] != null
@@ -224,13 +233,16 @@ class ClassModel {
       originalPrice: (json['price'] as num?)?.toDouble() ??
           ((json['discountPrice'] as num?)?.toDouble() ?? 0.0),
       isEnrolled: json['isEnrolled'] as bool? ?? false,
-      rating: (json['rating'] as num?)?.toDouble() ?? 4.8,
-      totalStudents: json['totalStudents'] as int? ?? 850,
+      // 0 means "not provided". A brand-new course with no lectures used to
+      // advertise 4.8 stars, 850 students, 30 live classes and 100 lectures on
+      // the card the student pays from.
+      rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
+      totalStudents: (json['totalStudents'] as num?)?.toInt() ?? 0,
       bannerUrl: (json['thumbnail'] ?? json['bannerUrl']) as String?,
-      liveClassesCount: json['liveClassesCount'] as int? ?? 30,
-      recordedLecturesCount: json['recordedLecturesCount'] as int? ?? 100,
-      studyMaterialsCount: json['studyMaterialsCount'] as int? ?? 25,
-      testSeriesCount: json['testSeriesCount'] as int? ?? 10,
+      liveClassesCount: (json['liveClassesCount'] as num?)?.toInt() ?? 0,
+      recordedLecturesCount: (json['recordedLecturesCount'] as num?)?.toInt() ?? 0,
+      studyMaterialsCount: (json['studyMaterialsCount'] as num?)?.toInt() ?? 0,
+      testSeriesCount: (json['testSeriesCount'] as num?)?.toInt() ?? 0,
       lectures: (json['lectures'] as List<dynamic>?)
               ?.map((e) => LectureModel.fromJson(Map<String, dynamic>.from(e)))
               .toList() ??

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../models/home_banner_model.dart';
@@ -21,14 +22,59 @@ double _heroGutter(BuildContext context) => context.isDesktop
     ? AppSpace.xxl
     : (context.isTablet ? AppSpace.xl : AppSpace.lg);
 
+/// One headline figure for the bar under the carousel: a value and what it
+/// counts, exactly as the server states them.
+///
+/// Nothing here has a default. A figure the server did not send is simply not
+/// in the list, and the bar does not draw a slot for it.
+class HeroStat {
+  /// The figure itself, already formatted, e.g. "1,240".
+  final String value;
+
+  /// What the figure counts, e.g. "STUDENTS ENROLLED".
+  final String label;
+
+  /// Icon tint only - see [StatTile]. Styling, not data.
+  final Color? tone;
+
+  const HeroStat({
+    required this.value,
+    required this.label,
+    this.tone,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      other is HeroStat &&
+      other.value == value &&
+      other.label == label &&
+      other.tone == tone;
+
+  @override
+  int get hashCode => Object.hash(value, label, tone);
+}
+
 class HeroBannerSection extends StatefulWidget {
   final List<HomeBannerModel> banners;
+
+  /// The figures for the bar under the carousel. Empty means the bar is not
+  /// drawn at all.
+  ///
+  /// This bar used to be four fixed claims - "10,000+ STUDENTS ENROLLED",
+  /// "98% SELECTION RATE", "50+ EXPERT FACULTY", "10+ YEARS OF EXCELLENCE" -
+  /// written into the widget. No one sourced any of them, so they are gone.
+  ///
+  /// TODO(backend): no route serves institutional figures yet. When one does,
+  /// the home controller fetches it and passes the figures in here.
+  final List<HeroStat> stats;
+
   final VoidCallback? onPrimaryCta;
   final VoidCallback? onSecondaryCta;
 
   const HeroBannerSection({
     super.key,
     required this.banners,
+    this.stats = const [],
     this.onPrimaryCta,
     this.onSecondaryCta,
   });
@@ -42,11 +88,43 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
   int _currentIndex = 0;
   Timer? _autoTimer;
 
+  /// The stats bar, held as one widget instance.
+  ///
+  /// The carousel calls `setState` every 6 seconds. Flutter skips rebuilding a
+  /// child whose widget instance has not changed, so keeping this instance
+  /// until the figures themselves change costs the bar nothing on a slide -
+  /// what the old `const _StatsBar()` achieved before it took data.
+  Widget? _statsBar;
+
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _statsBar = _buildStatsBar();
     _startAutoPlay();
+  }
+
+  @override
+  void didUpdateWidget(HeroBannerSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.stats, widget.stats)) {
+      _statsBar = _buildStatsBar();
+    }
+    // Autoplay is started in initState, when the banner list is still empty -
+    // and _startAutoPlay gives up on a list of one or none. So the carousel
+    // never auto-advanced once the real banners arrived. Restart it whenever
+    // the number of banners changes.
+    if (oldWidget.banners.length != widget.banners.length) {
+      _currentIndex = 0;
+      _startAutoPlay();
+    }
+  }
+
+  /// Null when there is nothing to show, so the caller leaves the bar out
+  /// rather than drawing an empty card.
+  Widget? _buildStatsBar() {
+    if (widget.stats.isEmpty) return null;
+    return _StatsBar(stats: widget.stats);
   }
 
   void _startAutoPlay() {
@@ -75,14 +153,16 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
     final isDesktop = context.isDesktop;
     final isTablet = context.isTablet;
 
-    if (widget.banners.isEmpty) {
+    // Nothing from the server means nothing on screen. The home page shows
+    // its own empty state in that case.
+    if (widget.banners.isEmpty && _statsBar == null) {
       return const SizedBox.shrink();
     }
 
     return Column(
       children: [
         // Main Hero Banner Carousel
-        Container(
+        if (widget.banners.isNotEmpty) Container(
           width: double.infinity,
           margin: EdgeInsets.symmetric(
             horizontal: _heroGutter(context),
@@ -198,67 +278,52 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
           ),
         ),
 
-        // 3. Statistics Bar directly from rootsclasses.in
-        // Static content, so it is const and the 6-second carousel timer no
-        // longer rebuilds it.
-        const _StatsBar(),
+        // 3. Statistics bar. Only here when the server sent figures; the same
+        // widget instance across carousel slides, so a slide does not rebuild
+        // it.
+        ?_statsBar,
       ],
     );
   }
 }
 
-/// The four headline figures under the carousel.
+/// The headline figures under the carousel, however many came back.
 class _StatsBar extends StatelessWidget {
-  const _StatsBar();
+  final List<HeroStat> stats;
+
+  const _StatsBar({required this.stats});
 
   @override
   Widget build(BuildContext context) {
+    final cells = <Widget>[];
+    for (var i = 0; i < stats.length; i++) {
+      if (i > 0) cells.add(const _StatDivider());
+      final stat = stats[i];
+      cells.add(
+        Expanded(
+          child: StatTile(
+            value: stat.value,
+            label: stat.label,
+            tone: stat.tone,
+          ),
+        ),
+      );
+    }
+
     return Container(
       margin: EdgeInsets.symmetric(
         horizontal: _heroGutter(context),
         vertical: AppSpace.md,
       ),
-      child: const AppCard(
+      child: AppCard(
         radius: AppRadii.xl,
-        padding: EdgeInsets.symmetric(
+        padding: const EdgeInsets.symmetric(
           horizontal: AppSpace.lg,
           vertical: AppSpace.lg,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
-          children: [
-            Expanded(
-              child: StatTile(
-                value: '10,000+',
-                label: 'STUDENTS ENROLLED',
-                tone: Color(0xFFEF4444), // Red
-              ),
-            ),
-            _StatDivider(),
-            Expanded(
-              child: StatTile(
-                value: '98%',
-                label: 'SELECTION RATE',
-                tone: Color(0xFF2563EB), // Blue
-              ),
-            ),
-            _StatDivider(),
-            Expanded(
-              child: StatTile(
-                value: '50+',
-                label: 'EXPERT FACULTY',
-                tone: Color(0xFF10B981), // Green
-              ),
-            ),
-            _StatDivider(),
-            Expanded(
-              child: StatTile(
-                value: '10+',
-                label: 'YEARS OF EXCELLENCE',
-                tone: Color(0xFFF59E0B), // Gold
-              ),
-            ),
-          ],
+          children: cells,
         ),
       ),
     );

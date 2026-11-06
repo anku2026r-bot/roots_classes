@@ -8,11 +8,12 @@ import '../services/classes_api_service.dart';
 class ClassesController extends ChangeNotifier {
   final ClassesApiService _apiService;
 
+  /// Starts empty. It used to pre-populate itself from a hand-written
+  /// seven-course catalogue for a "0ms page load", which meant the student saw
+  /// invented courses with invented prices before any request was made - and
+  /// kept seeing them whenever the server was unreachable.
   ClassesController({required ClassesApiService apiService})
-      : _apiService = apiService {
-    // Instant pre-population for 0ms page load
-    _classes = _apiService.getDynamicClassesCatalog();
-  }
+      : _apiService = apiService;
 
   List<ClassModel> _classes = [];
   List<EnrollmentModel> _userEnrollments = [];

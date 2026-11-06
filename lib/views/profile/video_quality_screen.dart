@@ -64,12 +64,16 @@ class _VideoQualityScreenState extends State<VideoQualityScreen> {
           IconButton(
             tooltip: 'Reset Preference',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () async {
+            // Said "Refreshing quality preferences..." after a 350ms wait. It
+            // only puts the choice back to the one already in use.
+            onPressed: () {
+              setState(() => _selected = widget.currentQuality);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Refreshing quality preferences...'), duration: Duration(milliseconds: 600)),
+                const SnackBar(
+                  content: Text('Reset to your current quality.'),
+                  duration: Duration(milliseconds: 900),
+                ),
               );
-              await Future.delayed(const Duration(milliseconds: 350));
-              if (mounted) setState(() => _selected = widget.currentQuality);
             },
           ),
         ],
@@ -78,7 +82,7 @@ class _VideoQualityScreenState extends State<VideoQualityScreen> {
         child: RefreshIndicator(
           color: context.colors.primary,
           onRefresh: () async {
-            await Future.delayed(const Duration(milliseconds: 350));
+            // Nothing to fetch here; a pull just resets the choice.
             if (mounted) setState(() => _selected = widget.currentQuality);
           },
           child: ListView(

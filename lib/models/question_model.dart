@@ -53,16 +53,22 @@ class QuestionModel {
 
   factory QuestionModel.fromJson(Map<String, dynamic> json) {
     return QuestionModel(
-      id: json['id'] as String? ?? '',
-      testId: json['testId'] as String? ?? '',
-      questionNumber: json['questionNumber'] as int? ?? 1,
+      // Try _id first, as every other model does. Reading only 'id' gave
+      // Mongo documents an empty id, which broke the answer map that is keyed
+      // by question id.
+      id: (json['_id'] ?? json['id'] ?? '') as String,
+      testId: (json['testId'] ?? json['test'] ?? '') as String,
+      questionNumber: (json['questionNumber'] as num?)?.toInt() ?? 1,
       section: json['section'] as String? ?? 'General',
       questionText: json['questionText'] as String? ?? '',
       options: (json['options'] as List<dynamic>?)
               ?.map((e) => QuestionOptionModel.fromJson(Map<String, dynamic>.from(e)))
               .toList() ??
           const [],
-      correctOptionIndex: json['correctOptionIndex'] as int? ?? 0,
+      // -1 means "we were not told which option is correct". Defaulting to 0
+      // silently marked option A right, so a student could be shown wrong
+      // marks and a wrong solution with complete confidence.
+      correctOptionIndex: (json['correctOptionIndex'] as num?)?.toInt() ?? -1,
       marksPositive: (json['marksPositive'] as num?)?.toDouble() ?? 4.0,
       marksNegative: (json['marksNegative'] as num?)?.toDouble() ?? 1.0,
       explanation: json['explanation'] as String? ?? 'No explanation provided.',

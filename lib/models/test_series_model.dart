@@ -21,7 +21,8 @@ class TestItemModel {
     required this.totalQuestions,
     required this.totalMarks,
     this.negativeMarking = 1.0,
-    this.passingMarks = 72,
+    // 0 means "the paper did not state a passing mark". It used to claim 72.
+    this.passingMarks = 0,
     this.isFree = false,
     this.isAttempted = false,
     this.previousScore,
@@ -34,10 +35,10 @@ class TestItemModel {
     return TestItemModel(
       id: json['id'] as String? ?? '',
       testSeriesId: json['testSeriesId'] as String? ?? '',
-      title: json['title'] as String? ?? 'Mock Test',
-      durationMinutes: json['durationMinutes'] as int? ?? 180,
-      totalQuestions: json['totalQuestions'] as int? ?? 75,
-      totalMarks: json['totalMarks'] as int? ?? 300,
+      title: json['title'] as String? ?? '',
+      durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
+      totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
+      totalMarks: (json['totalMarks'] as num?)?.toInt() ?? 0,
       negativeMarking: (json['negativeMarking'] as num?)?.toDouble() ?? 1.0,
       passingMarks: json['passingMarks'] as int? ?? 72,
       isFree: json['isFree'] as bool? ?? false,
@@ -99,7 +100,7 @@ class TestSeriesModel {
     this.isPurchased = false,
     this.isLocked = false,
     this.negativeMarking = 1.0,
-    this.attemptsCount = 4200,
+    this.attemptsCount = 0,
     this.tests = const [],
   });
 
@@ -155,11 +156,13 @@ class TestSeriesModel {
     return TestSeriesModel(
       id: parsedId,
       title: parsedTitle,
-      description: json['description'] as String? ?? 'Full syllabus mock test series',
+      description: json['description'] as String? ?? '',
       category: (json['category'] ?? json['className'] ?? 'General') as String,
-      numberOfTests: json['numberOfTests'] as int? ?? 10,
-      totalQuestions: json['totalQuestions'] as int? ?? 75,
-      totalMarks: json['totalMarks'] as int? ?? 300,
+      // 0 means "not provided" - these used to claim 10 tests, 75 questions
+      // and 300 marks for any series the server described loosely.
+      numberOfTests: (json['numberOfTests'] as num?)?.toInt() ?? 0,
+      totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
+      totalMarks: (json['totalMarks'] as num?)?.toInt() ?? 0,
       durationMinutes: parsedDuration,
       price: parsedPrice,
       originalPrice: (json['originalPrice'] as num?)?.toDouble() ?? parsedPrice,
@@ -167,21 +170,14 @@ class TestSeriesModel {
       isPurchased: json['isPurchased'] as bool? ?? false,
       isLocked: json['isLocked'] as bool? ?? false,
       negativeMarking: (json['negativeMarking'] as num?)?.toDouble() ?? 1.0,
-      attemptsCount: json['attemptsCount'] as int? ?? 1500,
+      attemptsCount: (json['attemptsCount'] as num?)?.toInt() ?? 0,
+      // A series the server sends with no tests has no tests. This used to
+      // fabricate one whole test item, complete with 75 questions and 300
+      // marks, so an empty series looked ready to sit.
       tests: (json['tests'] as List<dynamic>?)
               ?.map((e) => TestItemModel.fromJson(Map<String, dynamic>.from(e)))
               .toList() ??
-          [
-            TestItemModel(
-              id: parsedId,
-              testSeriesId: parsedId,
-              title: parsedTitle,
-              durationMinutes: parsedDuration,
-              totalQuestions: 75,
-              totalMarks: 300,
-              isFree: !parsedIsPaid,
-            )
-          ],
+          const [],
     );
   }
 

@@ -125,7 +125,19 @@ class TestResultScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpace.lg),
 
-              // Score metrics badges
+              // Score metrics badges.
+              //
+              // Accuracy and time taken are worked out from this one attempt,
+              // so the phone can show them. Rank and percentile cannot be:
+              // they need every other student's score. When the server did not
+              // send a rank the whole rank / percentile block is left out,
+              // rather than printing "#0" and "0%" under the words
+              // "All India Rank".
+              //
+              // TODO(backend): /result/submit_test must return a real `rank`,
+              // `percentile` and `totalParticipants` computed across all
+              // submissions for this test. Until it does, this block never
+              // appears, and no "Rank N of M" line can be shown.
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
@@ -133,14 +145,16 @@ class TestResultScreen extends StatelessWidget {
                     child: _buildSummaryMetric(
                         context, 'Accuracy', '${result.accuracyPercentage}%'),
                   ),
-                  Expanded(
-                    child: _buildSummaryMetric(
-                        context, 'All India Rank', '#${result.rank}'),
-                  ),
-                  Expanded(
-                    child: _buildSummaryMetric(
-                        context, 'Percentile', '${result.percentile}%'),
-                  ),
+                  if (result.rank > 0) ...[
+                    Expanded(
+                      child: _buildSummaryMetric(
+                          context, 'All India Rank', '#${result.rank}'),
+                    ),
+                    Expanded(
+                      child: _buildSummaryMetric(
+                          context, 'Percentile', '${result.percentile}%'),
+                    ),
+                  ],
                   Expanded(
                     child: _buildSummaryMetric(context, 'Time Taken',
                         _formatDuration(result.timeTakenSeconds)),
@@ -188,11 +202,18 @@ class TestResultScreen extends StatelessWidget {
         ),
         const SizedBox(height: AppSpace.xl),
 
-        // Question-by-Question Section
-        Text(
-          'Detailed Question Analysis & Explanations',
-          style: context.subtitle,
-        ),
+        // Question-by-Question Section. No heading over an empty list - say
+        // plainly that the breakdown did not come back.
+        if (result.questionsAnalysis.isNotEmpty)
+          Text(
+            'Detailed Question Analysis & Explanations',
+            style: context.subtitle,
+          )
+        else
+          Text(
+            'A question-by-question breakdown was not available for this attempt.',
+            style: context.bodyMuted,
+          ),
       ],
     );
   }
@@ -251,10 +272,19 @@ class TestResultScreen extends StatelessWidget {
     BuildContext context,
     QuestionAnalysisModel qa,
   ) {
+    // The server did not say which option is correct, so this question cannot
+    // be marked at all. The scoring engine already counts it as unattempted;
+    // here it must not be shown as wrong, and option A must not be dressed up
+    // as the right answer.
+    final bool isScorable = qa.correctOptionIndex >= 0;
+
     Color statusColor;
     String statusLabel;
 
-    if (!qa.isAttempted) {
+    if (!isScorable) {
+      statusColor = context.palette.textSecondary;
+      statusLabel = 'Not scored';
+    } else if (!qa.isAttempted) {
       statusColor = context.palette.textSecondary;
       statusLabel = 'Unattempted (0 Marks)';
     } else if (qa.isCorrect) {
@@ -287,21 +317,25 @@ class TestResultScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpace.sm),
 
-          // Question Text
-          Text(
-            qa.questionText,
-            style: context.label.copyWith(
-              fontWeight: FontWeight.w400,
-              height: 1.4,
+          // Question Text - nothing when the server did not send it.
+          if (qa.questionText.trim().isNotEmpty)
+            Text(
+              qa.questionText,
+              style: context.label.copyWith(
+                fontWeight: FontWeight.w400,
+                height: 1.4,
+              ),
             ),
-          ),
           const SizedBox(height: AppSpace.md),
 
           // Options summary
           Column(
             children: List.generate(qa.optionTexts.length, (optIdx) {
               final isSelected = qa.selectedOptionIndex == optIdx;
-              final isCorrectOption = qa.correctOptionIndex == optIdx;
+              // Never true on an unscorable question, so no option is painted
+              // green and no option is painted red.
+              final isCorrectOption =
+                  isScorable && qa.correctOptionIndex == optIdx;
 
               Color? optBg;
               Color optBorder = context.palette.border;
@@ -309,6 +343,10 @@ class TestResultScreen extends StatelessWidget {
               if (isCorrectOption) {
                 optBg = AppColors.successLight;
                 optBorder = AppColors.success;
+              } else if (isSelected && !isScorable) {
+                // The student's own choice, marked neither right nor wrong.
+                optBg = context.palette.primarySoft;
+                optBorder = context.colors.primary;
               } else if (isSelected && !qa.isCorrect) {
                 optBg = AppColors.errorLight;
                 optBorder = AppColors.error;
@@ -342,6 +380,9 @@ class TestResultScreen extends StatelessWidget {
                     ),
                     if (isCorrectOption)
                       const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 16)
+                    else if (isSelected && !isScorable)
+                      Icon(Icons.radio_button_checked_rounded,
+                          color: context.colors.primary, size: 16)
                     else if (isSelected && !qa.isCorrect)
                       const Icon(Icons.cancel_rounded, color: AppColors.error, size: 16),
                   ],
@@ -349,10 +390,23 @@ class TestResultScreen extends StatelessWidget {
               );
             }),
           ),
+
+          // One plain line saying why this question has no result.
+          if (!isScorable) ...[
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'The correct answer was not available, so this question could not be marked.',
+              style: context.caption.copyWith(
+                color: context.palette.textSecondary,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpace.sm),
 
-          // Explanation box
-          Container(
+          // Explanation box - only when there is an explanation to put in it,
+          // rather than a heading over a blank panel.
+          if (qa.explanation.trim().isNotEmpty)
+            Container(
             padding: const EdgeInsets.all(AppSpace.md),
             decoration: BoxDecoration(
               color: context.isDark

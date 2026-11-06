@@ -88,9 +88,12 @@ class TestResultModel {
     required this.maxMarks,
     required this.accuracyPercentage,
     required this.timeTakenSeconds,
-    this.percentile = 92.4,
-    this.rank = 48,
-    this.totalParticipants = 650,
+    // 0 means "not ranked yet". Only the server can work out a rank or a
+    // percentile - it needs every other student's score, which the phone
+    // does not have.
+    this.percentile = 0,
+    this.rank = 0,
+    this.totalParticipants = 0,
     required this.submittedAt,
     this.questionsAnalysis = const [],
   });
@@ -109,9 +112,9 @@ class TestResultModel {
       maxMarks: json['maxMarks'] as int? ?? 100,
       accuracyPercentage: (json['accuracyPercentage'] as num?)?.toDouble() ?? 0.0,
       timeTakenSeconds: json['timeTakenSeconds'] as int? ?? 0,
-      percentile: (json['percentile'] as num?)?.toDouble() ?? 92.4,
-      rank: json['rank'] as int? ?? 1,
-      totalParticipants: json['totalParticipants'] as int? ?? 100,
+      percentile: (json['percentile'] as num?)?.toDouble() ?? 0,
+      rank: (json['rank'] as num?)?.toInt() ?? 0,
+      totalParticipants: (json['totalParticipants'] as num?)?.toInt() ?? 0,
       submittedAt: json['submittedAt'] != null
           ? DateTime.tryParse(json['submittedAt'] as String) ?? DateTime.now()
           : DateTime.now(),

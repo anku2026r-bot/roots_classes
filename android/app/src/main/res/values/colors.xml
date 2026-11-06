@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches AppColors.backgroundLight, so the splash and the app's first
+         painted frame are the same colour and there is no flash between them. -->
+    <color name="launch_background">#F8FAFC</color>
+
+    <!-- The plate behind the adaptive launcher icon. The logo's artwork is
+         drawn for a white ground, so the plate is white rather than brand
+         blue. -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

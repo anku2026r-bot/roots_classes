@@ -21,9 +21,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final TextEditingController _phoneController;
   late final TextEditingController _addressController;
   late final TextEditingController _dobController;
-  late String _selectedClass;
-  late String _selectedGender;
-  late String _selectedCourse;
+  /// Null until the student picks one. These used to be pre-selected with
+  /// '11th Standard', 'Male' and the first course for anyone whose account did
+  /// not say - so the form showed answers the student never gave, and Save
+  /// wrote them to the account as if they had.
+  String? _selectedClass;
+  String? _selectedGender;
+  String? _selectedCourse;
   bool _isSaving = false;
 
   final List<String> _classes = [
@@ -42,19 +46,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     'Board Booster (10th/12th)',
   ];
 
+  static const List<String> _genders = ['Male', 'Female', 'Other'];
+
+  /// Picks the account's own value, or null when it has none or the value is
+  /// not one of the options we offer. A value we cannot show is left unset
+  /// rather than quietly replaced with a different one.
+  static String? _optionFrom(String? value, List<String> options) {
+    if (value == null || value.isEmpty) return null;
+    return options.contains(value) ? value : null;
+  }
+
+  /// Fills the form from the account. Used by initState and by both refreshes,
+  /// which each had their own copy of this.
+  void _loadFromUser(UserModel? u) {
+    _nameController.text = u?.name ?? '';
+    _phoneController.text = u?.phone ?? '';
+    _addressController.text = u?.address ?? '';
+    _dobController.text = u?.dateofBirth ?? '';
+    _selectedClass = _optionFrom(u?.currentClass, _classes);
+    _selectedCourse = _optionFrom(u?.interestedCourse, _courses);
+    _selectedGender = _optionFrom(u?.gender, _genders);
+  }
+
   @override
   void initState() {
     super.initState();
-    final u = widget.user;
-    _nameController = TextEditingController(text: u?.name ?? '');
-    _phoneController = TextEditingController(text: u?.phone ?? '');
-    _addressController = TextEditingController(text: u?.address ?? '');
-    _dobController = TextEditingController(text: u?.dateofBirth ?? '2005-04-15');
-    _selectedClass = (u?.currentClass?.isNotEmpty == true) ? u!.currentClass! : '11th Standard';
-    if (!_classes.contains(_selectedClass)) _selectedClass = _classes[3];
-    _selectedGender = (u?.gender?.isNotEmpty == true) ? u!.gender! : 'Male';
-    _selectedCourse = (u?.interestedCourse?.isNotEmpty == true) ? u!.interestedCourse! : _courses.first;
-    if (!_courses.contains(_selectedCourse)) _selectedCourse = _courses.first;
+    _nameController = TextEditingController();
+    _phoneController = TextEditingController();
+    _addressController = TextEditingController();
+    // Was pre-filled with '2005-04-15' - a made-up date of birth that Save
+    // then wrote to the account.
+    _dobController = TextEditingController();
+    _loadFromUser(widget.user);
   }
 
   @override
@@ -71,29 +94,39 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     setState(() => _isSaving = true);
 
     final auth = context.read<AuthController>();
-    final current = auth.currentUser;
-    if (current != null) {
-      await auth.updateProfile(
-        name: _nameController.text.trim(),
-        phone: _phoneController.text.trim(),
-        address: _addressController.text.trim(),
-        dateofBirth: _dobController.text.trim(),
-        currentClass: _selectedClass,
-        gender: _selectedGender,
-        interestedCourse: _selectedCourse,
-      );
-    }
+    // This used to say "Profile updated successfully!" whatever happened -
+    // including when there was no signed-in account to update and nothing was
+    // sent at all. It reports what the controller actually did now.
+    final saved = await auth.updateProfile(
+      name: _nameController.text.trim(),
+      phone: _phoneController.text.trim(),
+      address: _addressController.text.trim(),
+      dateofBirth: _dobController.text.trim(),
+      currentClass: _selectedClass,
+      gender: _selectedGender,
+      interestedCourse: _selectedCourse,
+    );
 
-    if (mounted) {
-      setState(() => _isSaving = false);
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
+    if (!saved) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Profile updated successfully!'),
-          backgroundColor: AppColors.success,
+        SnackBar(
+          content: Text(auth.errorMessage ?? 'Could not save your profile.'),
+          backgroundColor: AppColors.error,
         ),
       );
-      AppNavigator.pop(context);
+      return;
     }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Profile updated successfully!'),
+        backgroundColor: AppColors.success,
+      ),
+    );
+    AppNavigator.pop(context);
   }
 
   @override
@@ -113,26 +146,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           IconButton(
             tooltip: 'Reload Profile',
             icon: const Icon(Icons.refresh_rounded),
+            // This said "Reloading student profile..." and then waited 350ms
+            // without asking for anything. It asks the controller to re-read
+            // the stored account now, so the message is true.
             onPressed: () async {
               final auth = context.read<AuthController>();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Reloading student profile...'), duration: Duration(milliseconds: 600)),
               );
-              await Future.delayed(const Duration(milliseconds: 350));
-              if (mounted) {
-                final u = auth.currentUser;
-                setState(() {
-                  _nameController.text = u?.name ?? '';
-                  _phoneController.text = u?.phone ?? '';
-                  _addressController.text = u?.address ?? '';
-                  _dobController.text = u?.dateofBirth ?? '2005-04-15';
-                  _selectedClass = (u?.currentClass?.isNotEmpty == true) ? u!.currentClass! : '11th Standard';
-                  if (!_classes.contains(_selectedClass)) _selectedClass = _classes[3];
-                  _selectedGender = (u?.gender?.isNotEmpty == true) ? u!.gender! : 'Male';
-                  _selectedCourse = (u?.interestedCourse?.isNotEmpty == true) ? u!.interestedCourse! : _courses.first;
-                  if (!_courses.contains(_selectedCourse)) _selectedCourse = _courses.first;
-                });
-              }
+              await auth.refreshUserStatus();
+              if (!mounted) return;
+              setState(() => _loadFromUser(auth.currentUser));
             },
           ),
         ],
@@ -142,21 +166,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           color: AppColors.primary,
           onRefresh: () async {
             final auth = context.read<AuthController>();
-            await Future.delayed(const Duration(milliseconds: 350));
-            if (mounted) {
-              final u = auth.currentUser;
-              setState(() {
-                _nameController.text = u?.name ?? '';
-                _phoneController.text = u?.phone ?? '';
-                _addressController.text = u?.address ?? '';
-                _dobController.text = u?.dateofBirth ?? '2005-04-15';
-                _selectedClass = (u?.currentClass?.isNotEmpty == true) ? u!.currentClass! : '11th Standard';
-                if (!_classes.contains(_selectedClass)) _selectedClass = _classes[3];
-                _selectedGender = (u?.gender?.isNotEmpty == true) ? u!.gender! : 'Male';
-                _selectedCourse = (u?.interestedCourse?.isNotEmpty == true) ? u!.interestedCourse! : _courses.first;
-                if (!_courses.contains(_selectedCourse)) _selectedCourse = _courses.first;
-              });
-            }
+            await auth.refreshUserStatus();
+            if (!mounted) return;
+            setState(() => _loadFromUser(auth.currentUser));
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
@@ -222,10 +234,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: AppSpace.sm),
                 DropdownButtonFormField<String>(
                   initialValue: _selectedClass,
+                  hint: const Text('Select your class'),
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.school_outlined),
                   ),
                   items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                  validator: (v) => v == null ? 'Please choose your class' : null,
                   onChanged: (val) {
                     if (val != null) setState(() => _selectedClass = val);
                   },
@@ -236,10 +250,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 const SizedBox(height: AppSpace.sm),
                 DropdownButtonFormField<String>(
                   initialValue: _selectedCourse,
+                  hint: const Text('Select your target'),
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.flag_outlined),
                   ),
                   items: _courses.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
+                  validator: (v) => v == null ? 'Please choose your target' : null,
                   onChanged: (val) {
                     if (val != null) setState(() => _selectedCourse = val);
                   },
@@ -256,7 +272,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           const SizedBox(height: AppSpace.sm),
                           DropdownButtonFormField<String>(
                             initialValue: _selectedGender,
-                            items: ['Male', 'Female', 'Other'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+                            isExpanded: true,
+                            hint: const Text('Select'),
+                            items: _genders
+                                .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                                .toList(),
+                            validator: (v) => v == null ? 'Required' : null,
                             onChanged: (val) {
                               if (val != null) setState(() => _selectedGender = val);
                             },

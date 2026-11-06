@@ -23,10 +23,10 @@ class TestService {
             .toList();
       }
     } catch (_) {
-      // Fallback if offline
+      rethrow;
     }
 
-    return _getFallbackPublishedTests();
+    return const [];
   }
 
   /// Creates a test attempt session (POST /result/start-test)
@@ -85,57 +85,13 @@ class TestService {
         );
       }
     } catch (_) {
-      // Offline fallback score calculation
+      rethrow;
     }
 
-    return TestSubmissionResultModel(
-      attemptId: 'local_attempt_${DateTime.now().millisecondsSinceEpoch}',
-      studentId: studentId,
-      testId: testId,
-      totalMarks: 100,
-      obtainedMarks: 85,
-      percentage: 85,
-      isEligible: true,
-      isCompleted: true,
-      attemptDate: DateTime.now(),
-    );
+    // Only the server can score a paper. This used to hand back a flat
+    // 85/100 with isEligible: true whenever the submit failed, so a student
+    // whose answers never left the phone was told they had passed.
+    throw StateError('The test could not be submitted for marking.');
   }
 
-  List<PublishedTestModel> _getFallbackPublishedTests() {
-    return const [
-      PublishedTestModel(
-        id: 'test_jee_main_1',
-        title: 'JEE Main Physics Full Mock Test 1',
-        duration: 180,
-        passingPercentage: 70,
-        className: '12th',
-        category: 'JEE',
-        difficulty: 'Hard',
-        isPaid: false,
-        price: 0,
-      ),
-      PublishedTestModel(
-        id: 'test_neet_bio_1',
-        title: 'NEET Botany & Zoology Master Challenge',
-        duration: 180,
-        passingPercentage: 65,
-        className: '12th',
-        category: 'NEET',
-        difficulty: 'Medium',
-        isPaid: false,
-        price: 0,
-      ),
-      PublishedTestModel(
-        id: 'test_boards_chem_1',
-        title: 'CBSE Class 12 Board Chemistry Simulation',
-        duration: 120,
-        passingPercentage: 50,
-        className: '12th',
-        category: 'Boards',
-        difficulty: 'Easy',
-        isPaid: false,
-        price: 0,
-      ),
-    ];
-  }
 }

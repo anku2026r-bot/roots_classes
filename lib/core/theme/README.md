@@ -100,6 +100,31 @@ returns nothing and the border does the work.
 - `EmptyState` — what a screen shows when it has nothing. Use this instead of
   falling back to sample content.
 
+## No invented data
+
+A rule, not a preference. The app used to carry a large amount of hand-written
+content that students saw as fact: named toppers with All India Ranks, faculty
+with named qualifications, "98% selection rate", 94.8% attendance for every
+student, three paid fee receipts for students who had paid nothing, and the
+same five JEE questions for every exam. All of it is gone.
+
+When you add a screen:
+
+- **Unknown means hidden.** `0` and `''` from a model mean "the server did not
+  tell us". Hide the chip, row or line — never print `0`, `0.0 ★`, `—` or
+  `N/A`, and never substitute a plausible-looking figure.
+- **No canned fallback.** If a fetch fails, show the error. A service that
+  returns invented data on failure makes the app look healthy while it is
+  disconnected, which is how the fake content came to be what students saw.
+- **Distinguish "nothing" from "broken".** An empty list and a failed request
+  are different states and should look different (`EmptyState` has `isError`).
+- **Never report success for something that did not happen.** No download
+  toast without a file, no "submitted" screen for a form that posts nowhere,
+  no simulated playback.
+- **A figure only the server can know belongs to the server.** A rank needs
+  every other student's score. Attendance needs the register. The phone cannot
+  compute these, so it must not display them.
+
 ## Screen sizes
 
 `context.isPhone`, `context.isTablet`, `context.isDesktop`,

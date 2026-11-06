@@ -5,8 +5,11 @@ class EnrollmentModel {
   final String itemType; // 'class' or 'test_series'
   final String title;
   final double pricePaid;
-  final DateTime enrolledAt;
-  final DateTime expiresAt;
+  /// Null when the server did not tell us. The UI must omit the date rather
+  /// than invent one - these used to be "5 days ago" and "in 360 days",
+  /// recomputed every time the screen opened.
+  final DateTime? enrolledAt;
+  final DateTime? expiresAt;
   final String status; // 'active', 'expired', 'pending'
 
   const EnrollmentModel({
@@ -16,8 +19,8 @@ class EnrollmentModel {
     required this.itemType,
     required this.title,
     required this.pricePaid,
-    required this.enrolledAt,
-    required this.expiresAt,
+    this.enrolledAt,
+    this.expiresAt,
     this.status = 'active',
   });
 
@@ -29,12 +32,10 @@ class EnrollmentModel {
       itemType: json['itemType'] as String? ?? 'class',
       title: json['title'] as String? ?? '',
       pricePaid: (json['pricePaid'] as num?)?.toDouble() ?? 0.0,
-      enrolledAt: json['enrolledAt'] != null
-          ? DateTime.tryParse(json['enrolledAt'] as String) ?? DateTime.now()
-          : DateTime.now(),
-      expiresAt: json['expiresAt'] != null
-          ? DateTime.tryParse(json['expiresAt'] as String) ?? DateTime.now().add(const Duration(days: 365))
-          : DateTime.now().add(const Duration(days: 365)),
+      // Null, not "now" and "a year from now". toString() rather than a
+      // String cast, because a Node backend may send a number here.
+      enrolledAt: DateTime.tryParse('${json['enrolledAt'] ?? ''}'),
+      expiresAt: DateTime.tryParse('${json['expiresAt'] ?? ''}'),
       status: json['status'] as String? ?? 'active',
     );
   }
@@ -46,8 +47,8 @@ class EnrollmentModel {
     'itemType': itemType,
     'title': title,
     'pricePaid': pricePaid,
-    'enrolledAt': enrolledAt.toIso8601String(),
-    'expiresAt': expiresAt.toIso8601String(),
+    'enrolledAt': enrolledAt?.toIso8601String(),
+    'expiresAt': expiresAt?.toIso8601String(),
     'status': status,
   };
 }

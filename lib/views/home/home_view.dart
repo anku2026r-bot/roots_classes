@@ -13,6 +13,7 @@ import 'widgets/toppers_testimonials_section.dart';
 import 'widgets/watch_to_learn_section.dart';
 import 'widgets/why_choose_us_section.dart';
 import 'widgets/your_programs_section.dart';
+import '../widgets/empty_state.dart';
 import '../enrollment/course_enrollment_screen.dart';
 import '../../core/utils/app_navigator.dart';
 
@@ -79,6 +80,21 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
+    // Three narrow values, and only these, decide whether there is a page to
+    // draw at all. A fetch that failed and a server with nothing to send are
+    // different situations and look different.
+    final (isLoading, errorMessage, hasContent) =
+        context.select<HomeController, (bool, String?, bool)>(
+      (c) => (
+        c.isLoading,
+        c.errorMessage,
+        c.banners.isNotEmpty ||
+            c.programs.isNotEmpty ||
+            c.teamMembers.isNotEmpty ||
+            c.videos.isNotEmpty,
+      ),
+    );
+
     return RefreshIndicator(
       color: context.colors.primary,
       onRefresh: () async {
@@ -90,49 +106,90 @@ class _HomeViewState extends State<HomeView> {
       child: SafeArea(
         top: false,
         bottom: false,
-        child: CustomScrollView(
-          controller: _scrollController,
-          physics: const AlwaysScrollableScrollPhysics(),
-          // Roughly one screen of cards is kept built just off the edges, so
-          // a normal scroll never shows an empty gap.
-          cacheExtent: 600,
-          slivers: [
-            // 1. Hero Banner Section
-            _HeroSliver(
-              onPrimaryCta: () => _scrollToKey(_programsKey),
-              onSecondaryCta: () => _scrollToKey(_videosKey),
-            ),
-
-            // 2. Why Roots Classes (4 Core Pillars from website)
-            const WhyChooseUsSection(),
-
-            // 3. Your Program Section with Admission & Scholarship Announcement
-            SliverToBoxAdapter(child: SizedBox(key: _programsKey, height: 0)),
-            const SliverToBoxAdapter(child: _AdmissionsAnnouncement()),
-            _ProgramsSliver(
-              onEnrollPressed: (p) => _openEnrollScreen(context, p),
-              onViewAllPressed: () {
-                if (widget.onNavigateTab != null) {
-                  widget.onNavigateTab!(1); // Go to Classes tab
-                }
-              },
-            ),
-
-            // 4. Meet the Team Section (Akash Sir & Maths ma'am)
-            const _TeamSliver(),
-
-            // 5. Watch to Learn Section
-            SliverToBoxAdapter(child: SizedBox(key: _videosKey, height: 0)),
-            const _VideosSliver(),
-
-            // 6. Toppers & Student Success Stories (Reviews from website)
-            const ToppersTestimonialsSection(),
-
-            // Clean native bottom padding
-            const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
-          ],
-        ),
+        child: (!isLoading && !hasContent)
+            ? _buildBlankPageState(context, errorMessage)
+            : _buildPage(context),
       ),
+    );
+  }
+
+  /// What the page shows when no section has anything in it.
+  ///
+  /// [EmptyState] scrolls itself, so here it becomes the `RefreshIndicator`'s
+  /// scrollable and a student can still pull down to try again.
+  Widget _buildBlankPageState(BuildContext context, String? errorMessage) {
+    void reload() {
+      context.read<HomeController>().fetchHomeData(forceShowLoading: true);
+    }
+
+    if (errorMessage != null) {
+      return EmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'We could not load the home page',
+        message: errorMessage,
+        actionLabel: 'Try again',
+        onAction: reload,
+        isError: true,
+      );
+    }
+
+    return EmptyState(
+      icon: Icons.inbox_outlined,
+      title: 'Nothing to show yet',
+      message:
+          'There are no batches, faculty or videos here right now. Pull down to check again.',
+      actionLabel: 'Refresh',
+      onAction: reload,
+    );
+  }
+
+  Widget _buildPage(BuildContext context) {
+    return CustomScrollView(
+      controller: _scrollController,
+      physics: const AlwaysScrollableScrollPhysics(),
+      // Roughly one screen of cards is kept built just off the edges, so
+      // a normal scroll never shows an empty gap.
+      cacheExtent: 600,
+      slivers: [
+        // 1. Hero Banner Section
+        _HeroSliver(
+          onPrimaryCta: () => _scrollToKey(_programsKey),
+          onSecondaryCta: () => _scrollToKey(_videosKey),
+        ),
+
+        // 2. Why Roots Classes (4 Core Pillars from website)
+        const WhyChooseUsSection(),
+
+        // 3. Your Program Section with Admission & Scholarship Announcement
+        SliverToBoxAdapter(child: SizedBox(key: _programsKey, height: 0)),
+        const SliverToBoxAdapter(child: _AdmissionsAnnouncement()),
+        _ProgramsSliver(
+          onEnrollPressed: (p) => _openEnrollScreen(context, p),
+          onViewAllPressed: () {
+            if (widget.onNavigateTab != null) {
+              widget.onNavigateTab!(1); // Go to Classes tab
+            }
+          },
+        ),
+
+        // 4. Meet the Team Section (Akash Sir & Maths ma'am)
+        const _TeamSliver(),
+
+        // 5. Watch to Learn Section
+        SliverToBoxAdapter(child: SizedBox(key: _videosKey, height: 0)),
+        const _VideosSliver(),
+
+        // 6. Toppers & Student Success Stories.
+        //
+        // TODO(backend): no route serves student results yet, so the list
+        // is empty and the section does not render. The four named
+        // students with All India Ranks and exam scores that used to be
+        // written into it were invented.
+        const ToppersTestimonialsSection(toppers: []),
+
+        // Clean native bottom padding
+        const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
+      ],
     );
   }
 }
@@ -159,6 +216,11 @@ class _HeroSliver extends StatelessWidget {
     return SliverToBoxAdapter(
       child: HeroBannerSection(
         banners: banners,
+        // TODO(backend): no route serves institutional figures, so no stats
+        // are passed and the bar under the carousel is not drawn. The four it
+        // used to show - "10,000+ students enrolled", "98% selection rate",
+        // "50+ expert faculty", "10+ years of excellence" - were invented.
+        stats: const [],
         onPrimaryCta: onPrimaryCta,
         onSecondaryCta: onSecondaryCta,
       ),

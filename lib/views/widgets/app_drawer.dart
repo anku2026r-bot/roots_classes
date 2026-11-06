@@ -7,7 +7,6 @@ import '../../controllers/classes_controller.dart';
 import '../../controllers/test_series_controller.dart';
 import '../../models/user_model.dart';
 import '../auth/login_screen.dart';
-import '../home/widgets/counseling_dialog.dart';
 import 'app_card.dart';
 import 'app_logo.dart';
 import 'bouncing_pressable.dart';
@@ -25,6 +24,20 @@ class AppDrawer extends StatelessWidget {
     this.onNavigateTab,
   });
 
+  /// `<course> Aspirant • Class <class>` from whichever parts the account has,
+  /// or null when it has neither.
+  static String? _targetFor(UserModel? user) {
+    if (user == null) return null;
+    final course = user.interestedCourse;
+    final className = user.currentClass;
+    final hasCourse = course != null && course.isNotEmpty;
+    final hasClass = className != null && className.isNotEmpty;
+    if (hasCourse && hasClass) return '$course Aspirant • Class $className';
+    if (hasCourse) return '$course Aspirant';
+    if (hasClass) return 'Class $className';
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -38,11 +51,19 @@ class AppDrawer extends StatelessWidget {
     final isAuthenticated = context.select<AuthController, bool>(
       (c) => c.isAuthenticated,
     );
-    final enrolledCount = context.select<ClassesController, int>(
-      (c) => c.classes.where((item) => item.isEnrolled).length,
+    // Nullable on purpose. Before a controller has loaded there is no count to
+    // show, and a 0 in that slot reads as a measured "you have none". Null
+    // means "not loaded yet" and the figure is left out until it is known; 0
+    // from a loaded controller is shown, because then it is the real answer.
+    final enrolledCount = context.select<ClassesController, int?>(
+      (c) => (c.isLoading || c.classes.isEmpty)
+          ? null
+          : c.classes.where((item) => item.isEnrolled).length,
     );
-    final testAttemptsCount = context.select<TestSeriesController, int>(
-      (c) => c.userAttempts.length,
+    final testAttemptsCount = context.select<TestSeriesController, int?>(
+      (c) => (c.isLoading || c.testSeriesList.isEmpty)
+          ? null
+          : c.userAttempts.length,
     );
 
     return Drawer(
@@ -55,12 +76,18 @@ class AppDrawer extends StatelessWidget {
           // 1. Header (User profile banner or guest banner)
           _DrawerHeader(
             isAuthenticated: isAuthenticated,
-            userName: user?.name ?? 'Aspirant',
+            userName: (user != null && user.name.isNotEmpty) ? user.name : 'Aspirant',
             userEmail: user?.email ?? '',
             userPhone: user?.phone ?? '',
-            userTarget: (user != null && (user.interestedCourse?.isNotEmpty ?? false))
-                ? '${user.interestedCourse} Aspirant • Class ${user.currentClass ?? ""}'
-                : 'JEE & NEET Prep • Roots Classes',
+            // Built from whichever of the two fields the account carries, and
+            // null when it carries neither. It used to fall back to the
+            // academy's tagline in the student's own target slot, and when
+            // only the course was set it rendered "NEET Aspirant • Class "
+            // with nothing after "Class".
+            userTarget: _targetFor(user),
+            // The blue tick was drawn for every signed-in name regardless of
+            // whether the account is verified.
+            isEmailVerified: user?.isEmailVerified ?? false,
             onLoginPressed: () {
               Navigator.pop(context);
               Navigator.push(
@@ -70,70 +97,24 @@ class AppDrawer extends StatelessWidget {
             },
           ),
 
-          // 2. Quick stats pill for logged in student
+          // 2. Quick stats pill for logged in student.
+          //
+          // Two real counts. The third used to be a fixed "100% / RSAT Aid",
+          // which is not a figure about this student at all - it sat in a row
+          // of their own numbers claiming they hold a full fee waiver. It is
+          // gone; the RSAT scholarship page is still in the list below.
           if (isAuthenticated)
-            Container(
-              margin: const EdgeInsets.symmetric(
-                horizontal: AppSpace.lg,
-                vertical: AppSpace.md,
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.lg,
-                vertical: AppSpace.md,
-              ),
-              decoration: BoxDecoration(
-                color: palette.background,
-                borderRadius: AppRadii.lgAll,
-                border: Border.all(color: palette.border),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: BouncingPressable(
-                      onTap: () {
-                        Navigator.pop(context);
-                        if (onNavigateTab != null) onNavigateTab!(3); // My Learnings
-                      },
-                      child: StatTile(
-                        icon: Icons.school_rounded,
-                        tone: AppColors.primary,
-                        value: '$enrolledCount',
-                        label: 'Enrolled',
-                      ),
-                    ),
-                  ),
-                  const _StatDivider(),
-                  Expanded(
-                    child: BouncingPressable(
-                      onTap: () {
-                        Navigator.pop(context);
-                        if (onNavigateTab != null) onNavigateTab!(2); // Test series
-                      },
-                      child: StatTile(
-                        icon: Icons.assignment_turned_in_rounded,
-                        tone: AppColors.accent,
-                        value: '$testAttemptsCount',
-                        label: 'Tests Taken',
-                      ),
-                    ),
-                  ),
-                  const _StatDivider(),
-                  Expanded(
-                    child: BouncingPressable(
-                      onTap: () {
-                        Navigator.pop(context);
-                        CounselingDialog.show(context);
-                      },
-                      child: const StatTile(
-                        icon: Icons.workspace_premium_rounded,
-                        tone: Color(0xFFF59E0B),
-                        value: '100%',
-                        label: 'RSAT Aid',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+            _QuickStats(
+              enrolledCount: enrolledCount,
+              testAttemptsCount: testAttemptsCount,
+              onOpenEnrolled: () {
+                Navigator.pop(context);
+                if (onNavigateTab != null) onNavigateTab!(3); // My Learnings
+              },
+              onOpenTests: () {
+                Navigator.pop(context);
+                if (onNavigateTab != null) onNavigateTab!(2); // Test series
+              },
             ),
 
           // 3. Scrollable List of Navigation items
@@ -417,6 +398,78 @@ class AppDrawer extends StatelessWidget {
 
 }
 
+/// The quick-stats strip under the drawer header.
+///
+/// Shows only the counts that are known. With neither known it renders
+/// nothing at all, rather than a bordered box holding two zeros.
+class _QuickStats extends StatelessWidget {
+  final int? enrolledCount;
+  final int? testAttemptsCount;
+  final VoidCallback onOpenEnrolled;
+  final VoidCallback onOpenTests;
+
+  const _QuickStats({
+    required this.enrolledCount,
+    required this.testAttemptsCount,
+    required this.onOpenEnrolled,
+    required this.onOpenTests,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+
+    final tiles = <Widget>[
+      if (enrolledCount != null)
+        BouncingPressable(
+          onTap: onOpenEnrolled,
+          child: StatTile(
+            icon: Icons.school_rounded,
+            tone: AppColors.primary,
+            value: '${enrolledCount!}',
+            label: 'Enrolled',
+          ),
+        ),
+      if (testAttemptsCount != null)
+        BouncingPressable(
+          onTap: onOpenTests,
+          child: StatTile(
+            icon: Icons.assignment_turned_in_rounded,
+            tone: AppColors.accent,
+            value: '${testAttemptsCount!}',
+            label: 'Tests Taken',
+          ),
+        ),
+    ];
+
+    if (tiles.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.lg,
+        vertical: AppSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: palette.background,
+        borderRadius: AppRadii.lgAll,
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < tiles.length; i++) ...[
+            if (i > 0) const _StatDivider(),
+            Expanded(child: tiles[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// The hairline between two figures in the quick-stats row.
 class _StatDivider extends StatelessWidget {
   const _StatDivider();
@@ -436,7 +489,12 @@ class _DrawerHeader extends StatelessWidget {
   final String userName;
   final String userEmail;
   final String userPhone;
-  final String userTarget;
+
+  /// Null when the account says nothing about the student's target, in which
+  /// case the line is left out.
+  final String? userTarget;
+
+  final bool isEmailVerified;
   final VoidCallback onLoginPressed;
 
   const _DrawerHeader({
@@ -445,6 +503,7 @@ class _DrawerHeader extends StatelessWidget {
     required this.userEmail,
     required this.userPhone,
     required this.userTarget,
+    required this.isEmailVerified,
     required this.onLoginPressed,
   });
 
@@ -521,19 +580,22 @@ class _DrawerHeader extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Icon(Icons.verified_rounded, color: Color(0xFF38BDF8), size: 19),
+                if (isEmailVerified)
+                  const Icon(Icons.verified_rounded, color: Color(0xFF38BDF8), size: 19),
               ],
             ),
-            const SizedBox(height: AppSpace.xxs),
-            Text(
-              userTarget,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.label.copyWith(
-                color: Colors.white.withValues(alpha: 0.85),
-                fontWeight: FontWeight.w500,
+            if (userTarget != null) ...[
+              const SizedBox(height: AppSpace.xxs),
+              Text(
+                userTarget!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.label.copyWith(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
+            ],
             if (userEmail.isNotEmpty || userPhone.isNotEmpty) ...[
               const SizedBox(height: AppSpace.xs),
               Text(

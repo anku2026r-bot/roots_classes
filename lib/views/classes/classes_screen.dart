@@ -207,19 +207,10 @@ class _ClassesScreenState extends State<ClassesScreen> {
                             type: BadgeType.free,
                           )
                         else
-                          Row(
-                            children: [
-                              Icon(Icons.star_rounded,
-                                  size: 16, color: Colors.amber.shade600),
-                              const SizedBox(width: AppSpace.xs),
-                              Text(
-                                '${item.rating} (${item.totalStudents}+)',
-                                style: context.caption
-                                    .copyWith(fontWeight: FontWeight.w600)
-                                    .tabular,
-                              ),
-                            ],
-                          ),
+                          // A rating of 0 and a student count of 0 mean the
+                          // server did not send them. A brand-new course shows
+                          // no stars at all rather than "0.0 (0+)".
+                          _buildRatingRow(context, item),
                       ],
                     ),
                     const SizedBox(height: AppSpace.md),
@@ -237,64 +228,20 @@ class _ClassesScreenState extends State<ClassesScreen> {
                     ),
                     const SizedBox(height: AppSpace.md),
 
-                    // Educator Info
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 16,
-                          backgroundColor:
-                              AppColors.primary.withValues(alpha: 0.12),
-                          child: Text(
-                            item.educator.name.isNotEmpty
-                                ? item.educator.name[0]
-                                : 'E',
-                            style: context.label.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.educator.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.label,
-                              ),
-                              Text(
-                                '${item.educator.subject} • ${item.educator.experience}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.caption,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.md),
+                    // Educator Info. The whole block goes when the server did
+                    // not name an educator - no placeholder avatar, no blank
+                    // name line.
+                    if (item.educator.isKnown) ...[
+                      _buildEducatorRow(context, item.educator),
+                      const SizedBox(height: AppSpace.md),
+                    ],
 
-                    // Deliverables Pills (Live classes, recorded, materials)
-                    Wrap(
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.xs,
-                      children: [
-                        _buildFeaturePill(context, Icons.videocam_rounded,
-                            '${item.liveClassesCount} Live Classes'),
-                        _buildFeaturePill(
-                            context,
-                            Icons.play_circle_outline_rounded,
-                            '${item.recordedLecturesCount} Lectures'),
-                        _buildFeaturePill(context, Icons.description_outlined,
-                            '${item.studyMaterialsCount} Notes'),
-                        _buildFeaturePill(context, Icons.quiz_outlined,
-                            '${item.testSeriesCount} Tests'),
-                      ],
-                    ),
+                    // Deliverables Pills (Live classes, recorded, materials).
+                    // Each pill appears only when its count came back from the
+                    // server; a count of 0 means "not provided", so the pill is
+                    // dropped rather than claiming "0 Live Classes".
+                    ..._buildFeaturePillsBlock(context, item),
+
                     const Divider(height: AppSpace.xl),
 
                     // Price & Action Button
@@ -396,6 +343,111 @@ class _ClassesScreenState extends State<ClassesScreen> {
     );
   }
 
+  /// The star rating and the student count, each shown only if the server
+  /// actually sent it. Returns an empty box when neither is known, so the
+  /// badge row above simply has nothing on its right.
+  Widget _buildRatingRow(BuildContext context, ClassModel item) {
+    final bool hasRating = item.rating > 0;
+    final bool hasStudents = item.totalStudents > 0;
+    if (!hasRating && !hasStudents) return const SizedBox.shrink();
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (hasRating) ...[
+          Icon(Icons.star_rounded, size: 16, color: Colors.amber.shade600),
+          const SizedBox(width: AppSpace.xs),
+          Text(
+            item.rating.toString(),
+            style:
+                context.caption.copyWith(fontWeight: FontWeight.w600).tabular,
+          ),
+        ],
+        if (hasRating && hasStudents) const SizedBox(width: AppSpace.xs),
+        if (hasStudents)
+          Text(
+            hasRating ? '(${item.totalStudents}+)' : '${item.totalStudents}+ students',
+            style: context.caption.copyWith(fontWeight: FontWeight.w600).tabular,
+          ),
+      ],
+    );
+  }
+
+  /// The educator strip. Only called when `educator.isKnown`, so the name is
+  /// real; the subject and experience line is built from whichever of the two
+  /// the server sent.
+  Widget _buildEducatorRow(BuildContext context, EducatorModel educator) {
+    final meta = [
+      if (educator.subject.trim().isNotEmpty) educator.subject,
+      if (educator.experience.trim().isNotEmpty) educator.experience,
+    ].join(' • ');
+
+    return Row(
+      children: [
+        CircleAvatar(
+          radius: 16,
+          backgroundColor: AppColors.primary.withValues(alpha: 0.12),
+          child: Text(
+            educator.name[0],
+            style: context.label.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                educator.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.label,
+              ),
+              if (meta.isNotEmpty)
+                Text(
+                  meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.caption,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The content pills plus the gap under them, or nothing at all when the
+  /// server sent no counts.
+  List<Widget> _buildFeaturePillsBlock(BuildContext context, ClassModel item) {
+    final pills = <Widget>[
+      if (item.liveClassesCount > 0)
+        _buildFeaturePill(context, Icons.videocam_rounded,
+            '${item.liveClassesCount} Live Classes'),
+      if (item.recordedLecturesCount > 0)
+        _buildFeaturePill(context, Icons.play_circle_outline_rounded,
+            '${item.recordedLecturesCount} Lectures'),
+      if (item.studyMaterialsCount > 0)
+        _buildFeaturePill(context, Icons.description_outlined,
+            '${item.studyMaterialsCount} Notes'),
+      if (item.testSeriesCount > 0)
+        _buildFeaturePill(
+            context, Icons.quiz_outlined, '${item.testSeriesCount} Tests'),
+    ];
+    if (pills.isEmpty) return const [];
+
+    return [
+      Wrap(
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        children: pills,
+      ),
+    ];
+  }
+
   Widget _buildFeaturePill(BuildContext context, IconData icon, String text) {
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -470,35 +522,37 @@ class _ClassesScreenState extends State<ClassesScreen> {
               ),
             ),
           ),
-          Positioned(
-            right: AppSpace.md,
-            bottom: AppSpace.sm,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.sm,
-                vertical: AppSpace.xs,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.6),
-                borderRadius: AppRadii.smAll,
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.videocam_rounded, size: 12, color: Colors.white70),
-                  const SizedBox(width: AppSpace.xs),
-                  Text(
-                    '${item.liveClassesCount}+ Live',
-                    style: context.caption
-                        .copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        )
-                        .tabular,
-                  ),
-                ],
+          // The live-class overlay only when the server gave a count.
+          if (item.liveClassesCount > 0)
+            Positioned(
+              right: AppSpace.md,
+              bottom: AppSpace.sm,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.sm,
+                  vertical: AppSpace.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  borderRadius: AppRadii.smAll,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.videocam_rounded, size: 12, color: Colors.white70),
+                    const SizedBox(width: AppSpace.xs),
+                    Text(
+                      '${item.liveClassesCount}+ Live',
+                      style: context.caption
+                          .copyWith(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                          )
+                          .tabular,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

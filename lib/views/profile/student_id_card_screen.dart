@@ -1,26 +1,59 @@
 import 'package:flutter/material.dart';
-import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 
+/// The student's identity card.
+///
+/// Everything on this card now comes from the signed-in account. Three things
+/// that did not were removed:
+///  * "Academic Year 2025 - 2026" was hardcoded and would have been wrong from
+///    April 2026. It is worked out from today's date instead.
+///  * A row of 32 black bars drawn to look like a barcode. It encoded nothing,
+///    so it could not be scanned at a gate - it just looked like it could.
+///  * "Campus: Ludhiana Flagship Center", which was printed for every student
+///    whether or not they attend there. There is no campus field on the
+///    account.
+/// The share and "Download ID Card (PDF)" buttons are gone too: both showed a
+/// success message after a delay without producing or sharing a file.
 class StudentIdCardScreen extends StatelessWidget {
   final String studentName;
-  final String studentId;
-  final String course;
-  final String className;
-  final String phone;
+
+  /// The account's own identifier. Null or empty when we do not have one, in
+  /// which case the ID line is left off the card rather than filled in.
+  final String? studentId;
+  final String? course;
+  final String? className;
+  final String? phone;
 
   const StudentIdCardScreen({
     super.key,
     required this.studentName,
-    required this.studentId,
-    required this.course,
-    required this.className,
-    required this.phone,
+    this.studentId,
+    this.course,
+    this.className,
+    this.phone,
   });
+
+  /// The Indian academic year runs April to March, so a date in January 2027
+  /// still belongs to the year that started in April 2026.
+  static String academicYearFor(DateTime date) {
+    final startYear = date.month >= 4 ? date.year : date.year - 1;
+    return '$startYear - ${startYear + 1}';
+  }
 
   @override
   Widget build(BuildContext context) {
+    // Only the rows we actually have a value for.
+    final rows = <({String label, String value})>[
+      if (course != null && course!.isNotEmpty)
+        (label: 'Target Course', value: course!),
+      if (className != null && className!.isNotEmpty)
+        (label: 'Class / Batch', value: className!),
+      if (phone != null && phone!.isNotEmpty)
+        (label: 'Registered Contact', value: phone!),
+      (label: 'Academic Year', value: academicYearFor(DateTime.now())),
+    ];
+
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -31,42 +64,13 @@ class StudentIdCardScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh ID Card',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () async {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Refreshing student ID card...'), duration: Duration(milliseconds: 600)),
-              );
-              await Future.delayed(const Duration(milliseconds: 350));
-            },
-          ),
-          IconButton(
-            icon: const Icon(Icons.share_rounded),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Sharing Student ID Card...'),
-                  backgroundColor: AppColors.primary,
-                ),
-              );
-            },
-          ),
-        ],
       ),
       body: SafeArea(
-        child: RefreshIndicator(
-          color: context.colors.primary,
-          onRefresh: () async {
-            await Future.delayed(const Duration(milliseconds: 350));
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpace.xl),
-            child: Column(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpace.xl),
+          child: Column(
             children: [
-              // Premium Digital ID Card
+              // Digital ID Card
               Center(
                 child: Container(
                   width: double.infinity,
@@ -115,7 +119,7 @@ class StudentIdCardScreen extends StatelessWidget {
                                     ),
                                   ),
                                   Text(
-                                    'OFFICIAL STUDENT IDENTITY CARD',
+                                    'STUDENT IDENTITY CARD',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: context.caption.copyWith(
@@ -153,61 +157,37 @@ class StudentIdCardScreen extends StatelessWidget {
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                            const SizedBox(height: AppSpace.xs),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.sm,
-                                vertical: AppSpace.xxs,
+                            // No account id, no ID line - it used to be
+                            // truncated to 12 characters, which made it stop
+                            // matching the real one.
+                            if (studentId != null && studentId!.isNotEmpty) ...[
+                              const SizedBox(height: AppSpace.xs),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpace.sm,
+                                  vertical: AppSpace.xxs,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.15),
+                                  borderRadius: AppRadii.smAll,
+                                ),
+                                child: Text(
+                                  'ID: ${studentId!}',
+                                  textAlign: TextAlign.center,
+                                  style: context.caption
+                                      .copyWith(color: Colors.white70, fontWeight: FontWeight.w600)
+                                      .tabular,
+                                ),
                               ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.15),
-                                borderRadius: AppRadii.smAll,
-                              ),
-                              child: Text(
-                                'ID: ${studentId.length > 12 ? studentId.substring(0, 12) : studentId}',
-                                style: context.caption
-                                    .copyWith(color: Colors.white70, fontWeight: FontWeight.w600)
-                                    .tabular,
-                              ),
-                            ),
+                            ],
                             const SizedBox(height: AppSpace.xl),
                             const Divider(color: Colors.white24, height: 1),
                             const SizedBox(height: AppSpace.lg),
 
-                            _buildRow(context, 'Target Course', course),
-                            const SizedBox(height: AppSpace.sm),
-                            _buildRow(context, 'Class / Batch', className),
-                            const SizedBox(height: AppSpace.sm),
-                            _buildRow(context, 'Registered Contact', phone),
-                            const SizedBox(height: AppSpace.sm),
-                            _buildRow(context, 'Campus', 'Ludhiana Flagship Center'),
-                            const SizedBox(height: AppSpace.sm),
-                            _buildRow(context, 'Academic Year', '2025 - 2026'),
-                            const SizedBox(height: AppSpace.xl),
-
-                            // Simulated Barcode
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.lg,
-                                vertical: AppSpace.sm,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: AppRadii.smAll,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: List.generate(
-                                  32,
-                                  (i) => Container(
-                                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                                    width: i % 3 == 0 ? 3 : (i % 2 == 0 ? 2 : 1),
-                                    height: 32,
-                                    color: Colors.black,
-                                  ),
-                                ),
-                              ),
-                            ),
+                            for (var i = 0; i < rows.length; i++) ...[
+                              if (i > 0) const SizedBox(height: AppSpace.sm),
+                              _buildRow(context, rows[i].label, rows[i].value),
+                            ],
                           ],
                         ),
                       ),
@@ -215,43 +195,12 @@ class StudentIdCardScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpace.xxl),
-
-              // Action Buttons
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 360),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-                    ),
-                    icon: const Icon(Icons.download_rounded),
-                    label: Text(
-                      'Download ID Card (PDF)',
-                      style: context.body.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Student ID Card downloaded to your Device storage.'),
-                        backgroundColor: AppColors.success,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
             ],
           ),
         ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   Widget _buildRow(BuildContext context, String label, String value) {
     return Row(

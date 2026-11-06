@@ -24,7 +24,8 @@ class AppSpace {
   static const double huge = 48;
 
   /// The side margin for page content on a phone.
-  static const double pageGutter = 16;
+  // Widened from 16 so page content is not pressed against the bezel.
+  static const double pageGutter = 20;
 }
 
 /// Corner radii. Four steps, plus a pill.
@@ -210,7 +211,7 @@ class AppPalette {
 ///
 /// Instead of:
 ///   final isDark = Theme.of(context).brightness == Brightness.dark;
-///   Text('Hi', style: GoogleFonts.outfit(fontSize: 15, color: isDark ? ... : ...))
+///   Text('Hi', style: GoogleFonts.someFont(fontSize: 15, color: isDark ? ...))
 /// write:
 ///   Text('Hi', style: context.body)
 extension AppContextX on BuildContext {

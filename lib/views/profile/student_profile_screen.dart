@@ -32,6 +32,28 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   String _selectedQuality = 'High (720p)';
   int _selectedTabIndex = 0;
 
+  /// An empty string on the account is the same as no value, and is never
+  /// shown as a blank row.
+  static String? _orNull(String? value) =>
+      (value == null || value.isEmpty) ? null : value;
+
+  /// How much of the account's optional detail is filled in, 0..1.
+  ///
+  /// These are exactly the six optional fields on `UserModel` that the edit
+  /// screen can set, so the figure moves when the student fills one in.
+  static double _completionFor(UserModel user) {
+    final fields = <String?>[
+      user.phone,
+      user.currentClass,
+      user.interestedCourse,
+      user.gender,
+      user.address,
+      user.dateofBirth,
+    ];
+    final filled = fields.where((f) => f != null && f.isNotEmpty).length;
+    return filled / fields.length;
+  }
+
   @override
   Widget build(BuildContext context) {
     // This screen stays mounted inside an IndexedStack, so watching the three
@@ -43,26 +65,53 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     final user = context.select<AuthController, UserModel?>(
       (c) => c.currentUser,
     );
-    final enrolledCount = context.select<ClassesController, int>(
-      (c) => c.classes.where((item) => item.isEnrolled).length,
+    // Nullable counts. 0 is a real answer once a controller has loaded, but
+    // before that there is no answer at all - showing 0 would read as "you are
+    // enrolled in nothing". Null means "not loaded", and the tile is hidden.
+    final enrolledCount = context.select<ClassesController, int?>(
+      (c) => (c.isLoading || c.classes.isEmpty)
+          ? null
+          : c.classes.where((item) => item.isEnrolled).length,
     );
-    final testsCount = context.select<TestSeriesController, int>(
-      (c) => c.userAttempts.length,
+    final testsCount = context.select<TestSeriesController, int?>(
+      (c) => (c.isLoading || c.testSeriesList.isEmpty)
+          ? null
+          : c.userAttempts.length,
     );
 
-    final userName = (user != null && user.name.isNotEmpty) ? user.name : 'Aman Sharma';
-    final userEmail = (user != null && user.email.isNotEmpty) ? user.email : 'student@rootsclasses.com';
-    final userPhone = (user != null && (user.phone?.isNotEmpty ?? false)) ? user.phone! : '+91 98775-15330';
-    final userClass = (user != null && (user.currentClass?.isNotEmpty ?? false)) ? user.currentClass! : '11th Standard';
-    final userCourse = (user != null && (user.interestedCourse?.isNotEmpty ?? false)) ? user.interestedCourse! : 'Medical (NEET)';
-    final userGender = (user != null && (user.gender?.isNotEmpty ?? false)) ? user.gender! : 'Male';
-    final userAddress = (user != null && (user.address?.isNotEmpty ?? false)) ? user.address! : 'Model Town, Ludhiana, Punjab';
-    final userDob = (user != null && (user.dateofBirth?.isNotEmpty ?? false)) ? user.dateofBirth! : '15-04-2006';
-    final isVerified = user?.isEmailVerified ?? true;
-    final studentId = 'RC-${(user?.id.hashCode.abs() ?? 1024) % 90000 + 10000}';
+    // Every value below is the account's own or null. This block used to fill
+    // each empty field with a stand-in - 'Aman Sharma',
+    // 'student@rootsclasses.com', '+91 98775-15330', '11th Standard',
+    // 'Medical (NEET)', 'Male', 'Model Town, Ludhiana, Punjab', '15-04-2006',
+    // and a join date of '12/10/2026' - which read as this student's real
+    // details next to their real name. Each is hidden now when we do not have
+    // it.
+    final userName = (user != null && user.name.isNotEmpty) ? user.name : 'Student';
+    final userEmail = _orNull(user?.email);
+    final userPhone = _orNull(user?.phone);
+    final userClass = _orNull(user?.currentClass);
+    final userCourse = _orNull(user?.interestedCourse);
+    final userGender = _orNull(user?.gender);
+    final userAddress = _orNull(user?.address);
+    final userDob = _orNull(user?.dateofBirth);
+
+    // Was `?? true`: a signed-out or unloaded account got a blue verified tick.
+    final isVerified = user?.isEmailVerified ?? false;
+
+    // Was 'RC-' plus five digits derived from the hash of the account id -
+    // a roll number invented on the phone, shown as the centre's own. This is
+    // the account's real identifier.
+    // TODO(backend): send the centre's roll number (e.g. `rollNumber` on
+    // '/student/get-student') if the app is to show one.
+    final studentId = _orNull(user?.id);
+
     final joinDate = user != null
         ? '${user.createdAt.day}/${user.createdAt.month}/${user.createdAt.year}'
-        : '12/10/2026';
+        : null;
+
+    // Counted from the account's own optional fields, so the bar means
+    // something. Null with no account, which hides it.
+    final profileCompletion = user == null ? null : _completionFor(user);
 
     return RefreshIndicator(
       color: context.colors.primary,
@@ -98,6 +147,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   isVerified: isVerified,
                   enrolledCount: enrolledCount,
                   testsCount: testsCount,
+                  profileCompletion: profileCompletion,
                   onEditProfile: () => _showEditProfileDialog(
                     context,
                     context.read<AuthController>(),
@@ -179,7 +229,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
                 Center(
                   child: Text(
-                    'Roots Classes App v2.4.0 • Made with â\u009d¤ï¸\u008f in Punjab',
+                    'Roots Classes App v2.4.0 • Made with ❤️ in Punjab',
                     style: context.caption,
                   ),
                 ),
@@ -246,10 +296,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   void _showStudentIdCard(
     BuildContext context, {
     required String studentName,
-    required String studentId,
-    required String course,
-    required String className,
-    required String phone,
+    String? studentId,
+    String? course,
+    String? className,
+    String? phone,
   }) {
     AppNavigator.push(
       context,

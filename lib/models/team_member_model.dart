@@ -21,26 +21,29 @@ class TeamMemberModel {
     required this.bio,
     this.avatarUrl,
     this.expertiseTags = const [],
-    this.rating = 4.9,
-    this.studentsMentored = 8500,
+    this.rating = 0,
+    this.studentsMentored = 0,
   });
 
   factory TeamMemberModel.fromJson(Map<String, dynamic> json) {
     return TeamMemberModel(
       id: json['id'] as String? ?? '',
-      name: json['name'] as String? ?? 'Faculty Member',
-      designation: json['designation'] as String? ?? 'Senior Faculty',
-      subject: json['subject'] as String? ?? 'Subject Specialist',
-      experience: json['experience'] as String? ?? '5+ Years',
-      qualification: json['qualification'] as String? ?? 'M.Sc., B.Ed.',
+      // A faculty member the server did not describe gets no invented name,
+      // designation, experience or qualification. These are claims about a
+      // real person.
+      name: json['name'] as String? ?? '',
+      designation: json['designation'] as String? ?? '',
+      subject: json['subject'] as String? ?? '',
+      experience: json['experience'] as String? ?? '',
+      qualification: json['qualification'] as String? ?? '',
       bio: json['bio'] as String? ?? '',
       avatarUrl: json['avatarUrl'] as String?,
       expertiseTags: (json['expertiseTags'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??
           const [],
-      rating: (json['rating'] as num?)?.toDouble() ?? 4.9,
-      studentsMentored: json['studentsMentored'] as int? ?? 5000,
+      rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
+      studentsMentored: (json['studentsMentored'] as num?)?.toInt() ?? 0,
     );
   }
 

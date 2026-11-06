@@ -5,6 +5,9 @@ import 'package:roots_classes/core/utils/validators.dart';
 import 'package:roots_classes/models/educational_video_model.dart';
 import 'package:roots_classes/models/home_banner_model.dart';
 import 'package:roots_classes/models/team_member_model.dart';
+import 'package:roots_classes/models/test_attempt_model.dart';
+import 'package:roots_classes/models/question_model.dart';
+import 'package:roots_classes/models/class_model.dart';
 import 'package:roots_classes/models/user_model.dart';
 
 void main() {
@@ -102,7 +105,66 @@ void main() {
       expect(member.name, equals('Dr. Sharma'));
       expect(member.subject, equals('Physics'));
       expect(member.expertiseTags, contains('Mechanics'));
-      expect(member.rating, equals(4.9));
+
+      // The payload carries no rating, so the model must not supply one. This
+      // used to assert 4.9 - the test was locking in a fabricated figure, and
+      // 4.9 stars then appeared beside a real faculty member nobody had rated.
+      expect(member.rating, equals(0));
+      expect(member.studentsMentored, equals(0));
+    });
+
+    test('a sparse faculty payload invents nothing', () {
+      final member = TeamMemberModel.fromJson({'id': 't2'});
+
+      expect(member.name, isEmpty);
+      expect(member.designation, isEmpty);
+      expect(member.subject, isEmpty);
+      expect(member.experience, isEmpty);
+      expect(member.qualification, isEmpty);
+      expect(member.rating, equals(0));
+      expect(member.studentsMentored, equals(0));
+    });
+
+    test('a sparse course payload invents no educator, rating or counts', () {
+      final course = ClassModel.fromJson({'_id': 'c1', 'title': 'Physics'});
+
+      expect(course.educator.isKnown, isFalse);
+      expect(course.educator.name, isEmpty);
+      expect(course.rating, equals(0));
+      expect(course.totalStudents, equals(0));
+      expect(course.liveClassesCount, equals(0));
+      expect(course.recordedLecturesCount, equals(0));
+      expect(course.studyMaterialsCount, equals(0));
+      expect(course.testSeriesCount, equals(0));
+    });
+
+    test('a question with no stated answer is marked unscorable, not option A', () {
+      final question = QuestionModel.fromJson({
+        '_id': 'q1',
+        'questionText': 'What is the SI unit of force?',
+        'options': [
+          {'text': 'Newton'},
+          {'text': 'Joule'},
+        ],
+      });
+
+      // -1, not 0. Defaulting to 0 silently made option A the right answer.
+      expect(question.correctOptionIndex, equals(-1));
+      expect(question.id, equals('q1'));
+    });
+
+    test('a result with no server rank reports no rank', () {
+      final result = TestResultModel.fromJson({
+        'attemptId': 'a1',
+        'testId': 't1',
+        'testTitle': 'Mock 1',
+      });
+
+      // Every student used to be told they were rank 24 of 420 at the 94.2nd
+      // percentile. Only the server can compute a rank.
+      expect(result.rank, equals(0));
+      expect(result.percentile, equals(0));
+      expect(result.totalParticipants, equals(0));
     });
 
     test('EducationalVideoModel parses video metadata and duration', () {

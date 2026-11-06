@@ -21,7 +21,7 @@ class EducationalVideoModel {
     required this.durationSeconds,
     this.thumbnailUrl,
     this.videoUrl,
-    this.views = 1500,
+    this.views = 0,
     required this.category,
     required this.description,
     this.topicsCovered = const [],
@@ -30,14 +30,16 @@ class EducationalVideoModel {
   factory EducationalVideoModel.fromJson(Map<String, dynamic> json) {
     return EducationalVideoModel(
       id: json['id'] as String? ?? '',
-      title: json['title'] as String? ?? 'Educational Lecture',
-      subject: json['subject'] as String? ?? 'General Science',
-      instructorName: json['instructorName'] as String? ?? 'Faculty Member',
-      duration: json['duration'] as String? ?? '15:00',
-      durationSeconds: json['durationSeconds'] as int? ?? 900,
+      // Empty / zero means "not provided". These used to invent a title, a
+      // subject, a faculty name, a 15-minute duration and 1,200 views.
+      title: json['title'] as String? ?? '',
+      subject: json['subject'] as String? ?? '',
+      instructorName: json['instructorName'] as String? ?? '',
+      duration: json['duration'] as String? ?? '',
+      durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
       thumbnailUrl: json['thumbnailUrl'] as String?,
       videoUrl: json['videoUrl'] as String?,
-      views: json['views'] as int? ?? 1200,
+      views: (json['views'] as num?)?.toInt() ?? 0,
       category: json['category'] as String? ?? 'General',
       description: json['description'] as String? ?? '',
       topicsCovered: (json['topicsCovered'] as List<dynamic>?)

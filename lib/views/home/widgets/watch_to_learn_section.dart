@@ -112,16 +112,29 @@ class WatchToLearnSection extends StatelessWidget {
                         color: context.palette.textSecondary,
                       ),
                       const SizedBox(height: AppSpace.md),
+                      // Two different situations, two different messages: a
+                      // filter with nothing in it, or no free videos at all.
                       Text(
-                        'No videos available for "$selectedCategory"',
+                        selectedCategory == 'All'
+                            ? 'No free videos yet'
+                            : 'No videos available for "$selectedCategory"',
                         textAlign: TextAlign.center,
                         style: context.subtitle,
                       ),
-                      const SizedBox(height: AppSpace.md),
-                      OutlinedButton(
-                        onPressed: () => onCategoryChanged('All'),
-                        child: const Text('Show All Videos'),
-                      ),
+                      if (selectedCategory == 'All') ...[
+                        const SizedBox(height: AppSpace.sm),
+                        Text(
+                          'New masterclasses appear here as soon as they are published.',
+                          textAlign: TextAlign.center,
+                          style: context.bodyMuted,
+                        ),
+                      ] else ...[
+                        const SizedBox(height: AppSpace.md),
+                        OutlinedButton(
+                          onPressed: () => onCategoryChanged('All'),
+                          child: const Text('Show All Videos'),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -171,6 +184,15 @@ class _VideoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // A video the server described only partly shows only what it said: no
+    // "0 views", no empty duration pill, no initial standing in for a
+    // faculty name.
+    final hasSubject = video.subject.trim().isNotEmpty;
+    final hasDuration = video.duration.trim().isNotEmpty;
+    final hasTitle = video.title.trim().isNotEmpty;
+    final hasInstructor = video.instructorName.trim().isNotEmpty;
+    final hasViews = video.views > 0;
+
     return BouncingPressable(
       onTap: onTap,
       lowerBound: 0.95,
@@ -197,58 +219,60 @@ class _VideoCard extends StatelessWidget {
                   child: Stack(
                     children: [
                       // Subject badge top left
-                      Positioned(
-                        top: AppSpace.md,
-                        left: AppSpace.md,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpace.sm,
-                            vertical: AppSpace.xs,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            borderRadius: AppRadii.smAll,
-                          ),
-                          child: Text(
-                            video.subject.toUpperCase(),
-                            style: context.caption.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
+                      if (hasSubject)
+                        Positioned(
+                          top: AppSpace.md,
+                          left: AppSpace.md,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.sm,
+                              vertical: AppSpace.xs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.5),
+                              borderRadius: AppRadii.smAll,
+                            ),
+                            child: Text(
+                              video.subject.toUpperCase(),
+                              style: context.caption.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
-                      ),
 
                       // Duration pill bottom right
-                      Positioned(
-                        bottom: AppSpace.md,
-                        right: AppSpace.md,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpace.sm,
-                            vertical: AppSpace.xxs,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.75),
-                            borderRadius: AppRadii.smAll,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.access_time_filled_rounded,
-                                  size: 12, color: Colors.white),
-                              const SizedBox(width: AppSpace.xs),
-                              Text(
-                                video.duration,
-                                style: context.caption.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
+                      if (hasDuration)
+                        Positioned(
+                          bottom: AppSpace.md,
+                          right: AppSpace.md,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpace.sm,
+                              vertical: AppSpace.xxs,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.75),
+                              borderRadius: AppRadii.smAll,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.access_time_filled_rounded,
+                                    size: 12, color: Colors.white),
+                                const SizedBox(width: AppSpace.xs),
+                                Text(
+                                  video.duration,
+                                  style: context.caption.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
 
                       // Center Play Button Icon
                       Center(
@@ -284,55 +308,60 @@ class _VideoCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Flexible(
-                        child: Text(
-                          video.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.subtitle,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 11,
-                                  backgroundColor: AppColors.primary,
-                                  child: Text(
-                                    video.instructorName.isNotEmpty
-                                        ? video.instructorName[0]
-                                        : 'F',
-                                    style: context.caption.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpace.sm),
-                                Expanded(
-                                  child: Text(
-                                    video.instructorName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.caption,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: AppSpace.sm),
-                          Text(
-                            '${video.views} views',
-                            maxLines: 1,
+                      if (hasTitle)
+                        Flexible(
+                          child: Text(
+                            video.title,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: context.caption,
+                            style: context.subtitle,
                           ),
-                        ],
-                      ),
+                        ),
+                      if (hasInstructor || hasViews) ...[
+                        if (hasTitle) const SizedBox(height: AppSpace.sm),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            if (hasInstructor)
+                              Expanded(
+                                child: Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 11,
+                                      backgroundColor: AppColors.primary,
+                                      child: Text(
+                                        video.instructorName.trim()[0],
+                                        style: context.caption.copyWith(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpace.sm),
+                                    Expanded(
+                                      child: Text(
+                                        video.instructorName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.caption,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              const Spacer(),
+                            const SizedBox(width: AppSpace.sm),
+                            if (hasViews)
+                              Text(
+                                '${video.views} views',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.caption,
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),

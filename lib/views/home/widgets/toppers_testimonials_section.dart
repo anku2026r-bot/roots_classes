@@ -4,59 +4,83 @@ import '../../../core/theme/app_tokens.dart';
 import '../../widgets/app_card.dart';
 import '../../widgets/section_header.dart';
 
+/// One student success story, as the server would describe it.
+///
+/// Every field is text the backend supplies. Nothing here has a default that
+/// reads like a real figure: a story the server did not describe simply has
+/// empty strings, and the card below hides those lines.
+///
+/// This lived as a hardcoded list of four named students with All India Ranks,
+/// exam scores and first-person quotes, all dated 2025. None of it came from
+/// anywhere - they were advertising claims about real exam results, invented.
+/// They are gone.
+///
+/// TODO(backend): there is no route that serves toppers yet. When one exists,
+/// this type belongs in lib/models/ with a `fromJson`, and the home controller
+/// fetches it like the other sections. Until then the home page passes an
+/// empty list and the section does not render.
+class TopperModel {
+  /// The student's name. Empty means the server did not name them.
+  final String name;
+
+  /// The result as the server states it, e.g. a rank or a percentage.
+  final String rank;
+
+  /// The exam the result belongs to.
+  final String exam;
+
+  /// The student's own words.
+  final String quote;
+
+  const TopperModel({
+    this.name = '',
+    this.rank = '',
+    this.exam = '',
+    this.quote = '',
+  });
+
+  /// There is something worth putting on a card: at least a name or a quote.
+  bool get hasContent => name.trim().isNotEmpty || quote.trim().isNotEmpty;
+}
+
 /// Student success stories.
 ///
 /// This builds a **sliver**, not a box: it belongs in the home page's
 /// `CustomScrollView`, where the cards build only as they come near the
 /// screen.
+///
+/// With no stories the whole section is left out - header included. An empty
+/// "success stories" panel says nothing a student needs, and the home page
+/// shows its own empty state when there is no content at all.
 class ToppersTestimonialsSection extends StatelessWidget {
-  const ToppersTestimonialsSection({super.key});
+  /// The stories to show. Empty renders nothing.
+  final List<TopperModel> toppers;
 
-  /// Fixed copy, so the list is built once at compile time rather than on
-  /// every rebuild of the page.
-  static const List<_TopperData> _toppers = [
-    _TopperData(
-      name: 'Rohan Gupta',
-      rank: 'AIR 15',
-      exam: 'JEE Advanced',
-      quote:
-          'Roots Classes transformed my preparation. The test series simulated actual exam conditions, and Akash Sir\'s physics derivations were absolute game changers.',
-      year: '2025',
-      badgeColor: AppColors.primary,
-    ),
-    _TopperData(
-      name: 'Priya Sharma',
-      rank: 'AIR 112',
-      exam: 'NEET UG',
-      quote:
-          'The NCERT line-by-line breakdown and personalized doubt support made all the difference. I scored 685/720 thanks to continuous mentorship!',
-      year: '2025',
-      badgeColor: Color(0xFF10B981),
-    ),
-    _TopperData(
-      name: 'Sneha Gupta',
-      rank: 'AIR 256',
-      exam: 'IIT JEE',
-      quote:
-          'The faculty dedication at Roots Classes is unmatched. 1-on-1 mentorship sessions and weekly chapter tests eliminated every single weak spot.',
-      year: '2025',
-      badgeColor: Color(0xFF8B5CF6),
-    ),
-    _TopperData(
-      name: 'Vikram Singh',
-      rank: '99.8%',
-      exam: 'CBSE 12th Board',
-      quote:
-          'Roots Classes 100-Day Percentage Booster course made board exams feel effortless. Their step-wise answer presentation strategy helped me score 99.8%!',
-      year: '2025',
-      badgeColor: Color(0xFFF59E0B),
-    ),
+  const ToppersTestimonialsSection({
+    super.key,
+    this.toppers = const [],
+  });
+
+  /// Card accents, cycled by position. This is styling, not data - it says
+  /// nothing about the student.
+  static const List<Color> _accents = [
+    AppColors.primary,
+    Color(0xFF10B981),
+    Color(0xFF8B5CF6),
+    Color(0xFFF59E0B),
   ];
 
   @override
   Widget build(BuildContext context) {
     final isDesktop = context.isDesktop;
     final isTablet = context.isTablet;
+
+    // A story with neither a name nor a quote is not a story.
+    final stories = toppers.where((t) => t.hasContent).toList();
+
+    if (stories.isEmpty) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
 
     return SliverPadding(
       padding: EdgeInsets.symmetric(
@@ -95,17 +119,20 @@ class ToppersTestimonialsSection extends StatelessWidget {
                 mainAxisExtent: 288,
               ),
               delegate: SliverChildBuilderDelegate(
-                (context, index) => _TopperCard(data: _toppers[index]),
-                childCount: _toppers.length,
+                (context, index) => _TopperCard(
+                  data: stories[index],
+                  accent: _accents[index % _accents.length],
+                ),
+                childCount: stories.length,
               ),
             )
           else
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: SizedBox(
                 height: 274,
                 // A horizontal ListView.separated is already lazy: only the
                 // cards within a swipe of the screen are built.
-                child: _TopperRail(),
+                child: _TopperRail(stories: stories),
               ),
             ),
         ],
@@ -116,114 +143,111 @@ class ToppersTestimonialsSection extends StatelessWidget {
 
 /// The phone layout: swipeable cards.
 class _TopperRail extends StatelessWidget {
-  const _TopperRail();
+  final List<TopperModel> stories;
+
+  const _TopperRail({required this.stories});
 
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
       scrollDirection: Axis.horizontal,
-      itemCount: ToppersTestimonialsSection._toppers.length,
+      itemCount: stories.length,
       separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
       itemBuilder: (context, index) {
         return SizedBox(
           width: 290,
-          child: _TopperCard(data: ToppersTestimonialsSection._toppers[index]),
+          child: _TopperCard(
+            data: stories[index],
+            accent: ToppersTestimonialsSection
+                ._accents[index % ToppersTestimonialsSection._accents.length],
+          ),
         );
       },
     );
   }
 }
 
-class _TopperData {
-  final String name;
-  final String rank;
-  final String exam;
-  final String quote;
-  final String year;
-  final Color badgeColor;
-
-  const _TopperData({
-    required this.name,
-    required this.rank,
-    required this.exam,
-    required this.quote,
-    required this.year,
-    required this.badgeColor,
-  });
-}
-
 class _TopperCard extends StatelessWidget {
-  final _TopperData data;
+  final TopperModel data;
+  final Color accent;
 
-  const _TopperCard({required this.data});
+  const _TopperCard({required this.data, required this.accent});
 
   @override
   Widget build(BuildContext context) {
+    final hasName = data.name.trim().isNotEmpty;
+    final hasExam = data.exam.trim().isNotEmpty;
+    final hasRank = data.rank.trim().isNotEmpty;
+    final hasQuote = data.quote.trim().isNotEmpty;
+
     return AppCard(
       radius: AppRadii.xl,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Avatar, Name, Rank Badge
+          // Header: Avatar, Name, Rank Badge. Each part only appears when the
+          // server actually said it - no initial for a student with no name,
+          // no empty badge where a rank would be.
           Row(
             children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: data.badgeColor.withValues(alpha: 0.15),
-                child: Text(
-                  data.name[0],
-                  style: context.subtitle.copyWith(color: data.badgeColor),
+              if (hasName) ...[
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: accent.withValues(alpha: 0.15),
+                  child: Text(
+                    data.name.trim()[0],
+                    style: context.subtitle.copyWith(color: accent),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      data.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.subtitle,
-                    ),
-                    Text(
-                      data.exam,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.caption,
-                    ),
-                  ],
+                const SizedBox(width: AppSpace.md),
+              ],
+              if (hasName || hasExam)
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (hasName)
+                        Text(
+                          data.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.subtitle,
+                        ),
+                      if (hasExam)
+                        Text(
+                          data.exam,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.caption,
+                        ),
+                    ],
+                  ),
+                )
+              else
+                const Spacer(),
+              if (hasRank)
+                AppBadge(
+                  label: data.rank,
+                  color: accent,
+                  solid: true,
                 ),
-              ),
-              AppBadge(
-                label: data.rank,
-                color: data.badgeColor,
-                solid: true,
-              ),
             ],
           ),
 
-          const SizedBox(height: AppSpace.md),
+          if (hasQuote) ...[
+            const SizedBox(height: AppSpace.md),
 
-          // Rating Stars
-          Row(
-            children: List.generate(
-              5,
-              (index) => const Icon(Icons.star_rounded, color: Color(0xFFF59E0B), size: 15),
+            // Quote. The five gold stars that used to sit here were a rating
+            // nobody gave: there is no rating in this data.
+            Expanded(
+              child: Text(
+                '“${data.quote}”',
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: context.bodyMuted.copyWith(fontStyle: FontStyle.italic),
+              ),
             ),
-          ),
-
-          const SizedBox(height: AppSpace.sm),
-
-          // Quote
-          Expanded(
-            child: Text(
-              '“${data.quote}”',
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: context.bodyMuted.copyWith(fontStyle: FontStyle.italic),
-            ),
-          ),
+          ],
         ],
       ),
     );

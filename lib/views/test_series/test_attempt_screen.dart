@@ -4,6 +4,7 @@ import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../controllers/test_series_controller.dart';
 import '../../models/question_model.dart';
+import '../widgets/empty_state.dart';
 import 'test_result_screen.dart';
 
 class TestAttemptScreen extends StatelessWidget {
@@ -131,7 +132,10 @@ class TestAttemptScreen extends StatelessWidget {
 
     if (currentQ == null || questionCount == 0) {
       // Always give this branch an app bar. Without one a failed paper fetch
-      // left the student on a bare spinner with no way back.
+      // left the student on a bare spinner with no way back. The back arrow it
+      // implies is that way back.
+      final activeTest = controller.activeTest;
+
       return Scaffold(
         appBar: AppBar(
           title: Text(
@@ -139,7 +143,44 @@ class TestAttemptScreen extends StatelessWidget {
             style: context.subtitle,
           ),
         ),
-        body: const Center(child: CircularProgressIndicator()),
+        // A paper with no questions is not an exam. The spinner stays while the
+        // questions are still on their way; after that this says plainly that
+        // there is nothing to sit, rather than spinning for ever or presenting
+        // an empty paper with a running clock.
+        //
+        // This Selector is only built on this path, so the narrow selects above
+        // are untouched.
+        body: Selector<TestSeriesController, (bool, String?)>(
+          selector: (_, c) => (c.isLoading, c.errorMessage),
+          builder: (context, state, _) {
+            final (isLoading, errorMessage) = state;
+
+            if (isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (errorMessage != null) {
+              return EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: errorMessage,
+                isError: true,
+                actionLabel: activeTest == null ? null : 'Try Again',
+                onAction: activeTest == null
+                    ? null
+                    : () => controller.startExam(activeTest),
+              );
+            }
+            return EmptyState(
+              icon: Icons.quiz_outlined,
+              title: 'This paper has no questions yet',
+              message:
+                  'Nothing has been added to it, so there is nothing to attempt. Go back and try another test.',
+              actionLabel: activeTest == null ? null : 'Try Again',
+              onAction: activeTest == null
+                  ? null
+                  : () => controller.startExam(activeTest),
+            );
+          },
+        ),
       );
     }
 
@@ -283,16 +324,25 @@ class TestAttemptScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Question Text
-                    Text(
-                      currentQ.questionText,
-                      style: context.body.copyWith(
-                        fontSize: 16,
-                        height: 1.5,
-                        fontWeight: FontWeight.w500,
+                    // Question Text - nothing printed when the server sent none.
+                    if (currentQ.questionText.trim().isNotEmpty)
+                      Text(
+                        currentQ.questionText,
+                        style: context.body.copyWith(
+                          fontSize: 16,
+                          height: 1.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
                     const SizedBox(height: AppSpace.xl),
+
+                    // A question with no options cannot be answered. Say so
+                    // rather than leaving an unexplained blank space.
+                    if (currentQ.options.isEmpty)
+                      Text(
+                        'No answer options were provided for this question.',
+                        style: context.bodyMuted,
+                      ),
 
                     // Options List.
                     //

@@ -15,6 +15,36 @@ class AppTheme {
   // ---------------------------------------------------------------------------
   // One type scale, used by both themes.
   // ---------------------------------------------------------------------------
+  /// The app's typeface. Change these two lines and the whole app follows.
+  ///
+  /// This was Outfit - a geometric display face with tight tracking and narrow
+  /// counters. Fine for a headline, cramped at the 13-16px sizes most of this
+  /// app is made of, which is why the UI read as compact. Plus Jakarta Sans
+  /// has a taller x-height and more open apertures, so it reads larger and
+  /// calmer at the same point size, and its figures are clearer for marks,
+  /// ranks and prices.
+  ///
+  /// NOTE: Plus Jakarta Sans has no Devanagari. If Hindi content arrives,
+  /// switch these two lines to Poppins or Noto Sans, which cover both scripts.
+  static TextStyle _font({
+    required double size,
+    required FontWeight weight,
+    double? spacing,
+    double? height,
+    Color? color,
+  }) {
+    return GoogleFonts.plusJakartaSans(
+      fontSize: size,
+      fontWeight: weight,
+      letterSpacing: spacing,
+      height: height,
+      color: color,
+    );
+  }
+
+  static TextTheme _baseFontTheme(TextTheme base) =>
+      GoogleFonts.plusJakartaSansTextTheme(base);
+
   static TextTheme _textTheme(TextTheme base, AppPalette palette) {
     final primary = palette.textPrimary;
     final secondary = palette.textSecondary;
@@ -26,40 +56,44 @@ class AppTheme {
       double? height,
       Color? color,
     }) {
-      return GoogleFonts.outfit(
-        fontSize: size,
-        fontWeight: weight,
-        letterSpacing: spacing,
+      return _font(
+        size: size,
+        weight: weight,
+        spacing: spacing,
         height: height,
         color: color ?? primary,
       );
     }
 
-    return GoogleFonts.outfitTextTheme(base).copyWith(
+    // The scale is deliberately looser than it was: a point or two larger at
+    // reading sizes, noticeably more line height, and the negative tracking
+    // pulled back towards zero. Tight tracking is what made dense screens feel
+    // squeezed.
+    return _baseFontTheme(base).copyWith(
       // Hero numbers and the biggest headline on a page.
-      displayLarge: style(size: 40, weight: FontWeight.w800, spacing: -1.0, height: 1.08),
-      displayMedium: style(size: 36, weight: FontWeight.w800, spacing: -0.8, height: 1.1),
-      displaySmall: style(size: 32, weight: FontWeight.w800, spacing: -0.6, height: 1.12),
+      displayLarge: style(size: 40, weight: FontWeight.w800, spacing: -0.8, height: 1.15),
+      displayMedium: style(size: 36, weight: FontWeight.w800, spacing: -0.6, height: 1.16),
+      displaySmall: style(size: 32, weight: FontWeight.w800, spacing: -0.4, height: 1.18),
 
       // Screen titles.
-      headlineLarge: style(size: 28, weight: FontWeight.w700, spacing: -0.5, height: 1.18),
-      headlineMedium: style(size: 26, weight: FontWeight.w700, spacing: -0.4, height: 1.2),
-      headlineSmall: style(size: 24, weight: FontWeight.w700, spacing: -0.4, height: 1.2),
+      headlineLarge: style(size: 28, weight: FontWeight.w700, spacing: -0.3, height: 1.25),
+      headlineMedium: style(size: 26, weight: FontWeight.w700, spacing: -0.2, height: 1.26),
+      headlineSmall: style(size: 24, weight: FontWeight.w700, spacing: -0.2, height: 1.28),
 
       // Section and card titles.
-      titleLarge: style(size: 20, weight: FontWeight.w700, spacing: -0.2, height: 1.25),
-      titleMedium: style(size: 17, weight: FontWeight.w600, spacing: -0.1, height: 1.3),
-      titleSmall: style(size: 15, weight: FontWeight.w600, height: 1.3),
+      titleLarge: style(size: 21, weight: FontWeight.w700, height: 1.3),
+      titleMedium: style(size: 18, weight: FontWeight.w600, height: 1.35),
+      titleSmall: style(size: 16, weight: FontWeight.w600, height: 1.4),
 
       // Reading text.
-      bodyLarge: style(size: 16, weight: FontWeight.w400, height: 1.5),
-      bodyMedium: style(size: 15, weight: FontWeight.w400, height: 1.45),
-      bodySmall: style(size: 13, weight: FontWeight.w400, height: 1.4, color: secondary),
+      bodyLarge: style(size: 17, weight: FontWeight.w400, height: 1.6),
+      bodyMedium: style(size: 16, weight: FontWeight.w400, height: 1.55),
+      bodySmall: style(size: 14, weight: FontWeight.w400, height: 1.5, color: secondary),
 
       // Buttons, chips, tabs, meta text.
-      labelLarge: style(size: 13.5, weight: FontWeight.w600, spacing: 0.1),
-      labelMedium: style(size: 12.5, weight: FontWeight.w600, spacing: 0.1),
-      labelSmall: style(size: 11.5, weight: FontWeight.w500, spacing: 0.2, color: secondary),
+      labelLarge: style(size: 14.5, weight: FontWeight.w600, spacing: 0.15),
+      labelMedium: style(size: 13.5, weight: FontWeight.w600, spacing: 0.15),
+      labelSmall: style(size: 12.5, weight: FontWeight.w500, spacing: 0.3, color: secondary),
     );
   }
 
@@ -79,25 +113,26 @@ class AppTheme {
       fillColor: palette.inputFill,
       contentPadding: const EdgeInsets.symmetric(
         horizontal: AppSpace.lg,
-        vertical: AppSpace.lg,
+        vertical: AppSpace.lg + 2,
       ),
       border: border(palette.border),
       enabledBorder: border(palette.border),
       focusedBorder: border(focus, 2),
       errorBorder: border(AppColors.error, 1.5),
       focusedErrorBorder: border(AppColors.error, 2),
-      hintStyle: GoogleFonts.outfit(
-        fontSize: 15,
+      hintStyle: _font(
+        size: 16,
+        weight: FontWeight.w400,
         color: palette.textSecondary.withValues(alpha: 0.7),
       ),
-      labelStyle: GoogleFonts.outfit(
-        fontSize: 15,
-        fontWeight: FontWeight.w500,
+      labelStyle: _font(
+        size: 16,
+        weight: FontWeight.w500,
         color: palette.textSecondary,
       ),
-      errorStyle: GoogleFonts.outfit(
-        fontSize: 12.5,
-        fontWeight: FontWeight.w500,
+      errorStyle: _font(
+        size: 13,
+        weight: FontWeight.w500,
         color: AppColors.error,
       ),
     );
@@ -169,9 +204,9 @@ class AppTheme {
           ),
           // Buttons sit in rows of two or three, so they must be allowed to
           // shrink rather than push a Row into an overflow.
-          minimumSize: const Size(0, 52),
+          minimumSize: const Size(0, 54),
           shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-          textStyle: text.labelLarge?.copyWith(fontSize: 15.5),
+          textStyle: text.labelLarge?.copyWith(fontSize: 16),
         ),
       ),
 
@@ -183,9 +218,9 @@ class AppTheme {
             vertical: AppSpace.lg,
             horizontal: AppSpace.lg,
           ),
-          minimumSize: const Size(0, 52),
+          minimumSize: const Size(0, 54),
           shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-          textStyle: text.labelLarge?.copyWith(fontSize: 15),
+          textStyle: text.labelLarge?.copyWith(fontSize: 15.5),
         ),
       ),
 
@@ -217,9 +252,9 @@ class AppTheme {
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          return GoogleFonts.outfit(
-            fontSize: selected ? 12.5 : 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          return _font(
+            size: selected ? 13 : 12.5,
+            weight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? accent : palette.textSecondary,
           );
         }),

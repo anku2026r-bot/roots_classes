@@ -8,11 +8,10 @@ import '../services/test_series_api_service.dart';
 class TestSeriesController extends ChangeNotifier {
   final TestSeriesApiService _apiService;
 
+  /// Starts empty - see the note on ClassesController. The canned catalogue
+  /// this used to load is gone.
   TestSeriesController({required TestSeriesApiService apiService})
-      : _apiService = apiService {
-    // Instant pre-population for 0ms page load
-    _testSeriesList = _apiService.getDynamicTestSeriesCatalog();
-  }
+      : _apiService = apiService;
 
   List<TestSeriesModel> _testSeriesList = [];
   List<TestResultModel> _userAttempts = [];
@@ -161,6 +160,16 @@ class TestSeriesController extends ChangeNotifier {
       _activeQuestions = await _apiService.getTestQuestions(test.id);
       _totalDurationSeconds = test.durationMinutes * 60;
       remainingTime.value = _totalDurationSeconds;
+
+      // Only run the clock if there is actually a paper to sit. The timer used
+      // to start regardless, so an empty paper counted down in the background.
+      if (_activeQuestions.isEmpty) {
+        _examTimer?.cancel();
+        _errorMessage = 'This paper has no questions in it yet.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
 
       _startTimer();
       _isLoading = false;

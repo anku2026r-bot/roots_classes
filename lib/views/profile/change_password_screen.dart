@@ -79,18 +79,20 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           IconButton(
             tooltip: 'Reset Form',
             icon: const Icon(Icons.refresh_rounded),
-            onPressed: () async {
+            // Said "Refreshing password form..." after a 350ms wait. It only
+            // clears the three boxes - nothing is fetched - so it says that.
+            onPressed: () {
+              setState(() {
+                _oldPasswordController.clear();
+                _newPasswordController.clear();
+                _confirmPasswordController.clear();
+              });
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Refreshing password form...'), duration: Duration(milliseconds: 600)),
+                const SnackBar(
+                  content: Text('Form cleared.'),
+                  duration: Duration(milliseconds: 900),
+                ),
               );
-              await Future.delayed(const Duration(milliseconds: 350));
-              if (mounted) {
-                setState(() {
-                  _oldPasswordController.clear();
-                  _newPasswordController.clear();
-                  _confirmPasswordController.clear();
-                });
-              }
             },
           ),
         ],
@@ -99,7 +101,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         child: RefreshIndicator(
           color: AppColors.primary,
           onRefresh: () async {
-            await Future.delayed(const Duration(milliseconds: 350));
+            // Nothing to fetch on this screen; a pull just clears the boxes.
             if (mounted) {
               setState(() {
                 _oldPasswordController.clear();

@@ -18,10 +18,6 @@ class ClassesApiService {
     return list.toSet();
   }
 
-  /// Instant dynamic classes catalog for immediate frame rendering
-  List<ClassModel> getDynamicClassesCatalog({String? category, String? search}) =>
-      _getDynamicClassesCatalog(category: category, search: search);
-
   /// Fetches classes/batches from backend API (/course/get-approved-course)
   Future<List<ClassModel>> getClasses({
     String? category,
@@ -68,10 +64,15 @@ class ClassesApiService {
             .toList();
       }
 
-      return list.isNotEmpty ? list : _getDynamicClassesCatalog(category: category, search: search);
+      // An empty list means the institute has no courses matching this
+      // filter. It used to mean "show the seven hand-written ones instead",
+      // so an admin who deleted every course still saw them live in the app.
+      return list;
     } catch (_) {
-      // Return dynamic seeded classes catalog when backend server is local/offline
-      return _getDynamicClassesCatalog(category: category, search: search);
+      // Let the controller decide what to tell the student. Swallowing this
+      // and returning a canned catalogue is what made the app look populated
+      // while the server was unreachable.
+      rethrow;
     }
   }
 
@@ -102,13 +103,10 @@ class ClassesApiService {
       final model = ClassModel.fromJson(data);
       return model.copyWith(isEnrolled: enrolledIds.contains(classId));
     } catch (_) {
-      final all = _getDynamicClassesCatalog();
-      final found = all.firstWhere(
-        (c) => c.id == classId,
-        orElse: () => all.first,
-      );
-      final enrolledIds = _getEnrolledClassIds();
-      return found.copyWith(isEnrolled: enrolledIds.contains(classId));
+      // This used to hand back whatever course happened to be first in the
+      // hand-written catalogue, so a failed load silently showed the student
+      // a different course than the one they tapped.
+      rethrow;
     }
   }
 
@@ -131,277 +129,44 @@ class ClassesApiService {
     return true;
   }
 
-  /// Fetches user enrollments
+  /// The student's enrolments, as recorded by the server.
+  ///
+  /// This used to make them up: it took the locally stored unlocked ids,
+  /// matched them against the hand-written catalogue, and stamped every one
+  /// with "enrolled 5 days ago, expires in 360 days" - dates that moved every
+  /// time the screen opened.
+  ///
+  /// TODO(backend): /payment/get-my-course returns only an id and a title
+  /// today. Until it also returns the price paid and the enrolment and expiry
+  /// dates, My Learnings can only show the course name.
   Future<List<EnrollmentModel>> getUserEnrollments() async {
-    final enrolledIds = _getEnrolledClassIds();
-    final classes = _getDynamicClassesCatalog();
+    final studentId = _prefs.getString('rc_user_id');
+    if (studentId == null || studentId.isEmpty) return const [];
 
-    final List<EnrollmentModel> results = [];
-    for (final c in classes) {
-      if (enrolledIds.contains(c.id)) {
-        results.add(
-          EnrollmentModel(
-            id: 'enr_${c.id}',
-            userId: 'current_user',
-            itemId: c.id,
+    final response = await _apiClient.post(
+      ApiConstants.paymentMyCourses,
+      body: {'studentId': studentId},
+    );
+
+    if (response is! Map<String, dynamic> || response['courses'] is! List) {
+      return const [];
+    }
+
+    return (response['courses'] as List)
+        .map((e) => Map<String, dynamic>.from(e))
+        .map(
+          (course) => EnrollmentModel(
+            id: (course['_id'] ?? course['id'] ?? '') as String,
+            userId: studentId,
+            itemId: (course['courseId'] ?? course['_id'] ?? course['id'] ?? '') as String,
             itemType: 'class',
-            title: c.title,
-            pricePaid: c.price,
-            enrolledAt: DateTime.now().subtract(const Duration(days: 5)),
-            expiresAt: DateTime.now().add(const Duration(days: 360)),
+            title: (course['title'] ?? '') as String,
+            pricePaid: (course['pricePaid'] as num?)?.toDouble() ?? 0,
+            enrolledAt: DateTime.tryParse('${course['enrolledAt'] ?? ''}'),
+            expiresAt: DateTime.tryParse('${course['expiresAt'] ?? ''}'),
           ),
-        );
-      }
-    }
-    return results;
+        )
+        .toList();
   }
 
-  List<ClassModel> _getDynamicClassesCatalog({String? category, String? search}) {
-    final enrolledIds = _getEnrolledClassIds();
-
-    final List<ClassModel> list = [
-      // 1. Foundation: 1-Year Integrated with 10th for Board | NEET | JEE
-      ClassModel(
-        id: 'cls_found_01',
-        title: '1-Year Integrated with 10th for Board | NEET | JEE',
-        subtitle: 'Comprehensive 1-Year Classroom Program for Class 10th Board & Competitive Foundation',
-        description:
-            'NCERT line-by-line coverage, concept mastery, daily practice sheets (DPPs), and weekly tests designed for CBSE 10th Board 95%+ and early JEE/NEET foundation.',
-        category: 'Foundation (8-10)',
-        educator: const EducatorModel(
-          id: 'edu_maths',
-          name: 'Maths ma\'am',
-          subject: 'Mathematics & Mental Ability',
-          experience: '5+ Years',
-          qualification: 'M.Sc. Mathematics, B.Ed.',
-        ),
-        validity: 'Valid Till 10th Board Exam 2026',
-        price: 2999,
-        originalPrice: 8999,
-        rating: 4.9,
-        totalStudents: 3200,
-        liveClassesCount: 140,
-        recordedLecturesCount: 280,
-        studyMaterialsCount: 65,
-        testSeriesCount: 25,
-        lectures: const [
-          LectureModel(
-            id: 'lec_f01',
-            title: 'Quadratic Equations: Master Standard Forms & Roots',
-            durationMinutes: 75,
-            isLive: true,
-            scheduledAt: 'Today, 5:00 PM',
-          ),
-          LectureModel(
-            id: 'lec_f02',
-            title: 'Light - Reflection & Refraction: Ray Diagrams',
-            durationMinutes: 80,
-            isCompleted: true,
-          ),
-        ],
-        materials: const [
-          StudyMaterialModel(
-            id: 'mat_f01',
-            title: 'Class 10th High-Yield Formula Book & NCERT Solutions',
-            fileType: 'PDF',
-            fileSize: '5.2 MB',
-          ),
-        ],
-      ),
-
-      // 2. Foundation: 2-Year Integrated Course for 9th & 10th
-      ClassModel(
-        id: 'cls_found_02',
-        title: '2-Year Integrated Foundation for 9th & 10th',
-        subtitle: 'Strong Roots for Olympiads, NTSE, CBSE & Future NEET/JEE',
-        description:
-            'Two-year multi-disciplinary curriculum strengthening Science, Mathematics, and Aptitude. Personalized mentor tracking and 1-on-1 doubt counters.',
-        category: 'Foundation (8-10)',
-        educator: const EducatorModel(
-          id: 'edu_akash',
-          name: 'Akash Sir',
-          subject: 'Physics & Chemistry',
-          experience: '5+ Years',
-          qualification: 'M.Sc. Physics, Gold Medalist',
-        ),
-        validity: '2-Year Full Access',
-        price: 4499,
-        originalPrice: 13999,
-        rating: 4.9,
-        totalStudents: 2400,
-        liveClassesCount: 220,
-        recordedLecturesCount: 440,
-        studyMaterialsCount: 90,
-        testSeriesCount: 35,
-      ),
-
-      // 3. Medical (NEET): 11th & 12th 2-Year Integrated
-      ClassModel(
-        id: 'cls_neet_01',
-        title: 'NEET Conqueror: 11th & 12th Integrated Batch',
-        subtitle: 'Target 680+ in NEET UG with Complete PCB Guidance',
-        description:
-            'Comprehensive Biology, Chemistry, and Physics syllabus tailored for NEET-UG. Features 3D anatomical models, line-by-line NCERT breakdown, and weekly all-India rank test series.',
-        category: 'Medical (NEET)',
-        educator: const EducatorModel(
-          id: 'edu_neet_shweta',
-          name: 'Dr. Shweta Kashyap',
-          subject: 'Botany & Zoology',
-          experience: '10+ Years',
-          qualification: 'MBBS, AIIMS New Delhi',
-        ),
-        validity: 'Valid Till NEET UG 2026',
-        price: 4999,
-        originalPrice: 14999,
-        rating: 4.9,
-        totalStudents: 4800,
-        liveClassesCount: 200,
-        recordedLecturesCount: 400,
-        studyMaterialsCount: 110,
-        testSeriesCount: 45,
-        lectures: const [
-          LectureModel(
-            id: 'lec_n01',
-            title: 'Human Physiology: Cardiac Cycle & Circulation',
-            durationMinutes: 90,
-            isLive: true,
-            scheduledAt: 'Today, 6:30 PM',
-          ),
-          LectureModel(
-            id: 'lec_n02',
-            title: 'Genetics & Mendelian Principles Demystified',
-            durationMinutes: 85,
-            isCompleted: true,
-          ),
-        ],
-        materials: const [
-          StudyMaterialModel(
-            id: 'mat_n01',
-            title: 'Complete NEET High-Yield Biology Mind Maps',
-            fileType: 'PDF',
-            fileSize: '7.8 MB',
-          ),
-        ],
-      ),
-
-      // 4. Medical (NEET): Dropper / Repeater Batch
-      ClassModel(
-        id: 'cls_neet_02',
-        title: 'NEET Target Dropper & Repeater Batch',
-        subtitle: 'Fast-Track High-Yield Rank Booster for Serious Medical Aspirants',
-        description:
-            'Intensive question-solving drills, error log analysis, PYQ mastery (last 20 years), and full-length simulated tests designed to elevate scores from 500+ to 680+.',
-        category: 'Medical (NEET)',
-        educator: const EducatorModel(
-          id: 'edu_akash',
-          name: 'Akash Sir',
-          subject: 'Physics & Chemistry',
-          experience: '5+ Years',
-          qualification: 'M.Sc. Physics, Gold Medalist',
-        ),
-        validity: 'Valid Till NEET 2026',
-        price: 3999,
-        originalPrice: 11999,
-        rating: 4.8,
-        totalStudents: 3100,
-        liveClassesCount: 160,
-        recordedLecturesCount: 320,
-        studyMaterialsCount: 80,
-        testSeriesCount: 40,
-      ),
-
-      // 5. Engineering (JEE): 11th & 12th 2-Year Integrated
-      ClassModel(
-        id: 'cls_jee_01',
-        title: 'JEE Main & Advanced 2-Year Integrated Classroom Program',
-        subtitle: 'Master Physics, Chemistry & Mathematics for Top 1000 AIR',
-        description:
-            'Rigorous conceptual derivations, advanced multiple-correct problem heuristics, live interactive problem rooms, and AI-driven weak chapter diagnostics.',
-        category: 'Engineering (JEE)',
-        educator: const EducatorModel(
-          id: 'edu_alok',
-          name: 'Prof. Alok Aggarwal',
-          subject: 'Advanced Physics & Mechanics',
-          experience: '14+ Years',
-          qualification: 'B.Tech IIT Kanpur',
-        ),
-        validity: 'Valid Till JEE Advanced 2026',
-        price: 4999,
-        originalPrice: 15999,
-        rating: 4.9,
-        totalStudents: 4200,
-        liveClassesCount: 220,
-        recordedLecturesCount: 420,
-        studyMaterialsCount: 105,
-        testSeriesCount: 50,
-      ),
-
-      // 6. Engineering (JEE): Dropper & Repeater Batch
-      ClassModel(
-        id: 'cls_jee_02',
-        title: 'JEE Rankers Dropper & Repeater Batch',
-        subtitle: '1-Year High-Intensity Program for JEE Main & Advanced Selection',
-        description:
-            'Focus on high-weightage chapters, speed tricks, time-saving problem heuristics, and previous year JEE Advanced problem dissections.',
-        category: 'Engineering (JEE)',
-        educator: const EducatorModel(
-          id: 'edu_maths',
-          name: 'Maths ma\'am',
-          subject: 'Calculus & Algebra',
-          experience: '5+ Years',
-          qualification: 'M.Sc. Mathematics, B.Ed.',
-        ),
-        validity: 'Valid Till JEE Exam 2026',
-        price: 3999,
-        originalPrice: 11999,
-        rating: 4.8,
-        totalStudents: 2900,
-        liveClassesCount: 150,
-        recordedLecturesCount: 300,
-        studyMaterialsCount: 75,
-        testSeriesCount: 35,
-      ),
-
-      // 7. Board Booster: 100 दिनों में करें Board की तैयारी
-      ClassModel(
-        id: 'cls_booster_01',
-        title: '100 दिनों में करें Board की तैयारी (Percentage Booster)',
-        subtitle: 'For Class 10th & 12th Serious Students | Score 95%+ in CBSE Boards',
-        description:
-            'Complete board syllabus crash course, step marking answer presentation secrets, previous 10 years board paper solutions, and formula cheat sheets.',
-        category: 'Board Booster',
-        educator: const EducatorModel(
-          id: 'edu_akash',
-          name: 'Akash Sir & Maths ma\'am',
-          subject: 'Physics, Chemistry & Maths',
-          experience: '5+ Years',
-          qualification: 'M.Sc. Specialists',
-        ),
-        validity: 'Valid Till Board Exams 2026',
-        price: 999,
-        originalPrice: 2999,
-        rating: 5.0,
-        totalStudents: 8500,
-        liveClassesCount: 90,
-        recordedLecturesCount: 180,
-        studyMaterialsCount: 50,
-        testSeriesCount: 20,
-      ),
-    ];
-
-    var filtered = list;
-    if (category != null && category.isNotEmpty && category != 'All') {
-      filtered = filtered.where((c) => c.category == category).toList();
-    }
-    if (search != null && search.trim().isNotEmpty) {
-      final q = search.trim().toLowerCase();
-      filtered = filtered.where((c) =>
-          c.title.toLowerCase().contains(q) ||
-          c.subtitle.toLowerCase().contains(q) ||
-          c.educator.name.toLowerCase().contains(q) ||
-          c.category.toLowerCase().contains(q)).toList();
-    }
-
-    return filtered.map((c) => c.copyWith(isEnrolled: enrolledIds.contains(c.id))).toList();
-  }
 }

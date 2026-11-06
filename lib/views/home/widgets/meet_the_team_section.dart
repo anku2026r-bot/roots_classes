@@ -33,7 +33,13 @@ class MeetTheTeamSection extends StatelessWidget {
     final isDesktop = context.isDesktop;
     final isTablet = context.isTablet;
 
-    if (teamMembers.isEmpty && !isLoading) {
+    // A faculty member the server did not name cannot be shown as a person,
+    // and an initial-only card ("T") was the invented stand-in. Those rows
+    // are dropped rather than rendered.
+    final members =
+        teamMembers.where((m) => m.name.trim().isNotEmpty).toList();
+
+    if (members.isEmpty && !isLoading) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
 
@@ -75,13 +81,13 @@ class MeetTheTeamSection extends StatelessWidget {
               ),
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
-                  final member = teamMembers[index];
+                  final member = members[index];
                   return _TeamMemberCard(
                     member: member,
                     onTap: () => _showTeamMemberDetails(context, member),
                   );
                 },
-                childCount: teamMembers.length,
+                childCount: members.length,
               ),
             )
           else
@@ -92,10 +98,10 @@ class MeetTheTeamSection extends StatelessWidget {
                 // cards within a swipe of the screen are built.
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  itemCount: teamMembers.length,
+                  itemCount: members.length,
                   separatorBuilder: (_, _) => const SizedBox(width: AppSpace.md),
                   itemBuilder: (context, index) {
-                    final member = teamMembers[index];
+                    final member = members[index];
                     return SizedBox(
                       width: 265,
                       child: _TeamMemberCard(
@@ -124,6 +130,16 @@ class _TeamMemberCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Every line is a claim about a real teacher. A field the server left
+    // empty is left off the card - no dash, no "0", no stand-in.
+    final hasSubject = member.subject.trim().isNotEmpty;
+    final hasExperience = member.experience.trim().isNotEmpty;
+    final hasDesignation = member.designation.trim().isNotEmpty;
+    final hasBio = member.bio.trim().isNotEmpty;
+    final hasQualification = member.qualification.trim().isNotEmpty;
+    // `rating` and `studentsMentored` are not printed on this card at all, so
+    // a 0 cannot leak onto it. The faculty detail screen is where they show.
+
     return BouncingPressable(
       onTap: onTap,
       lowerBound: 0.94,
@@ -145,7 +161,7 @@ class _TeamMemberCard extends StatelessWidget {
                     radius: 26,
                     backgroundColor: AppColors.primary,
                     child: Text(
-                      member.name.isNotEmpty ? member.name[0] : 'T',
+                      member.name.trim()[0],
                       style: context.title.copyWith(color: Colors.white),
                     ),
                   ),
@@ -157,40 +173,43 @@ class _TeamMemberCard extends StatelessWidget {
                     children: [
                       // Hand-rolled rather than AppBadge: the subject comes
                       // from the API, so it has to clip to one line.
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.sm,
-                          vertical: AppSpace.xxs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent.withValues(alpha: 0.12),
-                          borderRadius: AppRadii.smAll,
-                        ),
-                        child: Text(
-                          member.subject.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.caption.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.accent,
+                      if (hasSubject)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.sm,
+                            vertical: AppSpace.xxs,
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.xs),
-                      Row(
-                        children: [
-                          const Icon(Icons.verified_rounded, color: AppColors.info, size: 14),
-                          const SizedBox(width: AppSpace.xs),
-                          Expanded(
-                            child: Text(
-                              member.experience,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.caption,
+                          decoration: BoxDecoration(
+                            color: AppColors.accent.withValues(alpha: 0.12),
+                            borderRadius: AppRadii.smAll,
+                          ),
+                          child: Text(
+                            member.subject.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.caption.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.accent,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      if (hasSubject && hasExperience)
+                        const SizedBox(height: AppSpace.xs),
+                      if (hasExperience)
+                        Row(
+                          children: [
+                            const Icon(Icons.verified_rounded, color: AppColors.info, size: 14),
+                            const SizedBox(width: AppSpace.xs),
+                            Expanded(
+                              child: Text(
+                                member.experience,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.caption,
+                              ),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -207,26 +226,31 @@ class _TeamMemberCard extends StatelessWidget {
               style: context.subtitle,
             ),
 
-            const SizedBox(height: AppSpace.xs),
+            if (hasDesignation) ...[
+              const SizedBox(height: AppSpace.xs),
 
-            // Designation
-            Text(
-              member.designation,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.label.copyWith(color: context.colors.primary),
-            ),
+              // Designation
+              Text(
+                member.designation,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.label.copyWith(color: context.colors.primary),
+              ),
+            ],
 
             const SizedBox(height: AppSpace.sm),
 
-            // Bio snippet
+            // Bio snippet. The Expanded stays either way, so a member with no
+            // bio keeps the card's shape instead of pulling the footer up.
             Expanded(
-              child: Text(
-                member.bio,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: context.bodyMuted,
-              ),
+              child: hasBio
+                  ? Text(
+                      member.bio,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.bodyMuted,
+                    )
+                  : const SizedBox.shrink(),
             ),
 
             const SizedBox(height: AppSpace.sm),
@@ -235,14 +259,17 @@ class _TeamMemberCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Expanded(
-                  child: Text(
-                    member.qualification,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.caption,
-                  ),
-                ),
+                if (hasQualification)
+                  Expanded(
+                    child: Text(
+                      member.qualification,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.caption,
+                    ),
+                  )
+                else
+                  const Spacer(),
                 const SizedBox(width: AppSpace.sm),
                 Row(
                   mainAxisSize: MainAxisSize.min,

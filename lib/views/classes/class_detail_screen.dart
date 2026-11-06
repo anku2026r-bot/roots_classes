@@ -8,6 +8,7 @@ import '../../models/class_model.dart';
 import '../home/widgets/counseling_dialog.dart';
 import '../widgets/app_card.dart';
 import '../widgets/bouncing_pressable.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
 
 class ClassDetailScreen extends StatefulWidget {
@@ -36,11 +37,13 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
   }
 
   ClassModel? _findClass(ClassesController controller) {
-    try {
-      return controller.classes.firstWhere((c) => c.id == widget.classId);
-    } catch (_) {
-      return controller.classes.isNotEmpty ? controller.classes.first : null;
+    for (final c in controller.classes) {
+      if (c.id == widget.classId) return c;
     }
+    // Null, not "whichever course happens to be first". Falling back to the
+    // first course showed a different batch's title, price, educator and fees
+    // under the heading of the one the student tapped.
+    return null;
   }
 
   @override
@@ -52,9 +55,38 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
     final classItem = context.select<ClassesController, ClassModel?>(_findClass);
 
     if (classItem == null) {
+      // Three different situations, told apart rather than all shown as a
+      // spinner that never stops: still loading, the load failed, or the
+      // course is genuinely not in the catalogue any more. The Selector is
+      // only built on this path, so the narrow select above is untouched.
       return Scaffold(
         appBar: AppBar(title: const Text('Course Details')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: Selector<ClassesController, (bool, String?)>(
+          selector: (_, c) => (c.isLoading, c.errorMessage),
+          builder: (context, state, _) {
+            final (isLoading, errorMessage) = state;
+
+            if (isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (errorMessage != null) {
+              return EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: errorMessage,
+                isError: true,
+                actionLabel: 'Retry Connection',
+                onAction: () => controller.fetchClasses(),
+              );
+            }
+            return EmptyState(
+              icon: Icons.school_outlined,
+              title: 'This course is no longer available',
+              message: 'It may have been removed from the catalogue.',
+              actionLabel: 'Reload Courses',
+              onAction: () => controller.fetchClasses(),
+            );
+          },
+        ),
       );
     }
 
@@ -155,22 +187,21 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                             type: BadgeType.free,
                           )
                         else
-                          AppBadge(
-                            label:
-                                '${classItem.rating} (${classItem.totalStudents}+ Enrolled)',
-                            icon: Icons.star_rounded,
-                            color: const Color(0xFFD97706),
-                          ),
+                          // Rating and enrolment count only when the server
+                          // sent them - 0 means "not provided".
+                          _buildRatingBadge(classItem),
                       ],
                     ),
                     const SizedBox(height: AppSpace.md),
 
                     // Course Title
                     Text(classItem.title, style: context.title),
-                    const SizedBox(height: AppSpace.xs),
 
                     // Course Subtitle / Objective
-                    Text(classItem.subtitle, style: context.bodyMuted),
+                    if (classItem.subtitle.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.xs),
+                      Text(classItem.subtitle, style: context.bodyMuted),
+                    ],
                     const SizedBox(height: AppSpace.md),
 
                     // Pricing & Discount Box
@@ -288,55 +319,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                     const SizedBox(height: AppSpace.lg),
 
                     // 3. KEY BATCH HIGHLIGHTS / MATRIX
-                    Text(
-                      'What You Will Get in this Batch',
-                      style: context.subtitle,
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildHighlightCard(
-                            icon: Icons.videocam_rounded,
-                            color: const Color(0xFF0284C7),
-                            title: '${classItem.liveClassesCount}+ Live',
-                            subtitle: 'Interactive Classes',
-                          ),
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: _buildHighlightCard(
-                            icon: Icons.play_circle_fill_rounded,
-                            color: const Color(0xFF8B5CF6),
-                            title: '${classItem.recordedLecturesCount}+ Videos',
-                            subtitle: 'Recorded Backup',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildHighlightCard(
-                            icon: Icons.menu_book_rounded,
-                            color: const Color(0xFF10B981),
-                            title: '${classItem.studyMaterialsCount}+ Notes',
-                            subtitle: 'DPP & Formula Books',
-                          ),
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: _buildHighlightCard(
-                            icon: Icons.assignment_rounded,
-                            color: const Color(0xFFF59E0B),
-                            title: '${classItem.testSeriesCount}+ Tests',
-                            subtitle: 'AIR Rank Analysis',
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.xl),
+                    ..._buildHighlightsBlock(classItem),
 
                     // 4. TAB CONTROLS (Overview, Lectures, Notes)
                     Container(
@@ -650,37 +633,42 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpace.sm,
-                      vertical: AppSpace.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.6),
-                      borderRadius: AppRadii.smAll,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.school_rounded, size: 12, color: Color(0xFFFBBF24)),
-                        const SizedBox(width: AppSpace.xs),
-                        Flexible(
-                          child: Text(
-                            'By ${item.educator.name}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.caption.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
+                // The "By <educator>" chip only when the server named one.
+                if (item.educator.isKnown) ...[
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.sm,
+                        vertical: AppSpace.xs,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.6),
+                        borderRadius: AppRadii.smAll,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.school_rounded, size: 12, color: Color(0xFFFBBF24)),
+                          const SizedBox(width: AppSpace.xs),
+                          Flexible(
+                            child: Text(
+                              'By ${item.educator.name}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.caption.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: AppSpace.sm),
+                  const SizedBox(width: AppSpace.sm),
+                ] else
+                  // Keeps the "Preview Available" chip on the right.
+                  const Spacer(),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpace.sm,
@@ -742,6 +730,88 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
     );
   }
 
+  /// The star badge next to the category. Returns an empty box when the server
+  /// sent neither a rating nor a student count, so a new course carries no
+  /// "0.0 (0+ Enrolled)" claim.
+  Widget _buildRatingBadge(ClassModel item) {
+    final bool hasRating = item.rating > 0;
+    final bool hasStudents = item.totalStudents > 0;
+    if (!hasRating && !hasStudents) return const SizedBox.shrink();
+
+    final label = [
+      if (hasRating) item.rating.toString(),
+      if (hasStudents) '(${item.totalStudents}+ Enrolled)',
+    ].join(' ');
+
+    return AppBadge(
+      label: label,
+      icon: hasRating ? Icons.star_rounded : Icons.people_alt_rounded,
+      color: const Color(0xFFD97706),
+    );
+  }
+
+  /// "What You Will Get in this Batch".
+  ///
+  /// Each tile needs its own count from the server. A count of 0 means we were
+  /// not told, so that tile is left out, and the heading goes too when none of
+  /// the four came back - rather than a grid of "0+ Live, 0+ Videos".
+  List<Widget> _buildHighlightsBlock(ClassModel item) {
+    final cards = <Widget>[
+      if (item.liveClassesCount > 0)
+        _buildHighlightCard(
+          icon: Icons.videocam_rounded,
+          color: const Color(0xFF0284C7),
+          title: '${item.liveClassesCount}+ Live',
+          subtitle: 'Interactive Classes',
+        ),
+      if (item.recordedLecturesCount > 0)
+        _buildHighlightCard(
+          icon: Icons.play_circle_fill_rounded,
+          color: const Color(0xFF8B5CF6),
+          title: '${item.recordedLecturesCount}+ Videos',
+          subtitle: 'Recorded Backup',
+        ),
+      if (item.studyMaterialsCount > 0)
+        _buildHighlightCard(
+          icon: Icons.menu_book_rounded,
+          color: const Color(0xFF10B981),
+          title: '${item.studyMaterialsCount}+ Notes',
+          subtitle: 'DPP & Formula Books',
+        ),
+      if (item.testSeriesCount > 0)
+        _buildHighlightCard(
+          icon: Icons.assignment_rounded,
+          color: const Color(0xFFF59E0B),
+          title: '${item.testSeriesCount}+ Tests',
+          subtitle: 'AIR Rank Analysis',
+        ),
+    ];
+    if (cards.isEmpty) return const [];
+
+    // Lay whatever survived out two to a row, keeping the original grid.
+    final rows = <Widget>[];
+    for (var i = 0; i < cards.length; i += 2) {
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpace.sm));
+      final hasRight = i + 1 < cards.length;
+      rows.add(
+        Row(
+          children: [
+            Expanded(child: cards[i]),
+            const SizedBox(width: AppSpace.sm),
+            if (hasRight) Expanded(child: cards[i + 1]) else const Spacer(),
+          ],
+        ),
+      );
+    }
+
+    return [
+      Text('What You Will Get in this Batch', style: context.subtitle),
+      const SizedBox(height: AppSpace.sm),
+      ...rows,
+      const SizedBox(height: AppSpace.xl),
+    ];
+  }
+
   Widget _buildHighlightCard({
     required IconData icon,
     required Color color,
@@ -793,75 +863,87 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Educator Profile Card
-        AppCard(
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.15),
-                child: Text(
-                  item.educator.name.isNotEmpty ? item.educator.name[0] : 'E',
-                  style: context.title.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0284C7),
+        // Educator Profile Card. The whole card goes when the server did not
+        // name an educator: no placeholder initial, no verified tick next to a
+        // blank line, no invented qualification.
+        if (item.educator.isKnown) ...[
+          AppCard(
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.15),
+                  child: Text(
+                    item.educator.name[0],
+                    style: context.title.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0284C7),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpace.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            item.educator.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: context.body
-                                .copyWith(fontWeight: FontWeight.bold),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              item.educator.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.body
+                                  .copyWith(fontWeight: FontWeight.bold),
+                            ),
                           ),
+                          const SizedBox(width: AppSpace.xs),
+                          const Icon(Icons.verified_rounded, size: 16, color: Color(0xFF0284C7)),
+                        ],
+                      ),
+                      if (item.educator.subject.trim().isNotEmpty) ...[
+                        const SizedBox(height: AppSpace.xxs),
+                        Text(
+                          item.educator.subject,
+                          style: context.label
+                              .copyWith(color: const Color(0xFF0284C7)),
                         ),
-                        const SizedBox(width: AppSpace.xs),
-                        const Icon(Icons.verified_rounded, size: 16, color: Color(0xFF0284C7)),
                       ],
-                    ),
-                    const SizedBox(height: AppSpace.xxs),
-                    Text(
-                      item.educator.subject,
-                      style: context.label
-                          .copyWith(color: const Color(0xFF0284C7)),
-                    ),
-                    const SizedBox(height: AppSpace.xxs),
-                    Text(
-                      '${item.educator.qualification} • ${item.educator.experience} Experience',
-                      style: context.caption,
-                    ),
-                  ],
+                      // Qualification and experience, whichever of the two the
+                      // server actually sent.
+                      if (_educatorCredentials(item).isNotEmpty) ...[
+                        const SizedBox(height: AppSpace.xxs),
+                        Text(
+                          _educatorCredentials(item),
+                          style: context.caption,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.lg),
-
-        // About the Course Description
-        Text('About This Course', style: context.subtitle),
-        const SizedBox(height: AppSpace.sm),
-        AppCard(
-          padding: const EdgeInsets.all(AppSpace.md),
-          radius: AppRadii.md,
-          child: SizedBox(
-            width: double.infinity,
-            child: Text(
-              item.description,
-              style: context.bodyMuted.copyWith(height: 1.6),
+              ],
             ),
           ),
-        ),
-        const SizedBox(height: AppSpace.lg),
+          const SizedBox(height: AppSpace.lg),
+        ],
+
+        // About the Course Description - only when there is a description.
+        if (item.description.trim().isNotEmpty) ...[
+          Text('About This Course', style: context.subtitle),
+          const SizedBox(height: AppSpace.sm),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpace.md),
+            radius: AppRadii.md,
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(
+                item.description,
+                style: context.bodyMuted.copyWith(height: 1.6),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpace.lg),
+        ],
 
         // Roots Classes Advantages
         Text('Why Roots Classes?', style: context.subtitle),
@@ -883,6 +965,17 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
         ),
       ],
     );
+  }
+
+  /// "Ph.D. IIT Delhi • 12 Years Experience", built only from the parts the
+  /// server sent. Empty when it sent neither.
+  String _educatorCredentials(ClassModel item) {
+    final qualification = item.educator.qualification.trim();
+    final experience = item.educator.experience.trim();
+    return [
+      if (qualification.isNotEmpty) qualification,
+      if (experience.isNotEmpty) '$experience Experience',
+    ].join(' • ');
   }
 
   Widget _buildAdvantageTile({
@@ -968,14 +1061,15 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                   color: lec.isLive ? const Color(0xFFEF4444) : const Color(0xFF0284C7),
                 ),
               ),
-              title: Text(
-                lec.title,
-                style: context.label.copyWith(fontWeight: FontWeight.w700),
-              ),
+              // No title line at all when the server did not name the lecture.
+              title: lec.title.trim().isEmpty
+                  ? null
+                  : Text(
+                      lec.title,
+                      style: context.label.copyWith(fontWeight: FontWeight.w700),
+                    ),
               subtitle: Text(
-                lec.isLive
-                    ? 'LIVE NOW • ${lec.scheduledAt ?? ""}'
-                    : '${lec.durationMinutes} mins recorded session',
+                _lectureSubtitle(lec),
                 style: context.caption.copyWith(
                   color: lec.isLive
                       ? const Color(0xFFEF4444)
@@ -1000,7 +1094,11 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('Playing lecture: ${lec.title}'),
+                      content: Text(
+                        lec.title.trim().isEmpty
+                            ? 'Playing lecture'
+                            : 'Playing lecture: ${lec.title}',
+                      ),
                       backgroundColor: const Color(0xFF0284C7),
                       behavior: SnackBarBehavior.floating,
                     ),
@@ -1012,6 +1110,21 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
         );
       }).toList(),
     );
+  }
+
+  /// The line under a lecture's name.
+  ///
+  /// A duration of 0 means the server did not give one, so it says "Recorded
+  /// session" rather than "0 mins recorded session"; and a live lecture with
+  /// no schedule says just "LIVE NOW" rather than "LIVE NOW • ".
+  String _lectureSubtitle(LectureModel lec) {
+    if (lec.isLive) {
+      final at = lec.scheduledAt?.trim() ?? '';
+      return at.isEmpty ? 'LIVE NOW' : 'LIVE NOW • $at';
+    }
+    return lec.durationMinutes > 0
+        ? '${lec.durationMinutes} mins recorded session'
+        : 'Recorded session';
   }
 
   // 3. STUDY NOTES & MATERIALS TAB CONTENT
@@ -1051,12 +1164,20 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                 backgroundColor: const Color(0xFF059669).withValues(alpha: 0.12),
                 child: const Icon(Icons.picture_as_pdf_rounded, color: Color(0xFF059669)),
               ),
-              title: Text(
-                mat.title,
-                style: context.label.copyWith(fontWeight: FontWeight.w700),
-              ),
+              // No title line when the server did not name the file.
+              title: mat.title.trim().isEmpty
+                  ? null
+                  : Text(
+                      mat.title,
+                      style: context.label.copyWith(fontWeight: FontWeight.w700),
+                    ),
+              // The size is dropped when it is unknown, so this reads "PDF"
+              // rather than "PDF • " or an invented 2.4 MB.
               subtitle: Text(
-                '${mat.fileType} • ${mat.fileSize}',
+                [
+                  mat.fileType,
+                  if (mat.fileSize.trim().isNotEmpty) mat.fileSize,
+                ].join(' • '),
                 style: context.caption,
               ),
               trailing: IconButton(
@@ -1072,7 +1193,11 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Downloading "${mat.title}"...'),
+                        content: Text(
+                          mat.title.trim().isEmpty
+                              ? 'Downloading study material...'
+                              : 'Downloading "${mat.title}"...',
+                        ),
                         backgroundColor: const Color(0xFF0284C7),
                         behavior: SnackBarBehavior.floating,
                       ),

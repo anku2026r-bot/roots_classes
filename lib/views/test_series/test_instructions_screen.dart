@@ -69,21 +69,19 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
                         letterSpacing: 1.1,
                       ),
                     ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      test.title,
-                      style: context.title.copyWith(color: Colors.white),
-                    ),
-                    const SizedBox(height: AppSpace.lg),
-                    Wrap(
-                      spacing: AppSpace.sm,
-                      runSpacing: AppSpace.sm,
-                      children: [
-                        _buildStatChip(Icons.access_time_rounded, '${test.durationMinutes} Mins'),
-                        _buildStatChip(Icons.help_outline_rounded, '${test.totalQuestions} Questions'),
-                        _buildStatChip(Icons.star_rounded, '${test.totalMarks} Marks'),
-                      ],
-                    ),
+                    // The paper's name, only when the server sent one.
+                    if (test.title.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        test.title,
+                        style: context.title.copyWith(color: Colors.white),
+                      ),
+                    ],
+                    // Duration, question count and total marks: each chip needs
+                    // its own figure from the server. A 0 means we were not
+                    // told, so the chip is dropped rather than promising a
+                    // "0 Questions" paper.
+                    ..._buildStatChipsBlock(test),
                   ],
                 ),
               ),
@@ -189,6 +187,21 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
                             );
                             return;
                           }
+                          // The fetch worked but the paper came back with no
+                          // questions. Stay here too: there is nothing to sit,
+                          // and this is a different outcome from the failure
+                          // handled just above.
+                          if (controller.activeQuestions.isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'This test paper has no questions in it yet. Please try another test.',
+                                ),
+                                behavior: SnackBarBehavior.floating,
+                              ),
+                            );
+                            return;
+                          }
                           AppNavigator.pushReplacement(
                             context,
                             const TestAttemptScreen(),
@@ -209,6 +222,31 @@ class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
         ),
       ),
     );
+  }
+
+  /// The banner's stat chips, plus the gap above them. Nothing at all when the
+  /// server gave none of the three figures.
+  List<Widget> _buildStatChipsBlock(TestItemModel test) {
+    final chips = <Widget>[
+      if (test.durationMinutes > 0)
+        _buildStatChip(
+            Icons.access_time_rounded, '${test.durationMinutes} Mins'),
+      if (test.totalQuestions > 0)
+        _buildStatChip(
+            Icons.help_outline_rounded, '${test.totalQuestions} Questions'),
+      if (test.totalMarks > 0)
+        _buildStatChip(Icons.star_rounded, '${test.totalMarks} Marks'),
+    ];
+    if (chips.isEmpty) return const [];
+
+    return [
+      const SizedBox(height: AppSpace.lg),
+      Wrap(
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.sm,
+        children: chips,
+      ),
+    ];
   }
 
   Widget _buildStatChip(IconData icon, String label) {

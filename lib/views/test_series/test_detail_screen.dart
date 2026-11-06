@@ -5,6 +5,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../controllers/test_series_controller.dart';
 import '../../models/test_series_model.dart';
 import '../widgets/app_card.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
 import 'test_instructions_screen.dart';
 import '../../core/utils/app_navigator.dart';
@@ -15,15 +16,27 @@ class TestDetailScreen extends StatelessWidget {
   const TestDetailScreen({super.key, required this.testSeriesId});
 
   TestSeriesModel? _findSeries(TestSeriesController controller) {
-    try {
-      return controller.testSeriesList.firstWhere((t) => t.id == testSeriesId);
-    } catch (_) {
-      return controller.testSeriesList.isNotEmpty ? controller.testSeriesList.first : null;
+    for (final t in controller.testSeriesList) {
+      if (t.id == testSeriesId) return t;
     }
+    // Null, not "whichever series happens to be first". Falling back to the
+    // first one showed another series' tests, price and marks under the
+    // heading of the one the student tapped.
+    return null;
   }
 
   void _confirmStartTest(BuildContext context, TestItemModel test) {
     AppNavigator.push(context, TestInstructionsScreen(test: test));
+  }
+
+  /// "75 Questions • 180 mins • 300 Marks", built only from the figures the
+  /// server sent. Empty when it sent none of the three.
+  String _testMeta(TestItemModel test) {
+    return [
+      if (test.totalQuestions > 0) '${test.totalQuestions} Questions',
+      if (test.durationMinutes > 0) '${test.durationMinutes} mins',
+      if (test.totalMarks > 0) '${test.totalMarks} Marks',
+    ].join(' • ');
   }
 
 
@@ -42,15 +55,48 @@ class TestDetailScreen extends StatelessWidget {
     );
 
     if (series == null) {
+      // Still loading, failed to load, or genuinely gone - told apart rather
+      // than left as a spinner that never finishes. The Selector is only built
+      // on this path, so the narrow select above is unaffected.
       return Scaffold(
-        appBar: AppBar(),
-        body: const Center(child: CircularProgressIndicator()),
+        appBar: AppBar(title: Text('Test Series', style: context.subtitle)),
+        body: Selector<TestSeriesController, (bool, String?)>(
+          selector: (_, c) => (c.isLoading, c.errorMessage),
+          builder: (context, state, _) {
+            final (isLoading, errorMessage) = state;
+
+            if (isLoading) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (errorMessage != null) {
+              return EmptyState(
+                icon: Icons.error_outline_rounded,
+                title: errorMessage,
+                isError: true,
+                actionLabel: 'Retry',
+                onAction: () => controller.fetchTestSeries(),
+              );
+            }
+            return EmptyState(
+              icon: Icons.assignment_outlined,
+              title: 'This test series is no longer available',
+              message: 'It may have been removed from the catalogue.',
+              actionLabel: 'Reload Series',
+              onAction: () => controller.fetchTestSeries(),
+            );
+          },
+        ),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(series.title, style: context.subtitle),
+        title: Text(
+          // A generic heading when the server sent no name, rather than a
+          // blank app bar.
+          series.title.trim().isEmpty ? 'Test Series' : series.title,
+          style: context.subtitle,
+        ),
         elevation: 0,
         actions: [
           IconButton(
@@ -97,23 +143,28 @@ class TestDetailScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     StatusBadge(label: series.category, type: BadgeType.category),
-                    const SizedBox(height: AppSpace.sm),
-                    Text(
-                      series.title,
-                      style: context.subtitle.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                    // Name and description only when the server sent them.
+                    if (series.title.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.sm),
+                      Text(
+                        series.title,
+                        style: context.subtitle.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      series.description,
-                      style: context.label.copyWith(
-                        fontWeight: FontWeight.w400,
-                        color: Colors.white.withValues(alpha: 0.85),
-                        height: 1.4,
+                    ],
+                    if (series.description.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppSpace.xs),
+                      Text(
+                        series.description,
+                        style: context.label.copyWith(
+                          fontWeight: FontWeight.w400,
+                          color: Colors.white.withValues(alpha: 0.85),
+                          height: 1.4,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
@@ -171,17 +222,27 @@ class TestDetailScreen extends StatelessWidget {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      test.title,
-                                      style: context.body.copyWith(
-                                        fontWeight: FontWeight.bold,
+                                    // No blank title line when the paper was
+                                    // sent without a name.
+                                    if (test.title.trim().isNotEmpty)
+                                      Text(
+                                        test.title,
+                                        style: context.body.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: AppSpace.xxs),
-                                    Text(
-                                      '${test.totalQuestions} Questions • ${test.durationMinutes} mins • ${test.totalMarks} Marks',
-                                      style: context.caption.tabular,
-                                    ),
+                                    // Questions, minutes and marks, only the
+                                    // ones the server actually gave. A 0 means
+                                    // we were not told, so that part is left
+                                    // out instead of reading "0 Marks".
+                                    if (_testMeta(test).isNotEmpty) ...[
+                                      if (test.title.trim().isNotEmpty)
+                                        const SizedBox(height: AppSpace.xxs),
+                                      Text(
+                                        _testMeta(test),
+                                        style: context.caption.tabular,
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),

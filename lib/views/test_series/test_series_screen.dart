@@ -238,31 +238,27 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
           ),
           const SizedBox(height: AppSpace.md),
 
-          // Title
-          Text(item.title, style: context.subtitle),
-          const SizedBox(height: AppSpace.xs),
+          // Title - only when the server named the series.
+          if (item.title.trim().isNotEmpty) ...[
+            Text(item.title, style: context.subtitle),
+            const SizedBox(height: AppSpace.xs),
+          ],
 
-          // Description
-          Text(
-            item.description,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: context.bodyMuted,
-          ),
-          const SizedBox(height: AppSpace.md),
+          // Description - only when there is one.
+          if (item.description.trim().isNotEmpty) ...[
+            Text(
+              item.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: context.bodyMuted,
+            ),
+          ],
 
-          // Exam metrics pills
-          Wrap(
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.xs,
-            children: [
-              _buildMetricPill(Icons.assignment_outlined, '${item.numberOfTests} Mock Tests'),
-              _buildMetricPill(Icons.help_outline_rounded, '${item.totalQuestions} Questions'),
-              _buildMetricPill(Icons.timer_outlined, '${item.durationMinutes} Mins'),
-              _buildMetricPill(Icons.star_outline_rounded, '${item.totalMarks} Marks'),
-              _buildMetricPill(Icons.remove_circle_outline_rounded, '-${item.negativeMarking} Neg Marking'),
-            ],
-          ),
+          // Exam metrics pills. Each count of 0 means "the server did not tell
+          // us", so that pill is dropped rather than advertising "0 Mock
+          // Tests" or "0 Questions".
+          ..._buildMetricPillsBlock(item),
+
           const Divider(height: AppSpace.xl),
 
           // Price and CTA
@@ -325,6 +321,37 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
     );
   }
 
+  /// The metric pills, plus the gap above them. Each pill needs its own figure
+  /// from the server; 0 means it was not sent. Nothing at all when none were.
+  List<Widget> _buildMetricPillsBlock(TestSeriesModel item) {
+    final pills = <Widget>[
+      if (item.numberOfTests > 0)
+        _buildMetricPill(
+            Icons.assignment_outlined, '${item.numberOfTests} Mock Tests'),
+      if (item.totalQuestions > 0)
+        _buildMetricPill(
+            Icons.help_outline_rounded, '${item.totalQuestions} Questions'),
+      if (item.durationMinutes > 0)
+        _buildMetricPill(Icons.timer_outlined, '${item.durationMinutes} Mins'),
+      if (item.totalMarks > 0)
+        _buildMetricPill(
+            Icons.star_outline_rounded, '${item.totalMarks} Marks'),
+      if (item.negativeMarking > 0)
+        _buildMetricPill(Icons.remove_circle_outline_rounded,
+            '-${item.negativeMarking} Neg Marking'),
+    ];
+    if (pills.isEmpty) return const [];
+
+    return [
+      const SizedBox(height: AppSpace.md),
+      Wrap(
+        spacing: AppSpace.sm,
+        runSpacing: AppSpace.xs,
+        children: pills,
+      ),
+    ];
+  }
+
   Widget _buildMetricPill(IconData icon, String text) {
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -356,11 +383,35 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
       selector: (_, c) => c.userAttempts,
       builder: (context, attempts, _) {
         if (attempts.isEmpty) {
-          return const EmptyState(
-            icon: Icons.history_edu_outlined,
-            title: 'No tests attempted yet.',
-            message:
-                'Start any test in the catalog to see real-time scores and ranking.',
+          // An empty history can mean the fetch failed, so tell the two apart
+          // here instead of always saying "no tests attempted yet". This inner
+          // Selector is only built on the empty path, so the narrow selector
+          // above still applies whenever there are attempts to draw.
+          return Selector<TestSeriesController, (bool, String?)>(
+            selector: (_, c) => (c.isLoading, c.errorMessage),
+            builder: (context, state, _) {
+              final (isLoading, errorMessage) = state;
+
+              if (isLoading) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (errorMessage != null) {
+                return EmptyState(
+                  icon: Icons.error_outline_rounded,
+                  title: errorMessage,
+                  isError: true,
+                  actionLabel: 'Retry',
+                  onAction: () =>
+                      context.read<TestSeriesController>().fetchTestSeries(),
+                );
+              }
+              return const EmptyState(
+                icon: Icons.history_edu_outlined,
+                title: 'No tests attempted yet.',
+                message:
+                    'Start any test in the catalog to see your score and the solutions.',
+              );
+            },
           );
         }
 
@@ -422,21 +473,26 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
                               .tabular,
                         ),
                       ),
-                      const SizedBox(width: AppSpace.sm),
-                      Flexible(
-                        child: Text(
-                          'AIR Rank: #${attempt.rank} (Top ${(100 - attempt.percentile).toStringAsFixed(1)}%)',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                          style: context.label
-                              .copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.primary,
-                              )
-                              .tabular,
+                      // The All-India Rank only when the server actually
+                      // ranked this attempt. A rank of 0 used to read
+                      // "AIR Rank: #0 (Top 100.0%)".
+                      if (attempt.rank > 0) ...[
+                        const SizedBox(width: AppSpace.sm),
+                        Flexible(
+                          child: Text(
+                            'AIR Rank: #${attempt.rank} (Top ${(100 - attempt.percentile).toStringAsFixed(1)}%)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: context.label
+                                .copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary,
+                                )
+                                .tabular,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: AppSpace.md),

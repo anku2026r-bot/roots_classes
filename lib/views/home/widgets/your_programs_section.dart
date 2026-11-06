@@ -252,6 +252,16 @@ class _ProgramCard extends StatelessWidget {
     // screen, so the same course cannot look different on two screens.
     final categoryStyle = CategoryStyle.of(program.category);
 
+    // A course the server has not rated carries no rating, and a course with
+    // no named educator carries no educator line. A "0.0 ★" pill or a bare
+    // "•" next to a price reads like a real figure, so neither is drawn.
+    // `totalStudents` and the live-class / lecture / material / test counts
+    // are not printed on this card at all, so a 0 cannot leak onto it. The
+    // class detail screen is where those appear.
+    final hasRating = program.rating > 0;
+    final hasEducator = program.educator.isKnown;
+    final hasEducatorExperience = program.educator.experience.trim().isNotEmpty;
+
     return BouncingPressable(
       onTap: () {
         Navigator.push(
@@ -358,36 +368,37 @@ class _ProgramCard extends StatelessWidget {
                     ),
 
                     // Rating pill
-                    Positioned(
-                      bottom: AppSpace.md,
-                      right: AppSpace.md,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpace.sm,
-                          vertical: AppSpace.xxs,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: AppRadii.smAll,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
-                            const SizedBox(width: AppSpace.xxs),
-                            Text(
-                              program.rating.toString(),
-                              style: context.caption
-                                  .copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.black87,
-                                  )
-                                  .tabular,
-                            ),
-                          ],
+                    if (hasRating)
+                      Positioned(
+                        bottom: AppSpace.md,
+                        right: AppSpace.md,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: AppSpace.sm,
+                            vertical: AppSpace.xxs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: AppRadii.smAll,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded, color: Colors.amber, size: 14),
+                              const SizedBox(width: AppSpace.xxs),
+                              Text(
+                                program.rating.toString(),
+                                style: context.caption
+                                    .copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.black87,
+                                    )
+                                    .tabular,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -430,35 +441,38 @@ class _ProgramCard extends StatelessWidget {
                               ),
                             ),
 
-                            const SizedBox(height: AppSpace.md),
-
-                            // Educator info row
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 13,
-                                  backgroundColor: context.palette.primarySoft,
-                                  child: Text(
-                                    program.educator.name.isNotEmpty
-                                        ? program.educator.name[0]
-                                        : 'E',
-                                    style: context.caption.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: context.colors.primary,
+                            // Educator info row. Left out entirely when the
+                            // server named no educator - this card used to
+                            // show an "E" avatar and a lone bullet instead.
+                            if (hasEducator) ...[
+                              const SizedBox(height: AppSpace.md),
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 13,
+                                    backgroundColor: context.palette.primarySoft,
+                                    child: Text(
+                                      program.educator.name.trim()[0],
+                                      style: context.caption.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: context.colors.primary,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: AppSpace.sm),
-                                Expanded(
-                                  child: Text(
-                                    '${program.educator.name} • ${program.educator.experience}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.caption,
+                                  const SizedBox(width: AppSpace.sm),
+                                  Expanded(
+                                    child: Text(
+                                      hasEducatorExperience
+                                          ? '${program.educator.name} • ${program.educator.experience}'
+                                          : program.educator.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.caption,
+                                    ),
                                   ),
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),

@@ -21,7 +21,9 @@ class FacultyDetailScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(member.name),
+        // A generic heading when the server did not name this person, rather
+        // than a blank app bar.
+        title: Text(member.name.trim().isEmpty ? 'Faculty Profile' : member.name),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
@@ -73,12 +75,21 @@ class FacultyDetailScreen extends StatelessWidget {
                             ? NetworkImage(member.avatarUrl!)
                             : null,
                         child: member.avatarUrl == null || member.avatarUrl!.isEmpty
-                            ? Text(
-                                member.name.isNotEmpty ? member.name[0] : 'F',
-                                style: context.display.copyWith(
-                                  color: Colors.white,
-                                ),
-                              )
+                            // An initial only when there is a name to take it
+                            // from; otherwise a plain person icon rather than
+                            // a made-up letter.
+                            ? (member.name.trim().isEmpty
+                                ? const Icon(
+                                    Icons.person_rounded,
+                                    size: 40,
+                                    color: Colors.white,
+                                  )
+                                : Text(
+                                    member.name[0],
+                                    style: context.display.copyWith(
+                                      color: Colors.white,
+                                    ),
+                                  ))
                             : null,
                       ),
                       const SizedBox(width: AppSpace.lg),
@@ -86,37 +97,45 @@ class FacultyDetailScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.sm,
-                                vertical: AppSpace.xxs,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: AppRadii.smAll,
-                              ),
-                              child: Text(
-                                member.subject.toUpperCase(),
-                                style: context.caption.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 1.1,
+                            // Subject pill, name and experience: each line
+                            // appears only if the server sent it. These are
+                            // claims about a real person.
+                            if (member.subject.trim().isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpace.sm,
+                                  vertical: AppSpace.xxs,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  borderRadius: AppRadii.smAll,
+                                ),
+                                child: Text(
+                                  member.subject.toUpperCase(),
+                                  style: context.caption.copyWith(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.1,
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: AppSpace.xs),
-                            Text(
-                              member.name,
-                              style: context.title.copyWith(color: Colors.white),
-                            ),
-                            const SizedBox(height: AppSpace.xs),
-                            Text(
-                              member.experience,
-                              style: context.label.copyWith(
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white.withValues(alpha: 0.85),
+                            if (member.name.trim().isNotEmpty) ...[
+                              const SizedBox(height: AppSpace.xs),
+                              Text(
+                                member.name,
+                                style: context.title.copyWith(color: Colors.white),
                               ),
-                            ),
+                            ],
+                            if (member.experience.trim().isNotEmpty) ...[
+                              const SizedBox(height: AppSpace.xs),
+                              Text(
+                                member.experience,
+                                style: context.label.copyWith(
+                                  fontWeight: FontWeight.w400,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                ),
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -125,31 +144,20 @@ class FacultyDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpace.xl),
 
-                Text('Academic Credentials & Role', style: context.subtitle),
-                const SizedBox(height: AppSpace.md),
-                AppCard(
-                  color: palette.inputFill,
-                  child: Column(
-                    children: [
-                      _buildDetailRow(context, 'Designation', member.designation),
-                      const Divider(height: AppSpace.lg),
-                      _buildDetailRow(context, 'Subject Domain', member.subject),
-                      const Divider(height: AppSpace.lg),
-                      _buildDetailRow(context, 'Teaching Experience', member.experience),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpace.xl),
+                // Academic credentials. Each row needs a value from the server;
+                // the heading and the card go when none of them has one, so
+                // the screen never shows a label with nothing beside it.
+                ..._buildCredentialsBlock(context, palette.inputFill),
 
-                Text('About Mentor', style: context.subtitle),
-                const SizedBox(height: AppSpace.md),
-                Text(
-                  member.bio.isNotEmpty
-                      ? member.bio
-                      : 'Senior academic faculty at Roots Classes dedicated to conceptual clarity, rigorous derivation mastery, and individual student problem-solving pedagogy.',
-                  style: context.bodyMuted,
-                ),
-                const SizedBox(height: AppSpace.xl),
+                // About Mentor - the bio as written, or nothing. The old
+                // fallback paragraph described this teacher's dedication and
+                // pedagogy without anybody having said so.
+                if (member.bio.trim().isNotEmpty) ...[
+                  Text('About Mentor', style: context.subtitle),
+                  const SizedBox(height: AppSpace.md),
+                  Text(member.bio, style: context.bodyMuted),
+                  const SizedBox(height: AppSpace.xl),
+                ],
 
                 // Mentorship CTA
                 Container(
@@ -171,7 +179,9 @@ class FacultyDetailScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpace.xs),
                       Text(
-                        'Book a personalized doubt clearance and study roadmap session with ${member.name}.',
+                        member.name.trim().isEmpty
+                            ? 'Book a personalized doubt clearance and study roadmap session.'
+                            : 'Book a personalized doubt clearance and study roadmap session with ${member.name}.',
                         style: context.label.copyWith(
                           fontWeight: FontWeight.w400,
                           color: palette.textSecondary,
@@ -199,6 +209,37 @@ class FacultyDetailScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// The credentials card: one row per field the server actually filled in,
+  /// with dividers only between the rows that survive. Returns nothing - not
+  /// even the heading - when all three fields are empty.
+  List<Widget> _buildCredentialsBlock(BuildContext context, Color cardColor) {
+    final fields = <(String, String)>[
+      ('Designation', member.designation.trim()),
+      ('Subject Domain', member.subject.trim()),
+      ('Teaching Experience', member.experience.trim()),
+    ].where((f) => f.$2.isNotEmpty).toList();
+
+    if (fields.isEmpty) return const [];
+
+    final rows = <Widget>[];
+    for (final field in fields) {
+      if (rows.isNotEmpty) {
+        rows.add(const Divider(height: AppSpace.lg));
+      }
+      rows.add(_buildDetailRow(context, field.$1, field.$2));
+    }
+
+    return [
+      Text('Academic Credentials & Role', style: context.subtitle),
+      const SizedBox(height: AppSpace.md),
+      AppCard(
+        color: cardColor,
+        child: Column(children: rows),
+      ),
+      const SizedBox(height: AppSpace.xl),
+    ];
   }
 
   Widget _buildDetailRow(BuildContext context, String label, String value) {

@@ -1,53 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 
-class AskDoubtScreen extends StatefulWidget {
+/// Ask a doubt.
+///
+/// This screen used to be a form. A student picked a subject, named a chapter,
+/// typed out where they were stuck, tapped "Attach Question Snapshot" (which
+/// attached nothing and claimed "Photo attached successfully!"), and pressed
+/// "Submit Doubt to Faculty". `_handleSubmit` then set one boolean and showed
+/// "Doubt Submitted! Your doubt has been assigned to our faculty team." Nothing
+/// was sent anywhere. No faculty member ever saw the question and no answer was
+/// ever coming - the student just waited.
+///
+/// There is no route to send a doubt to (see `api_constants.dart`), so the form
+/// is gone rather than quietly throwing a student's question away. The screen
+/// now says so and hands over the centre's own phone number and email, which
+/// are read by a real person today.
+///
+/// TODO(backend): bring the form back once the server can take a doubt. It
+/// needs `POST /student/ask-doubt` (student id, subject, chapter, the question
+/// text, an optional image upload) and a way to read answers back, e.g.
+/// `GET /student/my-doubts`. Add both to `ApiConstants` and wire the form to a
+/// service in `lib/services/` - do not re-add a local-only form.
+class AskDoubtScreen extends StatelessWidget {
   final String? initialSubject;
 
   const AskDoubtScreen({super.key, this.initialSubject});
 
   @override
-  State<AskDoubtScreen> createState() => _AskDoubtScreenState();
-}
-
-class _AskDoubtScreenState extends State<AskDoubtScreen> {
-  final _formKey = GlobalKey<FormState>();
-  final _topicController = TextEditingController();
-  final _questionController = TextEditingController();
-  late String _selectedSubject;
-  bool _hasImageAttached = false;
-  bool _isSubmitted = false;
-
-  final List<String> _subjects = [
-    'Physics (Mechanics, Optics & Electrodynamics)',
-    'Chemistry (Organic, Inorganic & Physical)',
-    'Mathematics (Calculus, Algebra & Geometry)',
-    'Biology (Zoology & Botany)',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedSubject = widget.initialSubject ?? _subjects.first;
-    if (!_subjects.contains(_selectedSubject)) _selectedSubject = _subjects.first;
-  }
-
-  @override
-  void dispose() {
-    _topicController.dispose();
-    _questionController.dispose();
-    super.dispose();
-  }
-
-  void _handleSubmit() {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _isSubmitted = true);
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final subject = initialSubject?.trim() ?? '';
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Ask a Doubt & Mentorship'),
@@ -55,249 +40,227 @@ class _AskDoubtScreenState extends State<AskDoubtScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Reset / Refresh Form',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () async {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Refreshing doubt forum...'), duration: Duration(milliseconds: 600)),
-              );
-              await Future.delayed(const Duration(milliseconds: 350));
-              if (mounted) {
-                setState(() {
-                  _topicController.clear();
-                  _questionController.clear();
-                  _hasImageAttached = false;
-                  _isSubmitted = false;
-                });
-              }
-            },
-          ),
-        ],
       ),
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await Future.delayed(const Duration(milliseconds: 350));
-            if (mounted) {
-              setState(() {
-                _topicController.clear();
-                _questionController.clear();
-                _hasImageAttached = false;
-                _isSubmitted = false;
-              });
-            }
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpace.xl),
-            child: _isSubmitted ? _buildSuccessView() : _buildFormView(),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpace.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpace.lg),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: context.isDark
+                        ? [context.palette.card, context.palette.background]
+                        : const [AppColors.primary, Color(0xFF1D4ED8)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: AppRadii.xlAll,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpace.md),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.question_answer_rounded,
+                        color: Colors.white,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Academic Doubt Counter',
+                            style: context.subtitle.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpace.xs),
+                          Text(
+                            'Roots Classes faculty answer student doubts at the '
+                            'Ludhiana centre and over the phone.',
+                            style: context.caption.copyWith(
+                              fontSize: 12,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpace.xl),
+
+              Text(
+                'You cannot send a doubt from the app yet',
+                style: context.title,
+              ),
+              const SizedBox(height: AppSpace.sm),
+              Text(
+                'The app has no way to deliver a question to the faculty team, '
+                'so there is no form here. If it had one, your doubt would go '
+                'nowhere and nobody at the institute would know you asked.',
+                style: context.bodyMuted.copyWith(height: 1.45),
+              ),
+              const SizedBox(height: AppSpace.md),
+              Text(
+                'Ask the centre directly instead - a teacher answers on the '
+                'number below, and you can send a photo of the question on '
+                'WhatsApp.',
+                style: context.bodyMuted.copyWith(height: 1.45),
+              ),
+
+              if (subject.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.lg),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.menu_book_rounded,
+                      size: 18,
+                      color: context.palette.textSecondary,
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: Text(
+                        'Mention the subject: $subject',
+                        style: context.label.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+
+              const SizedBox(height: AppSpace.xl),
+              const _CentreContactSection(),
+            ],
           ),
         ),
       ),
     );
   }
+}
 
-  Widget _buildFormView() {
-    final palette = context.palette;
-    final accent = context.colors.primary;
+/// The centre's real phone number and email, with a tap that copies either one.
+///
+/// Copying is the whole action, and it is the honest one: the app has no
+/// package that can open the phone dialler, WhatsApp or an email app, and
+/// adding one is a separate decision. So the number is shown in full, the tap
+/// puts it on the clipboard, and the snackbar says exactly that - no
+/// "Dialing..." message for a call that never starts.
+class _CentreContactSection extends StatelessWidget {
+  const _CentreContactSection();
 
-    return Form(
-      key: _formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpace.lg),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: context.isDark
-                    ? [palette.card, palette.background]
-                    : const [AppColors.primary, Color(0xFF1D4ED8)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: AppRadii.xlAll,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.question_answer_rounded, color: Colors.white, size: 26),
-                ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Instant Academic Doubt Counter',
-                        style: context.subtitle.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        'Submit your questions or derivations. Our senior faculty answers within 24 hours with step-by-step video solutions.',
-                        style: context.caption.copyWith(
-                          fontSize: 12,
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpace.xl),
+  // The centre's published details, the same ones shown on the offline centre
+  // screen and in the drawer.
+  static const String _phone = '+91 98775-15330';
+  static const String _email = 'rootsclasses1313@gmail.com';
 
-          Text('Subject Domain *', style: context.label.copyWith(fontSize: 14)),
-          const SizedBox(height: AppSpace.sm),
-          DropdownButtonFormField<String>(
-            initialValue: _selectedSubject,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.menu_book_rounded),
-            ),
-            items: _subjects
-                .map((s) => DropdownMenuItem(
-                      value: s,
-                      child: Text(s, style: context.label),
-                    ))
-                .toList(),
-            onChanged: (val) {
-              if (val != null) setState(() => _selectedSubject = val);
-            },
-          ),
-          const SizedBox(height: AppSpace.lg),
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Contact the centre', style: context.subtitle),
+        const SizedBox(height: AppSpace.md),
+        _ContactRow(
+          icon: Icons.phone_in_talk_rounded,
+          color: const Color(0xFF10B981),
+          label: 'Call or WhatsApp',
+          value: _phone,
+          copyMessage: 'Phone number copied. Paste it into your phone or '
+              'WhatsApp to reach the centre.',
+        ),
+        const SizedBox(height: AppSpace.md),
+        _ContactRow(
+          icon: Icons.email_rounded,
+          color: const Color(0xFF2563EB),
+          label: 'Email the institute',
+          value: _email,
+          copyMessage: 'Email address copied. Paste it into your email app.',
+        ),
+      ],
+    );
+  }
+}
 
-          Text('Chapter / Topic Name *', style: context.label.copyWith(fontSize: 14)),
-          const SizedBox(height: AppSpace.sm),
-          TextFormField(
-            controller: _topicController,
-            decoration: const InputDecoration(
-              hintText: 'e.g. Rotational Mechanics, Aldehydes, Integration',
-              prefixIcon: Icon(Icons.tag_rounded),
-            ),
-            validator: (v) => (v == null || v.trim().isEmpty) ? 'Please specify chapter' : null,
-          ),
-          const SizedBox(height: AppSpace.lg),
+class _ContactRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
+  final String copyMessage;
 
-          Text('Describe Your Doubt in Detail *', style: context.label.copyWith(fontSize: 14)),
-          const SizedBox(height: AppSpace.sm),
-          TextFormField(
-            controller: _questionController,
-            maxLines: 5,
-            decoration: const InputDecoration(
-              hintText: 'Type your question, formula, or describe where you got stuck in the derivation...',
-            ),
-            validator: (v) => (v == null || v.trim().isEmpty) ? 'Please describe your doubt' : null,
-          ),
-          const SizedBox(height: AppSpace.lg),
+  const _ContactRow({
+    required this.icon,
+    required this.color,
+    required this.label,
+    required this.value,
+    required this.copyMessage,
+  });
 
-          // Attach Photo / Diagram Button
-          InkWell(
-            onTap: () {
-              setState(() => _hasImageAttached = !_hasImageAttached);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(_hasImageAttached ? 'Question photo attached successfully!' : 'Photo removed.'),
-                  backgroundColor: AppColors.primary,
-                ),
-              );
-            },
-            borderRadius: AppRadii.mdAll,
-            child: Container(
-              padding: const EdgeInsets.all(AppSpace.md),
+  Future<void> _copy(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    await Clipboard.setData(ClipboardData(text: value));
+    messenger.showSnackBar(SnackBar(content: Text(copyMessage)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () => _copy(context),
+      borderRadius: AppRadii.mdAll,
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(
+          color: context.palette.inputFill,
+          borderRadius: AppRadii.mdAll,
+          border: Border.all(color: context.palette.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(AppSpace.sm),
               decoration: BoxDecoration(
-                color: _hasImageAttached
-                    ? AppColors.success.withValues(alpha: 0.1)
-                    : palette.inputFill,
-                borderRadius: AppRadii.mdAll,
-                border: Border.all(
-                  color: _hasImageAttached ? AppColors.success : palette.border,
-                ),
+                color: color.withValues(alpha: 0.15),
+                shape: BoxShape.circle,
               ),
-              child: Row(
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    _hasImageAttached ? Icons.check_circle_rounded : Icons.add_photo_alternate_rounded,
-                    color: _hasImageAttached ? AppColors.success : accent,
-                  ),
-                  const SizedBox(width: AppSpace.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _hasImageAttached ? 'Photo Attached (question_snapshot.jpg)' : 'Attach Question Snapshot / Handwritten Work',
-                          style: context.label,
-                        ),
-                        Text(
-                          'Upload photo of textbook problem or your rough calculation',
-                          style: context.caption,
-                        ),
-                      ],
-                    ),
+                  Text(label, style: context.caption),
+                  const SizedBox(height: AppSpace.xxs),
+                  // A phone number lines up better with tabular figures.
+                  Text(
+                    value,
+                    style: context.label
+                        .copyWith(fontWeight: FontWeight.w700)
+                        .tabular,
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: AppSpace.xxl),
-
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _handleSubmit,
-              child: const Text('Submit Doubt to Faculty'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSuccessView() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpace.xl),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpace.xl),
-              decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.mark_email_read_rounded,
-                color: AppColors.success,
-                size: 64,
-              ),
-            ),
-            const SizedBox(height: AppSpace.xl),
-            Text('Doubt Submitted!', style: context.title),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              'Your doubt for ${_topicController.text.trim()} has been assigned to our faculty team.\nYou will receive a detailed solution and notification soon.',
-              textAlign: TextAlign.center,
-              style: context.bodyMuted,
-            ),
-            const SizedBox(height: AppSpace.xxl),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () => AppNavigator.pop(context),
-                child: const Text('Back to Dashboard'),
-              ),
+            const SizedBox(width: AppSpace.sm),
+            Icon(
+              Icons.copy_rounded,
+              size: 18,
+              color: context.palette.textSecondary,
             ),
           ],
         ),

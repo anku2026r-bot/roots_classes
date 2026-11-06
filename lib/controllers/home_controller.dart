@@ -13,14 +13,12 @@ class HomeController extends ChangeNotifier {
   HomeController({
     required HomeApiService homeApiService,
     required ClassesApiService classesApiService,
+  /// Starts empty. This used to inject a hand-written catalogue - banners
+  /// claiming "98% Selection Rate", named faculty with named qualifications,
+  /// and eight videos with view counts - so that invented content was the
+  /// first thing shown on every launch, before any request was made.
   })  : _homeApiService = homeApiService,
-        _classesApiService = classesApiService {
-    // Instant pre-population for 0ms initial load
-    _banners = _homeApiService.getDynamicBanners();
-    _teamMembers = _homeApiService.getDynamicTeamMembers();
-    _videos = _homeApiService.getDynamicVideos();
-    _programs = _classesApiService.getDynamicClassesCatalog();
-  }
+        _classesApiService = classesApiService;
 
   List<HomeBannerModel> _banners = [];
   List<TeamMemberModel> _teamMembers = [];
@@ -69,30 +67,33 @@ class HomeController extends ChangeNotifier {
     }
     _errorMessage = null;
 
+    // Each section is fetched on its own, so one missing route does not blank
+    // the whole page. With a single Future.wait, a 404 on /banners would also
+    // throw away a perfectly good course list.
+    final results = await Future.wait([
+      _guard(() async => _banners = await _homeApiService.getBanners()),
+      _guard(() async => _teamMembers = await _homeApiService.getTeamMembers()),
+      _guard(() async => _videos = await _homeApiService
+          .getEducationalVideos(category: _selectedVideoCategory)),
+      _guard(() async => _programs = await _classesApiService.getClasses()),
+    ]);
+
+    // Only call it a failure if nothing at all came back.
+    if (results.every((ok) => !ok)) {
+      _errorMessage = 'Could not load the home page. Please check your connection.';
+    }
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  /// Runs one section's fetch and reports whether it worked.
+  Future<bool> _guard(Future<void> Function() fetch) async {
     try {
-      final bannersFuture = _homeApiService.getBanners();
-      final teamFuture = _homeApiService.getTeamMembers();
-      final videosFuture = _homeApiService.getEducationalVideos(category: _selectedVideoCategory);
-      final programsFuture = _classesApiService.getClasses();
-
-      final results = await Future.wait([
-        bannersFuture,
-        teamFuture,
-        videosFuture,
-        programsFuture,
-      ]);
-
-      _banners = results[0] as List<HomeBannerModel>;
-      _teamMembers = results[1] as List<TeamMemberModel>;
-      _videos = results[2] as List<EducationalVideoModel>;
-      _programs = results[3] as List<ClassModel>;
-    } catch (e) {
-      if (_banners.isEmpty && _programs.isEmpty) {
-        _errorMessage = 'Could not load home page data. Please check connection.';
-      }
-    } finally {
-      _isLoading = false;
-      notifyListeners();
+      await fetch();
+      return true;
+    } catch (_) {
+      return false;
     }
   }
 
