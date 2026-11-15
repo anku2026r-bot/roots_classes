@@ -1,0 +1,67 @@
+default_platform(:android)
+
+platform :android do
+  def default_aab
+    File.expand_path("../../build/app/outputs/bundle/release/app-release.aab", __dir__)
+  end
+
+  def key_file
+    ENV["SUPPLY_JSON_KEY"] || "/Users/rajesh/Documents/Company Brain/12-Credentials/difwa-7aea2-fastlane-uploader.json"
+  end
+
+  desc "Build Flutter release App Bundle (AAB)"
+  lane :build do |options|
+    app_dir = File.expand_path("../..", __dir__)
+    backend = options[:backend] || "https://rootsclasses.in"
+    sh("cd #{app_dir} && flutter build appbundle --release --dart-define=API_BASE_URL=#{backend}")
+  end
+
+  desc "Upload existing AAB to Google Play internal testing track"
+  lane :internal do |options|
+    aab = options[:aab] || default_aab
+    UI.user_error!("AAB not found at #{aab}") unless File.exist?(aab)
+
+    upload_to_play_store(
+      json_key: key_file,
+      package_name: "com.rootsclasses.app",
+      track: "internal",
+      aab: aab,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      release_status: options[:status] || "draft"
+    )
+  end
+
+  desc "Upload existing AAB to Google Play production track"
+  lane :production do |options|
+    aab = options[:aab] || default_aab
+    UI.user_error!("AAB not found at #{aab}") unless File.exist?(aab)
+
+    upload_to_play_store(
+      json_key: key_file,
+      package_name: "com.rootsclasses.app",
+      track: "production",
+      aab: aab,
+      skip_upload_apk: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      release_status: options[:status] || "completed"
+    )
+  end
+
+  desc "Build and deploy to internal testing track"
+  lane :deploy_internal do |options|
+    build(options)
+    internal(options)
+  end
+
+  desc "Build and deploy to production"
+  lane :deploy do |options|
+    build(options)
+    production(options)
+  end
+end
+
