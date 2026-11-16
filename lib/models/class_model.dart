@@ -20,14 +20,12 @@ class EducatorModel {
 
   factory EducatorModel.fromJson(Map<String, dynamic> json) {
     return EducatorModel(
-      id: json['id'] as String? ?? '',
-      // Empty means "the server did not tell us". The UI must hide the field
-      // rather than show an invented name or qualification.
-      name: json['name'] as String? ?? '',
-      subject: json['subject'] as String? ?? '',
-      experience: json['experience'] as String? ?? '',
-      qualification: json['qualification'] as String? ?? '',
-      avatarUrl: json['avatarUrl'] as String?,
+      id: (json['id'] ?? json['_id'] ?? '').toString(),
+      name: (json['name'] ?? json['fullName'] ?? '').toString(),
+      subject: (json['subject'] ?? '').toString(),
+      experience: (json['experience'] ?? '').toString(),
+      qualification: (json['qualification'] ?? '').toString(),
+      avatarUrl: (json['avatarUrl'] ?? json['profilePic'] ?? json['avatar'])?.toString(),
     );
   }
 
@@ -61,14 +59,22 @@ class LectureModel {
   });
 
   factory LectureModel.fromJson(Map<String, dynamic> json) {
+    int duration = 0;
+    final rawDuration = json['durationMinutes'] ?? json['duration'];
+    if (rawDuration is num) {
+      duration = rawDuration.toInt();
+    } else if (rawDuration is String) {
+      duration = int.tryParse(rawDuration) ?? 0;
+    }
+
     return LectureModel(
-      id: json['id'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
-      isLive: json['isLive'] as bool? ?? false,
-      isCompleted: json['isCompleted'] as bool? ?? false,
-      videoUrl: json['videoUrl'] as String?,
-      scheduledAt: json['scheduledAt'] as String?,
+      id: (json['id'] ?? json['_id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      durationMinutes: duration,
+      isLive: json['isLive'] == true,
+      isCompleted: json['isCompleted'] == true,
+      videoUrl: (json['videoUrl'] ?? json['youtubeUrl'])?.toString(),
+      scheduledAt: json['scheduledAt']?.toString(),
     );
   }
 
@@ -100,12 +106,11 @@ class StudyMaterialModel {
 
   factory StudyMaterialModel.fromJson(Map<String, dynamic> json) {
     return StudyMaterialModel(
-      id: json['id'] as String? ?? '',
-      title: json['title'] as String? ?? '',
-      fileType: json['fileType'] as String? ?? 'PDF',
-      // No invented file size - the old default claimed every file was 2.4 MB.
-      fileSize: json['fileSize'] as String? ?? '',
-      downloadUrl: json['downloadUrl'] as String?,
+      id: (json['id'] ?? json['_id'] ?? '').toString(),
+      title: (json['title'] ?? json['name'] ?? '').toString(),
+      fileType: (json['fileType'] ?? 'PDF').toString(),
+      fileSize: (json['fileSize'] ?? '').toString(),
+      downloadUrl: (json['downloadUrl'] ?? json['fileUrl'] ?? json['notesUrl'])?.toString(),
     );
   }
 
@@ -207,50 +212,189 @@ class ClassModel {
     );
   }
 
+  static double _asDouble(dynamic val, [double def = 0.0]) {
+    if (val == null) return def;
+    if (val is num) return val.toDouble();
+    if (val is String) return double.tryParse(val) ?? def;
+    return def;
+  }
+
+  static int _asInt(dynamic val, [int def = 0]) {
+    if (val == null) return def;
+    if (val is num) return val.toInt();
+    if (val is String) return int.tryParse(val) ?? def;
+    return def;
+  }
+
   factory ClassModel.fromJson(Map<String, dynamic> json) {
+    // 1. Category parsing (safely handles String, Map with 'name'/'title', or null)
+    String parsedCategory = 'General';
+    final rawCategory = json['category'];
+    if (rawCategory is String && rawCategory.trim().isNotEmpty) {
+      parsedCategory = rawCategory.trim();
+    } else if (rawCategory is Map) {
+      final name = rawCategory['name'] ?? rawCategory['title'];
+      if (name != null && name.toString().trim().isNotEmpty) {
+        parsedCategory = name.toString().trim();
+      }
+    } else if (json['categoryName'] != null) {
+      parsedCategory = json['categoryName'].toString().trim();
+    }
+
+    // 2. Educator parsing (handles educator Map, instructor Map, instructorName String)
+    EducatorModel parsedEducator = const EducatorModel(
+      id: '',
+      name: '',
+      subject: '',
+      experience: '',
+      qualification: '',
+    );
+    if (json['educator'] is Map) {
+      parsedEducator = EducatorModel.fromJson(Map<String, dynamic>.from(json['educator']));
+    } else if (json['instructor'] is Map) {
+      final ins = Map<String, dynamic>.from(json['instructor']);
+      parsedEducator = EducatorModel(
+        id: (ins['_id'] ?? ins['id'] ?? '').toString(),
+        name: (ins['fullName'] ?? ins['name'] ?? '').toString(),
+        subject: (ins['subject'] ?? parsedCategory).toString(),
+        experience: (ins['experience'] ?? '').toString(),
+        qualification: (ins['qualification'] ?? '').toString(),
+        avatarUrl: (ins['avatarUrl'] ?? ins['profilePic'] ?? ins['avatar'])?.toString(),
+      );
+    } else if (json['instructorName'] != null && json['instructorName'].toString().trim().isNotEmpty) {
+      parsedEducator = EducatorModel(
+        id: '',
+        name: json['instructorName'].toString().trim(),
+        subject: parsedCategory,
+        experience: '',
+        qualification: '',
+      );
+    }
+
+    // 3. Price & Discount Price parsing
+    final double originalPrice = _asDouble(json['price'] ?? json['originalPrice']);
+    final double discountPrice = json['discountPrice'] != null
+        ? _asDouble(json['discountPrice'])
+        : originalPrice;
+
+    // 4. Banner / Thumbnail URL parsing (handles String, Map, or relative URL)
+    String? banner;
+    final rawThumb = json['thumbnail'] ?? json['bannerUrl'] ?? json['image'];
+    if (rawThumb is String && rawThumb.trim().isNotEmpty) {
+      banner = rawThumb.trim();
+    } else if (rawThumb is Map) {
+      final u = rawThumb['url'] ?? rawThumb['secure_url'];
+      if (u != null) banner = u.toString().trim();
+    }
+    if (banner != null && banner.isNotEmpty && banner.startsWith('/')) {
+      banner = 'https://root-class-812u.onrender.com$banner';
+    }
+
+    // 5. Lectures and Materials parsing
+    final List<LectureModel> lecturesList = [];
+    final List<StudyMaterialModel> materialsList = [];
+
+    if (json['lectures'] is List) {
+      for (final e in (json['lectures'] as List)) {
+        if (e is Map) {
+          try {
+            lecturesList.add(LectureModel.fromJson(Map<String, dynamic>.from(e)));
+          } catch (_) {}
+        }
+      }
+    }
+
+    if (json['materials'] is List) {
+      for (final e in (json['materials'] as List)) {
+        if (e is Map) {
+          try {
+            materialsList.add(StudyMaterialModel.fromJson(Map<String, dynamic>.from(e)));
+          } catch (_) {}
+        }
+      }
+    }
+
+    // If lectures or materials were not at root, but 'modules' list exists from backend
+    if (json['modules'] is List) {
+      for (final mod in (json['modules'] as List)) {
+        if (mod is Map && mod['chapters'] is List) {
+          for (final chap in (mod['chapters'] as List)) {
+            if (chap is Map && chap['topics'] is List) {
+              for (final top in (chap['topics'] as List)) {
+                if (top is Map) {
+                  final topicMap = Map<String, dynamic>.from(top);
+                  final topicTitle = (topicMap['title'] ?? '').toString();
+                  final vUrl = (topicMap['videoUrl'] ?? topicMap['youtubeUrl'])?.toString();
+                  if (vUrl != null && vUrl.isNotEmpty) {
+                    lecturesList.add(LectureModel(
+                      id: (topicMap['_id'] ?? topicMap['id'] ?? '').toString(),
+                      title: topicTitle.isNotEmpty ? topicTitle : 'Lecture',
+                      durationMinutes: _asInt(topicMap['duration']),
+                      isLive: false,
+                      isCompleted: false,
+                      videoUrl: vUrl,
+                    ));
+                  }
+
+                  final nUrl = topicMap['notesUrl']?.toString();
+                  if (nUrl != null && nUrl.isNotEmpty) {
+                    materialsList.add(StudyMaterialModel(
+                      id: (topicMap['_id'] ?? '').toString(),
+                      title: '${topicTitle.isNotEmpty ? topicTitle : "Notes"} (PDF)',
+                      fileType: 'PDF',
+                      downloadUrl: nUrl,
+                    ));
+                  }
+
+                  if (topicMap['resources'] is List) {
+                    for (final res in (topicMap['resources'] as List)) {
+                      if (res is Map) {
+                        final resMap = Map<String, dynamic>.from(res);
+                        materialsList.add(StudyMaterialModel(
+                          id: (resMap['_id'] ?? '').toString(),
+                          title: (resMap['title'] ?? 'Study Material').toString(),
+                          fileType: 'PDF',
+                          downloadUrl: (resMap['fileUrl'] ?? resMap['url'])?.toString(),
+                        ));
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    final int liveCount = _asInt(json['liveClassesCount']);
+    final int recCount = json['recordedLecturesCount'] != null
+        ? _asInt(json['recordedLecturesCount'])
+        : lecturesList.length;
+    final int matCount = json['studyMaterialsCount'] != null
+        ? _asInt(json['studyMaterialsCount'])
+        : materialsList.length;
+
     return ClassModel(
-      id: (json['_id'] ?? json['id'] ?? '') as String,
-      title: json['title'] as String? ?? '',
-      subtitle: json['subtitle'] as String? ?? (json['description'] as String? ?? ''),
-      description: json['description'] as String? ?? '',
-      category: json['category'] as String? ?? 'General',
-      // This used to invent "Dr. R.K. Verma, Ph.D. IIT Delhi" and show him as
-      // the teacher of any real course whose payload had no educator - a
-      // name-shaped claim printed next to a paid course.
-      educator: json['educator'] != null
-          ? EducatorModel.fromJson(Map<String, dynamic>.from(json['educator']))
-          : const EducatorModel(
-              id: '',
-              name: '',
-              subject: '',
-              experience: '',
-              qualification: '',
-            ),
-      validity: json['validity'] as String? ?? '1 Year',
-      price: (json['discountPrice'] != null
-          ? (json['discountPrice'] as num).toDouble()
-          : (json['price'] as num?)?.toDouble() ?? 0.0),
-      originalPrice: (json['price'] as num?)?.toDouble() ??
-          ((json['discountPrice'] as num?)?.toDouble() ?? 0.0),
-      isEnrolled: json['isEnrolled'] as bool? ?? false,
-      // 0 means "not provided". A brand-new course with no lectures used to
-      // advertise 4.8 stars, 850 students, 30 live classes and 100 lectures on
-      // the card the student pays from.
-      rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
-      totalStudents: (json['totalStudents'] as num?)?.toInt() ?? 0,
-      bannerUrl: (json['thumbnail'] ?? json['bannerUrl']) as String?,
-      liveClassesCount: (json['liveClassesCount'] as num?)?.toInt() ?? 0,
-      recordedLecturesCount: (json['recordedLecturesCount'] as num?)?.toInt() ?? 0,
-      studyMaterialsCount: (json['studyMaterialsCount'] as num?)?.toInt() ?? 0,
-      testSeriesCount: (json['testSeriesCount'] as num?)?.toInt() ?? 0,
-      lectures: (json['lectures'] as List<dynamic>?)
-              ?.map((e) => LectureModel.fromJson(Map<String, dynamic>.from(e)))
-              .toList() ??
-          const [],
-      materials: (json['materials'] as List<dynamic>?)
-              ?.map((e) => StudyMaterialModel.fromJson(Map<String, dynamic>.from(e)))
-              .toList() ??
-          const [],
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      subtitle: (json['subtitle'] ?? json['description'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      category: parsedCategory,
+      educator: parsedEducator,
+      validity: (json['validity'] ?? json['duration'] ?? '1 Year').toString(),
+      price: discountPrice,
+      originalPrice: originalPrice,
+      isEnrolled: json['isEnrolled'] == true,
+      rating: _asDouble(json['rating']),
+      totalStudents: _asInt(json['totalStudents']),
+      bannerUrl: banner,
+      liveClassesCount: liveCount,
+      recordedLecturesCount: recCount,
+      studyMaterialsCount: matCount,
+      testSeriesCount: _asInt(json['testSeriesCount']),
+      lectures: lecturesList,
+      materials: materialsList,
     );
   }
 

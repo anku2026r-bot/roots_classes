@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../widgets/app_card.dart';
-import '../../widgets/bouncing_pressable.dart';
 import '../../widgets/stat_tile.dart';
 
 /// The banner at the top of the profile: the academy header, the student
@@ -113,287 +111,163 @@ class ProfileHeroCard extends StatelessWidget {
         ),
     ];
 
-    return AppCard(
-      raised: true,
-      radius: AppRadii.xl,
-      padding: EdgeInsets.zero,
-      child: ClipRRect(
-        borderRadius: AppRadii.xlAll,
-        child: Column(
-          children: [
-            // Top Curved Academy Header Banner
-            Container(
-              height: 96,
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.lg,
-                vertical: AppSpace.md,
-              ),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF0B132B), // Obsidian Slate
-                    Color(0xFF1E3A8A), // Prestige Royal Navy
-                    Color(0xFF0284C7), // Electric Ocean Blue
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: palette.border,
+          width: 1,
+        ),
+      ),
+      padding: const EdgeInsets.all(AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 1. Student Profile Header Row (Compact & Flat)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Clean Avatar (No Glow Shadow)
+              Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  // Brand Tagline
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(AppSpace.xs),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white30, width: 0.8),
-                          ),
-                          child: const Icon(
-                            Icons.school_rounded,
-                            size: 14,
-                            color: Color(0xFFFBBF24),
-                          ),
+                  Container(
+                    width: 58,
+                    height: 58,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF2563EB), Color(0xFF0078FF)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    child: Center(
+                      child: Text(
+                        userName.isNotEmpty ? userName[0].toUpperCase() : 'S',
+                        style: context.subtitle.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          fontSize: 22,
                         ),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'ROOTS CLASSES',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.caption.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.2,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              Text(
-                                'EXCELLENCE • EST. 2012',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.caption.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.8,
-                                  color: Colors.white.withValues(alpha: 0.75),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-
-                  // A gold "RSAT 100% SCHOLAR" ribbon used to sit here for
-                  // every student. Nothing on the account says who holds that
-                  // scholarship.
-                  // TODO(backend): to show it again the server would have to
-                  // send the student's own awards - e.g. a `scholarships` list
-                  // on the profile response with a name, the award year and
-                  // the waiver percentage.
-                ],
-              ),
-            ),
-
-            // Student Info Body Section
-            Padding(
-              padding: const EdgeInsets.all(AppSpace.lg),
-              child: Column(
-                children: [
-                  // Profile Avatar & Info Row
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // Glowing Avatar with Camera Badge
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Container(
-                            width: 68,
-                            height: 68,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFF2563EB), Color(0xFF0284C7)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              boxShadow: AppShadows.glow(const Color(0xFF0284C7)),
-                            ),
-                            child: Center(
-                              child: Text(
-                                userName.isNotEmpty ? userName[0].toUpperCase() : 'S',
-                                style: context.headline.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
+                  Positioned(
+                    bottom: 0,
+                    right: 0,
+                    child: InkWell(
+                      onTap: onEditProfile,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0078FF),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: palette.card,
+                            width: 2,
                           ),
-                          Positioned(
-                            bottom: -2,
-                            right: -2,
-                            child: InkWell(
-                              onTap: onEditProfile,
-                              child: Container(
-                                padding: const EdgeInsets.all(AppSpace.xs),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0284C7),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: palette.card,
-                                    width: 2,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.camera_alt_rounded,
-                                  size: 10,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(width: AppSpace.md),
-
-                      // Student Name, Email, Copyable Roll Number
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    userName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.subtitle.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                if (isVerified) ...[
-                                  const SizedBox(width: AppSpace.xs),
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    size: 17,
-                                    color: Color(0xFF0284C7),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            // No email on the account, no email line.
-                            if (hasEmail) ...[
-                              const SizedBox(height: AppSpace.xxs),
-                              Text(
-                                userEmail!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.caption,
-                              ),
-                            ],
-
-                            // The copyable pill. It said "Roll No" and showed
-                            // a number made up on the phone from the hash of
-                            // the account id; there is no roll number on the
-                            // account. It shows the account's own id now, and
-                            // is left out when we have none.
-                            // TODO(backend): send the centre's real roll number
-                            // (e.g. `rollNumber` on the profile response) if
-                            // this is to read "Roll No" again.
-                            if (hasStudentId) ...[
-                              const SizedBox(height: AppSpace.sm),
-                              InkWell(
-                                onTap: () => _copyStudentId(context),
-                                borderRadius: AppRadii.smAll,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpace.sm,
-                                    vertical: AppSpace.xxs,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: palette.inputFill,
-                                    borderRadius: AppRadii.smAll,
-                                    border: Border.all(
-                                      color: palette.border,
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.content_copy_rounded,
-                                        size: 10,
-                                        color: Color(0xFF0284C7),
-                                      ),
-                                      const SizedBox(width: AppSpace.xs),
-                                      Flexible(
-                                        child: Text(
-                                          'Student ID: ${studentId!}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: context.caption
-                                              .copyWith(
-                                                fontWeight: FontWeight.w700,
-                                                color: palette.textPrimary,
-                                              )
-                                              .tabular,
-                                        ),
-                                      ),
-                                      const SizedBox(width: AppSpace.xs),
-                                      Text(
-                                        '(Tap to copy)',
-                                        style: context.caption,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_rounded,
+                          size: 10,
+                          color: Colors.white,
                         ),
                       ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(width: AppSpace.md),
 
-                      // Edit Profile Pill Button
-                      BouncingPressable(
-                        onTap: onEditProfile,
-                        borderRadius: AppRadii.lgAll,
+              // Name, Email & Student ID
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.subtitle.copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ),
+                        if (isVerified) ...[
+                          const SizedBox(width: AppSpace.xs),
+                          const Icon(
+                            Icons.verified_rounded,
+                            size: 16,
+                            color: Color(0xFF0078FF),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (hasEmail) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        userEmail!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.caption.copyWith(
+                          color: palette.textSecondary,
+                        ),
+                      ),
+                    ],
+                    if (hasStudentId) ...[
+                      const SizedBox(height: 6),
+                      InkWell(
+                        onTap: () => _copyStudentId(context),
+                        borderRadius: BorderRadius.circular(6),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpace.sm,
-                            vertical: AppSpace.xs,
+                            horizontal: 6,
+                            vertical: 2,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                            borderRadius: AppRadii.lgAll,
+                            color: context.isDark
+                                ? Colors.white.withValues(alpha: 0.06)
+                                : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(6),
                             border: Border.all(
-                              color: const Color(0xFF0284C7).withValues(alpha: 0.3),
+                              color: palette.border,
                               width: 0.8,
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.edit_outlined, size: 11, color: Color(0xFF0284C7)),
-                              const SizedBox(width: AppSpace.xs),
+                              const Icon(
+                                Icons.content_copy_rounded,
+                                size: 10,
+                                color: Color(0xFF0078FF),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'Student ID: ${studentId!}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: context.caption.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 10,
+                                    color: palette.textPrimary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
                               Text(
-                                'Edit',
+                                '(Tap)',
                                 style: context.caption.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF0284C7),
+                                  fontSize: 9,
+                                  color: palette.textSecondary,
                                 ),
                               ),
                             ],
@@ -401,125 +275,162 @@ class ProfileHeroCard extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ],
+                ),
+              ),
+
+              // Edit Button (Clean & Compact)
+              InkWell(
+                onTap: onEditProfile,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
                   ),
-
-                  // Program Capsule Tag - only when we know the programme.
-                  if (programmeLabel != null) ...[
-                    const SizedBox(height: AppSpace.md),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.sm,
-                        vertical: AppSpace.xs,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0078FF).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFF0078FF).withValues(alpha: 0.25),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.edit_outlined,
+                        size: 12,
+                        color: Color(0xFF0078FF),
                       ),
-                      decoration: BoxDecoration(
-                        color: palette.primarySoft,
-                        borderRadius: AppRadii.smAll,
-                        border: Border.all(
-                          color: context.colors.primary.withValues(alpha: 0.25),
-                          width: 0.8,
+                      const SizedBox(width: 4),
+                      Text(
+                        'Edit',
+                        style: context.caption.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF0078FF),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.school_rounded, size: 12.5, color: Color(0xFF2563EB)),
-                          const SizedBox(width: AppSpace.sm),
-                          Expanded(
-                            child: Text(
-                              programmeLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.caption.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: context.isDark
-                                    ? const Color(0xFF93C5FD)
-                                    : const Color(0xFF1E40AF),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
 
-                  // The figures we have. Hidden entirely while neither count
-                  // is known, so an empty box never stands in for data.
-                  if (metrics.isNotEmpty) ...[
-                    const SizedBox(height: AppSpace.md),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpace.sm,
-                        horizontal: AppSpace.sm,
-                      ),
-                      decoration: BoxDecoration(
-                        color: palette.background,
-                        borderRadius: AppRadii.smAll,
-                        border: Border.all(color: palette.border, width: 0.8),
-                      ),
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < metrics.length; i++) ...[
-                            if (i > 0) const _MetricDivider(),
-                            Expanded(child: metrics[i]),
-                          ],
-                        ],
+          // 2. Program Capsule (if present)
+          if (programmeLabel != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.sm,
+                vertical: 5,
+              ),
+              decoration: BoxDecoration(
+                color: palette.primarySoft,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: context.colors.primary.withValues(alpha: 0.2),
+                  width: 0.8,
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.school_rounded, size: 13, color: Color(0xFF0078FF)),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Text(
+                      programmeLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.caption.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: context.isDark
+                            ? const Color(0xFF93C5FD)
+                            : const Color(0xFF1E40AF),
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+          ],
 
-                  // Profile Completion Mini Bar.
-                  //
-                  // This was a flat "Profile 85% Completed" with a bar fixed
-                  // at 0.85 for everyone. It is counted from the account's own
-                  // fields now, and left off when there is no account loaded.
-                  if (profileCompletion != null) ...[
-                    const SizedBox(height: AppSpace.sm),
-                    Row(
-                      children: [
-                        const Icon(Icons.verified_user_rounded, size: 12, color: Color(0xFF10B981)),
-                        const SizedBox(width: AppSpace.xs),
-                        Text(
-                          'Profile ${(profileCompletion! * 100).round()}% Completed',
-                          style: context.caption
-                              .copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: palette.textPrimary,
-                              )
-                              .tabular,
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: AppRadii.pillAll,
-                            child: LinearProgressIndicator(
-                              value: profileCompletion!,
-                              minHeight: 4,
-                              backgroundColor: palette.border,
-                              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
-                            ),
-                          ),
-                        ),
-                        if (profileCompletion! < 1) ...[
-                          const SizedBox(width: AppSpace.sm),
-                          InkWell(
-                            onTap: onEditProfile,
-                            child: Text(
-                              'Complete Now >',
-                              style: context.caption.copyWith(
-                                fontWeight: FontWeight.bold,
-                                color: const Color(0xFF0284C7),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+          // 3. Compact Metrics Row
+          if (metrics.isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                vertical: AppSpace.xs,
+                horizontal: AppSpace.sm,
+              ),
+              decoration: BoxDecoration(
+                color: context.isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: palette.border, width: 0.8),
+              ),
+              child: Row(
+                children: [
+                  for (var i = 0; i < metrics.length; i++) ...[
+                    if (i > 0) const _MetricDivider(),
+                    Expanded(child: metrics[i]),
                   ],
                 ],
               ),
             ),
           ],
-        ),
+
+          // 4. Clean Profile Completion Progress
+          if (profileCompletion != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            Row(
+              children: [
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 13,
+                  color: Color(0xFF10B981),
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  'Profile ${(profileCompletion! * 100).round()}% Completed',
+                  style: context.caption.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(3),
+                    child: LinearProgressIndicator(
+                      value: profileCompletion!,
+                      minHeight: 4,
+                      backgroundColor: palette.border,
+                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                    ),
+                  ),
+                ),
+                if (profileCompletion! < 1) ...[
+                  const SizedBox(width: AppSpace.sm),
+                  InkWell(
+                    onTap: onEditProfile,
+                    child: Text(
+                      'Complete Now >',
+                      style: context.caption.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF0078FF),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

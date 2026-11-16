@@ -6,7 +6,6 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/validators.dart';
 import '../../controllers/auth_controller.dart';
 import '../home/home_screen.dart';
-import '../widgets/app_logo.dart';
 import '../widgets/custom_button.dart';
 import '../widgets/custom_text_field.dart';
 import '../widgets/password_strength_bar.dart';
@@ -123,6 +122,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        title: Text(
+          'Create Account',
+          style: context.title.copyWith(fontWeight: FontWeight.w700),
+        ),
+        centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () {
@@ -136,7 +142,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
               horizontal: AppSpace.xl,
-              vertical: AppSpace.sm,
+              vertical: AppSpace.xs,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
@@ -145,24 +151,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Brand Logo
-                    const AppLogo(iconSize: 52, showTagline: false),
-                    const SizedBox(height: AppSpace.xl),
-
-                    // Header
-                    Text(
-                      AppStrings.createAccountTitle,
-                      textAlign: TextAlign.center,
-                      style: context.headline,
-                    ),
-                    const SizedBox(height: AppSpace.xs),
-                    Text(
-                      'Join Roots Classes to start your learning journey',
-                      textAlign: TextAlign.center,
-                      style: context.bodyMuted,
-                    ),
-                    const SizedBox(height: AppSpace.xl),
-
                     // Error Banner
                     if (auth.errorMessage != null) ...[
                       _ErrorBanner(

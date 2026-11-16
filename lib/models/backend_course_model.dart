@@ -21,25 +21,54 @@ class BackendCourseModel {
     this.modules = const [],
   });
 
+  static double _asDouble(dynamic val, [double def = 0.0]) {
+    if (val == null) return def;
+    if (val is num) return val.toDouble();
+    if (val is String) return double.tryParse(val) ?? def;
+    return def;
+  }
+
   factory BackendCourseModel.fromJson(Map<String, dynamic> json) {
     var rawModules = json['modules'];
     List<CourseModuleModel> parsedModules = [];
     if (rawModules is List) {
-      parsedModules = rawModules
-          .map((m) => CourseModuleModel.fromJson(Map<String, dynamic>.from(m)))
-          .toList();
+      for (final m in rawModules) {
+        if (m is Map) {
+          try {
+            parsedModules.add(CourseModuleModel.fromJson(Map<String, dynamic>.from(m)));
+          } catch (_) {}
+        }
+      }
     }
 
+    String? categoryStr;
+    final rawCat = json['category'];
+    if (rawCat is String) {
+      categoryStr = rawCat;
+    } else if (rawCat is Map) {
+      final name = rawCat['name'] ?? rawCat['title'];
+      if (name != null) categoryStr = name.toString();
+    }
+
+    String? thumbStr;
+    final rawThumb = json['thumbnail'] ?? json['image'];
+    if (rawThumb is String) {
+      thumbStr = rawThumb;
+    } else if (rawThumb is Map) {
+      thumbStr = (rawThumb['url'] ?? rawThumb['secure_url'])?.toString();
+    }
+
+    final double priceVal = _asDouble(json['price']);
+    final double discountVal = json['discountPrice'] != null ? _asDouble(json['discountPrice']) : priceVal;
+
     return BackendCourseModel(
-      id: (json['_id'] ?? json['id'] ?? '') as String,
-      title: (json['title'] ?? '') as String,
-      description: json['description'] as String?,
-      price: (json['price'] != null ? (json['price'] as num).toDouble() : 0.0),
-      discountPrice: (json['discountPrice'] != null
-          ? (json['discountPrice'] as num).toDouble()
-          : (json['price'] != null ? (json['price'] as num).toDouble() : 0.0)),
-      thumbnail: json['thumbnail'] as String?,
-      category: json['category'] as String?,
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      description: json['description']?.toString(),
+      price: priceVal,
+      discountPrice: discountVal,
+      thumbnail: thumbStr,
+      category: categoryStr,
       isApproved: json['isApproved'] as bool? ?? true,
       modules: parsedModules,
     );

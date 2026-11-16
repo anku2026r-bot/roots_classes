@@ -12,7 +12,7 @@ platform :android do
   desc "Build Flutter release App Bundle (AAB)"
   lane :build do |options|
     app_dir = File.expand_path("../..", __dir__)
-    backend = options[:backend] || "https://rootsclasses.in"
+    backend = options[:backend] || "https://www.rootsclasses.in"
     sh("cd #{app_dir} && flutter build appbundle --release --dart-define=API_BASE_URL=#{backend}")
   end
 

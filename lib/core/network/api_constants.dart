@@ -1,32 +1,46 @@
 class ApiConstants {
   ApiConstants._();
 
+  /// Canonical live backend URL deployed on Render.
+  static const String liveBackendUrl = 'https://root-class-812u.onrender.com';
+
   /// Base URL for the backend server.
   ///
-  /// Release builds MUST pass the live address at build time:
-  ///   flutter build appbundle --dart-define=API_BASE_URL=https://api.example.com
-  /// Without it the app falls back to the local dev server, which no phone can
-  /// reach. `tool/build_release.sh` passes the flag so a release can never ship
-  /// pointing at localhost by accident.
+  /// Release builds can pass a custom address or default to the live Render backend.
   static const String _compiledBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:5050',
+    defaultValue: liveBackendUrl,
   );
 
   /// True when the app was built without a real backend address.
   static bool get isUsingLocalDevServer =>
       _baseUrl.contains('localhost') || _baseUrl.contains('127.0.0.1');
 
-  static String _baseUrl = _compiledBaseUrl;
+  static String _normalize(String url) {
+    var trimmed = url.trim();
+    if (trimmed.isEmpty) return liveBackendUrl;
+    if (trimmed.endsWith('/')) {
+      trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
+    // rootsclasses.in and www.rootsclasses.in point to the Vercel static site.
+    // The live backend API runs on Render at https://root-class-812u.onrender.com.
+    if (trimmed == 'https://rootsclasses.in' ||
+        trimmed == 'https://www.rootsclasses.in' ||
+        trimmed == 'http://rootsclasses.in' ||
+        trimmed == 'http://www.rootsclasses.in') {
+      trimmed = liveBackendUrl;
+    }
+    return trimmed;
+  }
+
+  static String _baseUrl = _normalize(_compiledBaseUrl);
 
   static String get baseUrl => _baseUrl;
 
   static set baseUrl(String value) {
-    final trimmed = value.trim();
-    if (trimmed.isEmpty) return;
-    _baseUrl = trimmed.endsWith('/')
-        ? trimmed.substring(0, trimmed.length - 1)
-        : trimmed;
+    final normalized = _normalize(value);
+    if (normalized.isEmpty) return;
+    _baseUrl = normalized;
   }
 
   /// Request timeouts. These are the whole budget for a request, so they have

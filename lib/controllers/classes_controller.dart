@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import '../core/network/api_exceptions.dart';
 import '../models/class_model.dart';
 import '../models/enrollment_model.dart';
 import '../services/classes_api_service.dart';
@@ -63,7 +64,24 @@ class ClassesController extends ChangeNotifier {
     } catch (e) {
       if (sequence != _fetchSequence) return;
       if (_classes.isEmpty) {
-        _errorMessage = 'Failed to load classes: $e';
+        final errStr = e.toString().toLowerCase();
+        if (e is ApiException) {
+          _errorMessage = e.message;
+        } else if (errStr.contains('socketexception') ||
+            errStr.contains('networkexception') ||
+            errStr.contains('timeoutexception') ||
+            errStr.contains('handshakeexception') ||
+            errStr.contains('connection refused') ||
+            errStr.contains('clientexception')) {
+          _errorMessage = 'Unable to connect to server. Please check your internet connection.';
+        } else if (errStr.contains('serverexception') ||
+            errStr.contains('500') ||
+            errStr.contains('502') ||
+            errStr.contains('503')) {
+          _errorMessage = 'Classes are temporarily unavailable. Please try again shortly.';
+        } else {
+          _errorMessage = 'Unable to load classes right now. Tap Retry to reload.';
+        }
       }
     } finally {
       if (sequence == _fetchSequence) {

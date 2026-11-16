@@ -170,8 +170,8 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     child: Row(
                       children: [
                         _buildSegmentTab(0, 'Academics', Icons.school_rounded),
-                        _buildSegmentTab(1, 'ID & Receipts', Icons.badge_rounded),
-                        _buildSegmentTab(2, 'Account & Help', Icons.manage_accounts_rounded),
+                        _buildSegmentTab(1, 'ID & Fees', Icons.badge_rounded),
+                        _buildSegmentTab(2, 'Settings', Icons.tune_rounded),
                       ],
                     ),
                   ),
@@ -263,7 +263,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 ? (context.isDark ? context.colors.primary : palette.card)
                 : Colors.transparent,
             borderRadius: AppRadii.mdAll,
-            boxShadow: isSelected ? AppShadows.card(context.isDark) : AppShadows.none,
+            border: isSelected && !context.isDark
+                ? Border.all(color: palette.border, width: 0.8)
+                : null,
+            boxShadow: AppShadows.none,
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

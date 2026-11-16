@@ -145,19 +145,30 @@ class TestSeriesModel {
   }
 
   factory TestSeriesModel.fromJson(Map<String, dynamic> json) {
-    final String parsedId = (json['_id'] ?? json['id'] ?? '') as String;
-    final String parsedTitle = (json['title'] ?? '') as String;
+    final String parsedId = (json['_id'] ?? json['id'] ?? '').toString();
+    final String parsedTitle = (json['title'] ?? '').toString();
     final int parsedDuration = json['duration'] != null
         ? (json['duration'] as num).toInt()
         : ((json['durationMinutes'] as num?)?.toInt() ?? 0);
     final double parsedPrice = (json['price'] as num?)?.toDouble() ?? 0.0;
     final bool parsedIsPaid = json['isPaid'] as bool? ?? (parsedPrice > 0);
 
+    String parsedCat = 'General';
+    final rawCat = json['category'] ?? json['className'];
+    if (rawCat is String && rawCat.trim().isNotEmpty) {
+      parsedCat = rawCat.trim();
+    } else if (rawCat is Map) {
+      final name = rawCat['name'] ?? rawCat['title'];
+      if (name != null && name.toString().trim().isNotEmpty) {
+        parsedCat = name.toString().trim();
+      }
+    }
+
     return TestSeriesModel(
       id: parsedId,
       title: parsedTitle,
-      description: json['description'] as String? ?? '',
-      category: (json['category'] ?? json['className'] ?? 'General') as String,
+      description: (json['description'] ?? '').toString(),
+      category: parsedCat,
       // 0 means "not provided" - these used to claim 10 tests, 75 questions
       // and 300 marks for any series the server described loosely.
       numberOfTests: (json['numberOfTests'] as num?)?.toInt() ?? 0,

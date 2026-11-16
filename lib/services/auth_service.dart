@@ -579,7 +579,7 @@ class ApiAuthService implements AuthService {
       'password': password,
       'phone': phone ?? '9876543210',
       'dateofBirth': dateofBirth ?? '2005-04-15',
-      'gender': gender ?? 'Male',
+      'gender': (gender ?? 'male').toLowerCase(),
       'currentClass': currentClass ?? '11th',
       'interestedCourse': interestedCourse ?? 'NEET',
       'address': address ?? 'Delhi, India',

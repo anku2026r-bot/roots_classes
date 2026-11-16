@@ -82,9 +82,19 @@ class ApiClient {
       );
 
       try {
-        final response = await _client
+        var response = await _client
             .get(uri, headers: requestHeaders)
             .timeout(ApiConstants.receiveTimeout);
+
+        // Follow redirect if 301, 302, 303, 307, 308
+        if ((response.statusCode >= 301 && response.statusCode <= 308) &&
+            response.headers['location'] != null) {
+          final loc = response.headers['location']!;
+          final redirectUri = Uri.parse(loc.startsWith('http') ? loc : '$base$loc');
+          response = await _client
+              .get(redirectUri, headers: requestHeaders)
+              .timeout(ApiConstants.receiveTimeout);
+        }
 
         AppLogger.logResponse(
           method: 'GET',
@@ -159,13 +169,27 @@ class ApiClient {
       );
 
       try {
-        final response = await _client
+        var response = await _client
             .post(
               uri,
               headers: requestHeaders,
               body: body != null ? jsonEncode(body) : null,
             )
             .timeout(ApiConstants.receiveTimeout);
+
+        // Follow redirect if 301, 302, 307, 308
+        if ((response.statusCode >= 301 && response.statusCode <= 308) &&
+            response.headers['location'] != null) {
+          final loc = response.headers['location']!;
+          final redirectUri = Uri.parse(loc.startsWith('http') ? loc : '$base$loc');
+          response = await _client
+              .post(
+                redirectUri,
+                headers: requestHeaders,
+                body: body != null ? jsonEncode(body) : null,
+              )
+              .timeout(ApiConstants.receiveTimeout);
+        }
 
         AppLogger.logResponse(
           method: 'POST',
@@ -216,46 +240,78 @@ class ApiClient {
     }
 
     if (code >= 200 && code < 300) {
+      if (body is String &&
+          (body.trim().toLowerCase().startsWith('<!doctype html') ||
+              body.trim().toLowerCase().startsWith('<html'))) {
+        throw NotFoundException('API endpoint not found (HTML page returned).');
+      }
       return body;
     }
 
+    final message = _extractErrorMessage(body, code);
+
     switch (code) {
       case 400:
-        throw ApiException(
-          body is Map && body['message'] != null
-              ? body['message']
-              : 'Bad Request. Please check your parameters.',
-          statusCode: 400,
-          details: body,
-        );
+        throw ApiException(message, statusCode: 400, details: body);
       case 401:
-        throw UnauthorizedException(
-          body is Map && body['message'] != null
-              ? body['message']
-              : 'Unauthorized access. Please login again.',
-        );
+        throw UnauthorizedException(message);
+      case 403:
+        throw ApiException(message, statusCode: 403, details: body);
       case 404:
-        throw NotFoundException(
-          body is Map && body['message'] != null
-              ? body['message']
-              : 'Requested resource not found.',
-        );
+        throw NotFoundException(message);
+      case 409:
+        throw ApiException(message, statusCode: 409, details: body);
+      case 422:
+        throw ApiException(message, statusCode: 422, details: body);
+      case 429:
+        throw ApiException(message, statusCode: 429, details: body);
       case 500:
       case 502:
       case 503:
-        throw ServerException(
-          body is Map && body['message'] != null
-              ? body['message']
-              : 'Server error occurred. Please try again later.',
-        );
+      case 504:
+        throw ServerException(message);
       default:
-        throw ApiException(
-          body is Map && body['message'] != null
-              ? body['message']
-              : 'Unexpected error occurred ($code).',
-          statusCode: code,
-          details: body,
-        );
+        throw ApiException(message, statusCode: code, details: body);
+    }
+  }
+
+  String _extractErrorMessage(dynamic body, int statusCode) {
+    if (body is Map) {
+      if (body['message'] is String && (body['message'] as String).trim().isNotEmpty) {
+        return (body['message'] as String).trim();
+      }
+      if (body['error'] is String && (body['error'] as String).trim().isNotEmpty) {
+        return (body['error'] as String).trim();
+      }
+      if (body['msg'] is String && (body['msg'] as String).trim().isNotEmpty) {
+        return (body['msg'] as String).trim();
+      }
+    }
+    switch (statusCode) {
+      case 400:
+        return 'Invalid request details. Please check your inputs.';
+      case 401:
+        return 'Incorrect email or password. Please try again.';
+      case 403:
+        return 'Access denied. You do not have permission for this action.';
+      case 404:
+        return 'Requested service or resource not found.';
+      case 409:
+        return 'An account with this email address already exists. Please sign in instead.';
+      case 422:
+        return 'Validation failed. Please verify your submitted information.';
+      case 429:
+        return 'Too many attempts. Please try again in a few moments.';
+      case 500:
+      case 502:
+      case 503:
+      case 504:
+        return 'Server is temporarily busy or updating. Please try again shortly.';
+      default:
+        if (statusCode >= 300 && statusCode < 400) {
+          return 'Request was redirected. Please try again.';
+        }
+        return 'Unable to complete request. Please try again.';
     }
   }
 }

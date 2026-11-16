@@ -14,12 +14,10 @@ import '../test_series/test_result_screen.dart';
 import 'package:flutter/services.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/app_logo.dart';
-import '../widgets/bouncing_pressable.dart';
 import '../widgets/empty_state.dart';
 import 'home_view.dart';
 import '../profile/student_profile_screen.dart';
 import '../notifications/notifications_screen.dart';
-import '../counseling/academic_counseling_screen.dart';
 import '../../core/utils/app_navigator.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -34,11 +32,11 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedTabIndex = 0;
 
   static const List<String> _titles = [
-    'Home',
-    'Classes & Batches',
-    'Test Series',
-    'My Learnings',
-    'My Profile',
+    'Roots Classes',
+    'Classes',
+    'Tests',
+    'My Learning',
+    'Profile',
   ];
 
   void _showNotificationsModal(BuildContext context) {
@@ -80,117 +78,122 @@ class _HomeScreenState extends State<HomeScreen> {
         onNavigateTab: _selectTab,
       ),
       appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.menu_rounded),
-          tooltip: 'Open Menu',
-          onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        leading: Center(
+          child: Padding(
+            padding: const EdgeInsets.only(left: AppSpace.md),
+            child: InkWell(
+              onTap: () => _scaffoldKey.currentState?.openDrawer(),
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: context.isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.04),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: context.isDark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : Colors.black.withValues(alpha: 0.06),
+                    width: 1,
+                  ),
+                ),
+                child: const Icon(Icons.notes_rounded, size: 20),
+              ),
+            ),
+          ),
         ),
-        // Everything here must be able to shrink. The title Column had no
-        // Expanded, so once the actions claimed their width the text ran past
-        // the end of the bar and Flutter drew the overflow stripe across it.
-        titleSpacing: 0,
+        leadingWidth: 56,
+        titleSpacing: AppSpace.sm,
         title: _selectedTabIndex == 0
             ? Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const AppLogo(iconSize: 28, showTagline: false, isCompact: true),
+                  const AppLogo(iconSize: 32, showTagline: false, isCompact: true),
                   const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Roots Classes',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.titleSmall.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          'Ludhiana • Premier Institute',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.caption,
-                        ),
-                      ],
+                  Text(
+                    'Roots Classes',
+                    style: context.subtitle.copyWith(
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
                     ),
                   ),
                 ],
               )
-            : Row(
-                children: [
-                  const AppLogo(iconSize: 28, showTagline: false, isCompact: true),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Text(
-                      _titles[_selectedTabIndex],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.titleSmall.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
+            : Text(
+                _titles[_selectedTabIndex],
+                style: context.title.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
               ),
         actions: [
-          // RSAT Scholarship Badge Button
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-            child: BouncingPressable(
-              onTap: () => AppNavigator.push(context, const AcademicCounselingScreen()),
-              borderRadius: AppRadii.pillAll,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.sm,
-                  vertical: AppSpace.xs,
-                ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                  ),
-                  borderRadius: AppRadii.pillAll,
-                  boxShadow: AppShadows.glow(const Color(0xFFF59E0B)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.stars_rounded, color: Colors.white, size: 15),
-                    const SizedBox(width: AppSpace.xs),
-                    Text(
-                      'RSAT 100%',
-                      maxLines: 1,
-                      style: context.caption.copyWith(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                      ),
+          // Clean Modern Notification Bell Button
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.only(right: AppSpace.md),
+              child: InkWell(
+                onTap: () => _showNotificationsModal(context),
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: context.isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.black.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: context.isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : Colors.black.withValues(alpha: 0.06),
+                      width: 1,
                     ),
-                  ],
+                  ),
+                  child: const Icon(Icons.notifications_outlined, size: 20),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: AppSpace.xs),
 
-          // Notification Bell
-          IconButton(
-            tooltip: 'Announcements',
-            // The red unread dot used to be painted unconditionally, over a
-            // screen that has no notifications to show. It said "something is
-            // waiting for you" every single launch, which was never true.
-            // TODO(backend): bring it back, driven by an unread count from
-            // GET /student/notifications.
-            icon: const Icon(Icons.notifications_outlined, size: 22),
-            onPressed: () => _showNotificationsModal(context),
-          ),
-
+          // Logout Action Button (Profile tab only)
           if (_selectedTabIndex == 4)
-            IconButton(
-              tooltip: 'Sign Out',
-              icon: const Icon(Icons.logout_rounded, color: AppColors.error),
-              onPressed: () => _ProfileView.showLogoutConfirmation(context),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.only(right: AppSpace.md),
+                child: InkWell(
+                  onTap: () => _ProfileView.showLogoutConfirmation(context),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: AppColors.error.withValues(alpha: 0.2),
+                        width: 1,
+                      ),
+                    ),
+                    child: const Icon(Icons.logout_rounded, size: 19, color: AppColors.error),
+                  ),
+                ),
+              ),
             ),
-          const SizedBox(width: AppSpace.xs),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(
+            color: context.isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : Colors.black.withValues(alpha: 0.05),
+            height: 1,
+          ),
+        ),
       ),
       body: _LazyIndexedStack(
         index: _selectedTabIndex,
@@ -217,12 +220,12 @@ class _HomeScreenState extends State<HomeScreen> {
           NavigationDestination(
             icon: Icon(Icons.assignment_outlined),
             selectedIcon: Icon(Icons.assignment_rounded, color: AppColors.primary),
-            label: 'Test Series',
+            label: 'Tests',
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
             selectedIcon: Icon(Icons.menu_book_rounded, color: AppColors.primary),
-            label: 'My Learnings',
+            label: 'Learning',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),

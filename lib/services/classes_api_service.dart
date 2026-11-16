@@ -47,27 +47,32 @@ class ClassesApiService {
       }
 
       final enrolledIds = _getEnrolledClassIds();
-      var list = data
-          .map((e) => ClassModel.fromJson(Map<String, dynamic>.from(e)))
-          .map((c) => c.copyWith(isEnrolled: enrolledIds.contains(c.id)))
-          .toList();
+      final List<ClassModel> list = [];
+      for (final e in data) {
+        if (e is Map) {
+          try {
+            final model = ClassModel.fromJson(Map<String, dynamic>.from(e));
+            list.add(model.copyWith(isEnrolled: enrolledIds.contains(model.id)));
+          } catch (err) {
+            // Keep going so one invalid document does not block all classes
+          }
+        }
+      }
 
+      var filtered = list;
       if (category != null && category.isNotEmpty && category != 'All') {
-        list = list
+        filtered = filtered
             .where((c) => c.category.toLowerCase().contains(category.toLowerCase()))
             .toList();
       }
       if (search != null && search.isNotEmpty) {
         final q = search.toLowerCase();
-        list = list
+        filtered = filtered
             .where((c) => c.title.toLowerCase().contains(q) || c.description.toLowerCase().contains(q))
             .toList();
       }
 
-      // An empty list means the institute has no courses matching this
-      // filter. It used to mean "show the seven hand-written ones instead",
-      // so an admin who deleted every course still saw them live in the app.
-      return list;
+      return filtered;
     } catch (_) {
       // Let the controller decide what to tell the student. Swallowing this
       // and returning a canned catalogue is what made the app look populated
@@ -140,33 +145,41 @@ class ClassesApiService {
   /// today. Until it also returns the price paid and the enrolment and expiry
   /// dates, My Learnings can only show the course name.
   Future<List<EnrollmentModel>> getUserEnrollments() async {
-    final studentId = _prefs.getString('rc_user_id');
-    if (studentId == null || studentId.isEmpty) return const [];
+    try {
+      final studentId = _prefs.getString('rc_user_id');
+      if (studentId == null || studentId.isEmpty) return const [];
 
-    final response = await _apiClient.post(
-      ApiConstants.paymentMyCourses,
-      body: {'studentId': studentId},
-    );
+      final response = await _apiClient.post(
+        ApiConstants.paymentMyCourses,
+        body: {'studentId': studentId},
+      );
 
-    if (response is! Map<String, dynamic> || response['courses'] is! List) {
+      if (response is! Map || response['courses'] is! List) {
+        return const [];
+      }
+
+      final List<EnrollmentModel> list = [];
+      for (final e in (response['courses'] as List)) {
+        if (e is Map) {
+          try {
+            final course = Map<String, dynamic>.from(e);
+            list.add(EnrollmentModel(
+              id: (course['_id'] ?? course['id'] ?? '').toString(),
+              userId: studentId,
+              itemId: (course['courseId'] ?? course['_id'] ?? course['id'] ?? '').toString(),
+              itemType: 'class',
+              title: (course['title'] ?? '').toString(),
+              pricePaid: (course['pricePaid'] as num?)?.toDouble() ?? 0,
+              enrolledAt: DateTime.tryParse('${course['enrolledAt'] ?? ''}'),
+              expiresAt: DateTime.tryParse('${course['expiresAt'] ?? ''}'),
+            ));
+          } catch (_) {}
+        }
+      }
+      return list;
+    } catch (_) {
       return const [];
     }
-
-    return (response['courses'] as List)
-        .map((e) => Map<String, dynamic>.from(e))
-        .map(
-          (course) => EnrollmentModel(
-            id: (course['_id'] ?? course['id'] ?? '') as String,
-            userId: studentId,
-            itemId: (course['courseId'] ?? course['_id'] ?? course['id'] ?? '') as String,
-            itemType: 'class',
-            title: (course['title'] ?? '') as String,
-            pricePaid: (course['pricePaid'] as num?)?.toDouble() ?? 0,
-            enrolledAt: DateTime.tryParse('${course['enrolledAt'] ?? ''}'),
-            expiresAt: DateTime.tryParse('${course['expiresAt'] ?? ''}'),
-          ),
-        )
-        .toList();
   }
 
 }

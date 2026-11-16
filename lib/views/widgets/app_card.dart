@@ -18,6 +18,9 @@ class AppCard extends StatelessWidget {
   /// Draw the brand colour as the border, for a selected card.
   final bool selected;
 
+  /// Whether to render a drop shadow (defaults to false for modern flat UI).
+  final bool hasShadow;
+
   final Color? color;
   final double radius;
 
@@ -28,6 +31,7 @@ class AppCard extends StatelessWidget {
     this.onTap,
     this.raised = false,
     this.selected = false,
+    this.hasShadow = false,
     this.color,
     this.radius = AppRadii.lg,
   });
@@ -45,9 +49,11 @@ class AppCard extends StatelessWidget {
           color: selected ? context.colors.primary : palette.border,
           width: selected ? 1.5 : 1,
         ),
-        boxShadow: raised
-            ? AppShadows.raised(context.isDark)
-            : AppShadows.card(context.isDark),
+        boxShadow: hasShadow
+            ? (raised
+                ? AppShadows.raised(context.isDark)
+                : AppShadows.card(context.isDark))
+            : AppShadows.none,
       ),
       child: Material(
         type: MaterialType.transparency,
