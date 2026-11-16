@@ -34,7 +34,12 @@ class AppLogo extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: emblemRadius,
-            boxShadow: AppShadows.glow(AppColors.primary),
+            border: Border.all(
+              color: context.isDark
+                  ? Colors.white.withValues(alpha: 0.15)
+                  : Colors.black.withValues(alpha: 0.08),
+              width: 0.8,
+            ),
           ),
           child: ClipRRect(
             borderRadius: emblemRadius,

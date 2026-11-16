@@ -11,7 +11,7 @@ import '../../widgets/skeleton_loader.dart';
 
 /// One height for a program card, the skeleton that stands in for it and the
 /// grid cell that holds it, with headroom for a larger system font.
-const double _programCardHeight = 468;
+const double _programCardHeight = 310;
 
 /// The programs section.
 ///
@@ -282,13 +282,21 @@ class _ProgramCard extends StatelessWidget {
             children: [
               // Program Image / Visual Header Banner
               Container(
-                height: 130,
+                height: 100,
                 width: double.infinity,
                 decoration: BoxDecoration(
                   gradient: categoryStyle.linearGradient,
                 ),
                 child: Stack(
                   children: [
+                    if (program.bannerUrl != null && program.bannerUrl!.isNotEmpty)
+                      Positioned.fill(
+                        child: Image.network(
+                          program.bannerUrl!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+                        ),
+                      ),
                     // Decorative shapes
                     Positioned(
                       right: -20,
@@ -406,130 +414,129 @@ class _ProgramCard extends StatelessWidget {
               // Card Body
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpace.lg),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpace.md,
+                    vertical: AppSpace.sm,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      // Everything above the rule shares the space that is
-                      // left, so a larger system font clips the text rather
-                      // than pushing the price row out of the card.
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Program Title
-                            Flexible(
-                              child: Text(
-                                program.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.subtitle,
-                              ),
-                            ),
-
-                            const SizedBox(height: AppSpace.sm),
-
-                            // Program Short Description
-                            Flexible(
-                              child: Text(
-                                program.subtitle.isNotEmpty
-                                    ? program.subtitle
-                                    : program.description,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: context.bodyMuted,
-                              ),
-                            ),
-
-                            // Educator info row. Left out entirely when the
-                            // server named no educator - this card used to
-                            // show an "E" avatar and a lone bullet instead.
-                            if (hasEducator) ...[
-                              const SizedBox(height: AppSpace.md),
-                              Row(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 13,
-                                    backgroundColor: context.palette.primarySoft,
-                                    child: Text(
-                                      program.educator.name.trim()[0],
-                                      style: context.caption.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: context.colors.primary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: AppSpace.sm),
-                                  Expanded(
-                                    child: Text(
-                                      hasEducatorExperience
-                                          ? '${program.educator.name} • ${program.educator.experience}'
-                                          : program.educator.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: context.caption,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-
-                      const Divider(height: AppSpace.lg),
-
-                      // Price & Buttons Row
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Price
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '₹${program.price.toInt()}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: context.title
-                                      .copyWith(color: context.colors.primary)
-                                      .tabular,
-                                ),
-                                if (program.originalPrice > program.price)
-                                  Text(
-                                    '₹${program.originalPrice.toInt()}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.caption
-                                        .copyWith(
-                                          decoration: TextDecoration.lineThrough,
-                                        )
-                                        .tabular,
-                                  ),
-                              ],
+                          // Program Title
+                          Text(
+                            program.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.subtitle.copyWith(
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(width: AppSpace.sm),
+                          const SizedBox(height: 3),
 
-                          // Action Buttons: "View Details" & "Enroll"
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.centerRight,
-                              child: Row(
+                          // Program Short Description
+                          Text(
+                            program.subtitle.isNotEmpty
+                                ? program.subtitle
+                                : program.description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.caption.copyWith(
+                              color: context.palette.textSecondary,
+                            ),
+                          ),
+
+                          // Educator info row
+                          if (hasEducator) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 11,
+                                  backgroundColor: context.palette.primarySoft,
+                                  child: Text(
+                                    program.educator.name.trim()[0],
+                                    style: context.caption.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 10,
+                                      color: context.colors.primary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpace.xs),
+                                Expanded(
+                                  child: Text(
+                                    hasEducatorExperience
+                                        ? '${program.educator.name} • ${program.educator.experience}'
+                                        : program.educator.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.caption.copyWith(
+                                      fontSize: 11,
+                                      color: context.palette.textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+
+                      // Price & Buttons Row
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Divider(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              // Price
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      '₹${program.price.toInt()}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.subtitle.copyWith(
+                                        color: context.colors.primary,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    if (program.originalPrice > program.price)
+                                      Text(
+                                        '₹${program.originalPrice.toInt()}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.caption.copyWith(
+                                          decoration: TextDecoration.lineThrough,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: AppSpace.xs),
+
+                              // Action Buttons: "View Details" & "Enroll"
+                              Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  // View Details Button
                                   OutlinedButton(
                                     style: OutlinedButton.styleFrom(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: AppSpace.md,
-                                        vertical: AppSpace.sm,
+                                        horizontal: 10,
+                                        vertical: 4,
                                       ),
-                                      minimumSize: const Size(0, 40),
+                                      minimumSize: const Size(0, 32),
+                                      textStyle: const TextStyle(fontSize: 11),
                                     ),
                                     onPressed: () {
                                       Navigator.push(
@@ -542,16 +549,19 @@ class _ProgramCard extends StatelessWidget {
                                     },
                                     child: const Text('View Details'),
                                   ),
-
                                   if (!program.isEnrolled && onEnrollPressed != null) ...[
-                                    const SizedBox(width: AppSpace.sm),
+                                    const SizedBox(width: 6),
                                     ElevatedButton(
                                       style: ElevatedButton.styleFrom(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpace.md,
-                                          vertical: AppSpace.sm,
+                                          horizontal: 12,
+                                          vertical: 4,
                                         ),
-                                        minimumSize: const Size(0, 40),
+                                        minimumSize: const Size(0, 32),
+                                        textStyle: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                       onPressed: () => onEnrollPressed!(program),
                                       child: const Text('Enroll'),
@@ -559,7 +569,7 @@ class _ProgramCard extends StatelessWidget {
                                   ],
                                 ],
                               ),
-                            ),
+                            ],
                           ),
                         ],
                       ),
