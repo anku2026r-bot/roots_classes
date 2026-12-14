@@ -121,6 +121,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        toolbarHeight: 40,
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -141,11 +142,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.xl,
-              vertical: AppSpace.xs,
+              horizontal: AppSpace.md,
+              vertical: 0,
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 380),
               child: Form(
                 key: _formKey,
                 child: Column(
@@ -170,8 +171,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textInputAction: TextInputAction.next,
                       validator: Validators.validateFullName,
                       onSubmitted: (_) => _emailFocus.requestFocus(),
+                      isCompact: true,
                     ),
-                    const SizedBox(height: AppSpace.lg),
+                    const SizedBox(height: AppSpace.sm),
 
                     // Email Field
                     CustomTextField(
@@ -184,8 +186,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textInputAction: TextInputAction.next,
                       validator: Validators.validateEmail,
                       onSubmitted: (_) => _phoneFocus.requestFocus(),
+                      isCompact: true,
                     ),
-                    const SizedBox(height: AppSpace.lg),
+                    const SizedBox(height: AppSpace.sm),
 
                     // Mobile Number Field
                     CustomTextField(
@@ -198,8 +201,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textInputAction: TextInputAction.next,
                       validator: Validators.validatePhone,
                       onSubmitted: (_) => _passwordFocus.requestFocus(),
+                      isCompact: true,
                     ),
-                    const SizedBox(height: AppSpace.lg),
+                    const SizedBox(height: AppSpace.sm),
 
                     // Class & Course Selection Row
                     Row(
@@ -246,11 +250,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         });
                       },
                       onSubmitted: (_) => _confirmPasswordFocus.requestFocus(),
+                      isCompact: true,
                     ),
 
                     // Password Strength Indicator Bar
                     PasswordStrengthBar(password: _currentPassword),
-                    const SizedBox(height: AppSpace.lg),
+                    const SizedBox(height: AppSpace.sm),
 
                     // Confirm Password Field
                     CustomTextField(
@@ -266,8 +271,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         _passwordController.text,
                       ),
                       onSubmitted: (_) => _handleSignUp(),
+                      isCompact: true,
                     ),
-                    const SizedBox(height: AppSpace.lg),
+                    const SizedBox(height: AppSpace.sm),
 
                     // Terms and Conditions Checkbox
                     Row(
@@ -334,8 +340,9 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       text: AppStrings.signUpButton,
                       isLoading: auth.isLoading,
                       onPressed: _handleSignUp,
+                      height: 40,
                     ),
-                    const SizedBox(height: AppSpace.xl),
+                    const SizedBox(height: AppSpace.md),
 
                     // Already have an account? Sign in
                     Wrap(

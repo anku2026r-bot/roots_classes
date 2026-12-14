@@ -40,6 +40,7 @@ dependencies:
   provider: ^6.1.5+1
   http: ^1.6.0
   razorpay_flutter: ^1.4.7
+  logger: ^2.8.0
 
 dev_dependencies:
   flutter_test:

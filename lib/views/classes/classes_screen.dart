@@ -77,10 +77,10 @@ class _ClassesScreenState extends State<ClassesScreen> {
                 selector: (_, c) => c.selectedCategory,
                 builder: (context, category, _) => Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    AppSpace.pageGutter,
-                    AppSpace.lg,
-                    AppSpace.pageGutter,
                     AppSpace.md,
+                    AppSpace.md,
+                    AppSpace.md,
+                    AppSpace.sm,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -90,7 +90,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
                         hintText: 'Search classes, batches, or educators...',
                         onChanged: (q) => controller.setSearchQuery(q),
                       ),
-                      const SizedBox(height: AppSpace.md),
+                      const SizedBox(height: AppSpace.sm),
 
                       // Category Chips Bar
                       CategoryFilterBar(
@@ -168,7 +168,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
 
   Widget _buildClassCard(BuildContext context, ClassModel item) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.lg),
+      padding: const EdgeInsets.only(bottom: AppSpace.md),
       child: AppCard(
         padding: EdgeInsets.zero,
         onTap: () {
@@ -178,160 +178,72 @@ class _ClassesScreenState extends State<ClassesScreen> {
           );
         },
         child: ClipRRect(
-          borderRadius: AppRadii.lgAll,
+          borderRadius: AppRadii.mdAll,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildCardThumbnailBanner(item),
+              _buildCardThumbnailBanner(context, item),
               Padding(
-                padding: const EdgeInsets.all(AppSpace.lg),
+                padding: const EdgeInsets.all(AppSpace.sm),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Top Badges Row
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        StatusBadge(
-                          label: item.category,
-                          type: BadgeType.category,
-                        ),
-                        if (item.isEnrolled)
-                          const StatusBadge(
-                            label: 'Enrolled',
-                            type: BadgeType.enrolled,
-                          )
-                        else if (item.isFree)
-                          const StatusBadge(
-                            label: 'Free Access',
-                            type: BadgeType.free,
-                          )
-                        else
-                          // A rating of 0 and a student count of 0 mean the
-                          // server did not send them. A brand-new course shows
-                          // no stars at all rather than "0.0 (0+)".
-                          _buildRatingRow(context, item),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpace.md),
-
                     // Title
-                    Text(item.title, style: context.subtitle),
-                    const SizedBox(height: AppSpace.xs),
+                    Text(
+                      item.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.label.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
 
                     // Subtitle
                     Text(
                       item.subtitle,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.bodyMuted,
+                      style: context.caption.copyWith(
+                        fontSize: 11,
+                        color: context.palette.textSecondary,
+                      ),
                     ),
-                    const SizedBox(height: AppSpace.md),
+                    const SizedBox(height: 6),
 
-                    // Educator Info. The whole block goes when the server did
-                    // not name an educator - no placeholder avatar, no blank
-                    // name line.
+                    // Educator Info (1-line compact)
                     if (item.educator.isKnown) ...[
                       _buildEducatorRow(context, item.educator),
-                      const SizedBox(height: AppSpace.md),
+                      const SizedBox(height: 6),
                     ],
 
-                    // Deliverables Pills (Live classes, recorded, materials).
-                    // Each pill appears only when its count came back from the
-                    // server; a count of 0 means "not provided", so the pill is
-                    // dropped rather than claiming "0 Live Classes".
+                    // Deliverables Pills
                     ..._buildFeaturePillsBlock(context, item),
 
-                    const Divider(height: AppSpace.xl),
+                    const Divider(height: AppSpace.md),
 
                     // Price & Action Button
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        // Price Tag
-                        Flexible(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(item.validity, style: context.caption),
-                              Row(
-                                children: [
-                                  Text(
-                                    item.isFree
-                                        ? 'FREE'
-                                        : '₹${item.price.toInt()}',
-                                    style: context.subtitle
-                                        .copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          color: item.isFree
-                                              ? AppColors.success
-                                              : AppColors.primary,
-                                        )
-                                        .tabular,
-                                  ),
-                                  if (!item.isFree &&
-                                      item.originalPrice > item.price) ...[
-                                    const SizedBox(width: AppSpace.sm),
-                                    Text(
-                                      '₹${item.originalPrice.toInt()}',
-                                      style: context.caption
-                                          .copyWith(
-                                            decoration:
-                                                TextDecoration.lineThrough,
-                                          )
-                                          .tabular,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: AppSpace.sm),
-
-                        // Button
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: ElevatedButton(
-                              onPressed: () {
-                                if (item.isEnrolled) {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => ClassDetailScreen(
-                                            classId: item.id)),
-                                  );
-                                } else {
-                                  _showEnrollDialog(context, item);
-                                }
-                              },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: item.isEnrolled
-                                    ? AppColors.accent
-                                    : AppColors.primary,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpace.xl,
-                                  vertical: AppSpace.md,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: AppRadii.mdAll,
-                                ),
-                              ),
-                              child: Text(
-                                item.isEnrolled
-                                    ? 'Access Batch'
-                                    : (item.isFree
-                                        ? 'Enroll Free'
-                                        : 'Buy Batch'),
-                              ),
+                    AppCardFooter(
+                      isFree: item.isFree,
+                      price: item.price,
+                      originalPrice: item.originalPrice,
+                      subtitle: item.validity,
+                      actionLabel: item.isEnrolled
+                          ? 'Access Batch'
+                          : (item.isFree ? 'Enroll Free' : 'Buy Batch'),
+                      actionColor: item.isEnrolled
+                          ? AppColors.accent
+                          : AppColors.primary,
+                      onAction: () {
+                        if (item.isEnrolled) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ClassDetailScreen(classId: item.id),
                             ),
-                          ),
-                        ),
-                      ],
+                          );
+                        } else {
+                          _showEnrollDialog(context, item);
+                        }
+                      },
                     ),
                   ],
                 ),
@@ -385,35 +297,27 @@ class _ClassesScreenState extends State<ClassesScreen> {
     return Row(
       children: [
         CircleAvatar(
-          radius: 16,
+          radius: 10,
           backgroundColor: AppColors.primary.withValues(alpha: 0.12),
           child: Text(
             educator.name[0],
-            style: context.label.copyWith(
+            style: context.caption.copyWith(
+              fontSize: 9.5,
               fontWeight: FontWeight.bold,
               color: AppColors.primary,
             ),
           ),
         ),
-        const SizedBox(width: AppSpace.sm),
+        const SizedBox(width: 6),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                educator.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: context.label,
-              ),
-              if (meta.isNotEmpty)
-                Text(
-                  meta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.caption,
-                ),
-            ],
+          child: Text(
+            meta.isNotEmpty ? '${educator.name} • $meta' : educator.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.caption.copyWith(
+              fontSize: 11,
+              color: context.palette.textSecondary,
+            ),
           ),
         ),
       ],
@@ -425,54 +329,45 @@ class _ClassesScreenState extends State<ClassesScreen> {
   List<Widget> _buildFeaturePillsBlock(BuildContext context, ClassModel item) {
     final pills = <Widget>[
       if (item.liveClassesCount > 0)
-        _buildFeaturePill(context, Icons.videocam_rounded,
-            '${item.liveClassesCount} Live Classes'),
+        AppMetaChip(
+          icon: Icons.videocam_rounded,
+          label: '${item.liveClassesCount} Live',
+          color: AppColors.primary,
+        ),
       if (item.recordedLecturesCount > 0)
-        _buildFeaturePill(context, Icons.play_circle_outline_rounded,
-            '${item.recordedLecturesCount} Lectures'),
+        AppMetaChip(
+          icon: Icons.play_circle_outline_rounded,
+          label: '${item.recordedLecturesCount} Lectures',
+          color: AppColors.primary,
+        ),
       if (item.studyMaterialsCount > 0)
-        _buildFeaturePill(context, Icons.description_outlined,
-            '${item.studyMaterialsCount} Notes'),
+        AppMetaChip(
+          icon: Icons.description_outlined,
+          label: '${item.studyMaterialsCount} Notes',
+          color: AppColors.primary,
+        ),
       if (item.testSeriesCount > 0)
-        _buildFeaturePill(
-            context, Icons.quiz_outlined, '${item.testSeriesCount} Tests'),
+        AppMetaChip(
+          icon: Icons.quiz_outlined,
+          label: '${item.testSeriesCount} Tests',
+          color: AppColors.primary,
+        ),
     ];
     if (pills.isEmpty) return const [];
 
     return [
       Wrap(
-        spacing: AppSpace.sm,
+        spacing: 6,
         runSpacing: AppSpace.xs,
         children: pills,
       ),
     ];
   }
 
-  Widget _buildFeaturePill(BuildContext context, IconData icon, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
-        vertical: AppSpace.xs,
-      ),
-      decoration: BoxDecoration(
-        color: context.palette.inputFill,
-        borderRadius: AppRadii.smAll,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: AppColors.primary),
-          const SizedBox(width: AppSpace.xs),
-          Text(text, style: context.caption),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCardThumbnailBanner(ClassModel item) {
+  Widget _buildCardThumbnailBanner(BuildContext context, ClassModel item) {
     final style = CategoryStyle.of(item.category);
     return Container(
-      height: 115,
+      height: 42,
       width: double.infinity,
       decoration: BoxDecoration(gradient: style.linearGradient),
       child: Stack(
@@ -482,8 +377,6 @@ class _ClassesScreenState extends State<ClassesScreen> {
             Image.network(
               item.bannerUrl!,
               fit: BoxFit.cover,
-              // Roughly 2x the card width on a phone, so a large banner is
-              // not decoded at full size into memory.
               cacheWidth: 760,
               loadingBuilder: (context, child, progress) {
                 if (progress == null) return child;
@@ -492,67 +385,53 @@ class _ClassesScreenState extends State<ClassesScreen> {
               errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
             ),
           Positioned(
-            right: -20,
-            bottom: -20,
+            right: -12,
+            bottom: -12,
             child: Icon(
               style.icon,
-              size: 110,
-              color: Colors.white.withValues(alpha: 0.1),
+              size: 56,
+              color: Colors.white.withValues(alpha: 0.12),
             ),
           ),
-          Positioned(
-            top: AppSpace.sm,
-            left: AppSpace.md,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.sm,
-                vertical: AppSpace.xs,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.5),
-                borderRadius: AppRadii.smAll,
-              ),
-              child: Text(
-                item.category.toUpperCase(),
-                style: context.caption.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.8,
-                ),
-              ),
-            ),
-          ),
-          // The live-class overlay only when the server gave a count.
-          if (item.liveClassesCount > 0)
-            Positioned(
-              right: AppSpace.md,
-              bottom: AppSpace.sm,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.sm,
-                  vertical: AppSpace.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  borderRadius: AppRadii.smAll,
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.videocam_rounded, size: 12, color: Colors.white70),
-                    const SizedBox(width: AppSpace.xs),
-                    Text(
-                      '${item.liveClassesCount}+ Live',
-                      style: context.caption
-                          .copyWith(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                          )
-                          .tabular,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.4),
+                    borderRadius: AppRadii.smAll,
+                  ),
+                  child: Text(
+                    item.category.toUpperCase(),
+                    style: context.caption.copyWith(
+                      fontSize: 9.5,
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.6,
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                if (item.isEnrolled)
+                  const StatusBadge(
+                    label: 'Enrolled',
+                    type: BadgeType.enrolled,
+                  )
+                else if (item.isFree)
+                  const StatusBadge(
+                    label: 'Free Access',
+                    type: BadgeType.free,
+                  )
+                else
+                  _buildRatingRow(context, item),
+              ],
             ),
+          ),
         ],
       ),
     );

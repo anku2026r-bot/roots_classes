@@ -27,13 +27,13 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppSpace.lg),
+    this.padding = const EdgeInsets.all(AppSpace.md),
     this.onTap,
     this.raised = false,
     this.selected = false,
     this.hasShadow = false,
     this.color,
-    this.radius = AppRadii.lg,
+    this.radius = AppRadii.md,
   });
 
   @override
@@ -94,8 +94,8 @@ class AppBadge extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
-        vertical: AppSpace.xs,
+        horizontal: 7,
+        vertical: 2,
       ),
       decoration: BoxDecoration(
         color: solid ? tone : tone.withValues(alpha: context.isDark ? 0.22 : 0.10),
@@ -105,13 +105,14 @@ class AppBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: solid ? Colors.white : tone),
-            const SizedBox(width: AppSpace.xs),
+            Icon(icon, size: 11, color: solid ? Colors.white : tone),
+            const SizedBox(width: 3),
           ],
           Text(
             label,
             style: context.caption
                 .copyWith(
+                  fontSize: 10,
                   color: solid ? Colors.white : tone,
                   fontWeight: FontWeight.w700,
                 )
@@ -119,6 +120,144 @@ class AppBadge extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Compact metadata chip (e.g. "12 Live", "40 Mins", "100 Marks").
+class AppMetaChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color? color;
+
+  const AppMetaChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = color ?? context.palette.textSecondary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: context.palette.inputFill,
+        borderRadius: AppRadii.smAll,
+        border: Border.all(color: context.palette.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: tone),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: context.caption.copyWith(
+              fontSize: 10.5,
+              color: tone,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Reusable compact footer row for course/test cards: Price + Action button.
+class AppCardFooter extends StatelessWidget {
+  final bool isFree;
+  final double price;
+  final double originalPrice;
+  final String? subtitle;
+  final String actionLabel;
+  final Color? actionColor;
+  final VoidCallback onAction;
+
+  const AppCardFooter({
+    super.key,
+    required this.isFree,
+    required this.price,
+    this.originalPrice = 0,
+    this.subtitle,
+    required this.actionLabel,
+    this.actionColor,
+    required this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final priceColor = isFree
+        ? const Color(0xFF10B981)
+        : context.colors.primary;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (subtitle != null && subtitle!.isNotEmpty)
+                Text(
+                  subtitle!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.caption.copyWith(fontSize: 10),
+                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    isFree ? 'FREE' : '₹${price.toInt()}',
+                    style: context.label
+                        .copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: priceColor,
+                        )
+                        .tabular,
+                  ),
+                  if (!isFree && originalPrice > price) ...[
+                    const SizedBox(width: 5),
+                    Text(
+                      '₹${originalPrice.toInt()}',
+                      style: context.caption
+                          .copyWith(
+                            fontSize: 10,
+                            decoration: TextDecoration.lineThrough,
+                          )
+                          .tabular,
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: AppSpace.sm),
+        ElevatedButton(
+          onPressed: onAction,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: actionColor,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(0, 30),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 0),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.smAll),
+            textStyle: const TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          child: Text(actionLabel),
+        ),
+      ],
     );
   }
 }

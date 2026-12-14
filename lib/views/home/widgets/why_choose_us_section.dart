@@ -22,28 +22,28 @@ class WhyChooseUsSection extends StatelessWidget {
     _FeatureData(
       number: '01',
       title: 'Expert Faculty',
-      subtitle: 'Learn from IIT, AIIMS alumni & top pedagogues with 10+ years of proven academic success.',
+      subtitle: 'IIT & AIIMS alumni mentors with 10+ yrs experience.',
       icon: Icons.school_rounded,
       color: Color(0xFF2563EB),
     ),
     _FeatureData(
       number: '02',
-      title: 'Live & Recorded Classes',
-      subtitle: 'Interactive live sessions with doubt clearance plus lifetime recorded lecture archives anytime.',
+      title: 'Live & Recorded',
+      subtitle: 'Interactive live classes & lifetime lecture archives.',
       icon: Icons.videocam_rounded,
       color: Color(0xFF10B981),
     ),
     _FeatureData(
       number: '03',
-      title: 'Regular Test Series',
-      subtitle: 'Weekly chapter-wise tests, full-length all-India mock exams & AI-backed performance analytics.',
+      title: 'Regular Tests',
+      subtitle: 'Weekly chapter tests & All-India mock analytics.',
       icon: Icons.quiz_rounded,
       color: Color(0xFFF59E0B),
     ),
     _FeatureData(
       number: '04',
-      title: 'Personal Doubt Sessions',
-      subtitle: '1-on-1 personalized mentorship, dedicated WhatsApp group support, and daily doubt clearance counters.',
+      title: 'Doubt Support',
+      subtitle: '1-on-1 mentorship & daily doubt clearance.',
       icon: Icons.support_agent_rounded,
       color: Color(0xFFEF4444),
     ),
@@ -58,8 +58,8 @@ class WhyChooseUsSection extends StatelessWidget {
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop
             ? AppSpace.xxl
-            : (isTablet ? AppSpace.xl : AppSpace.lg),
-        vertical: AppSpace.xl,
+            : (isTablet ? AppSpace.xl : AppSpace.md),
+        vertical: AppSpace.md,
       ),
       sliver: SliverMainAxisGroup(
         slivers: [
@@ -68,25 +68,20 @@ class WhyChooseUsSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SectionHeader(
-                  eyebrow: 'WHY ROOTS CLASSES',
-                  title: 'Everything You Need to Crack Your Exam',
-                  subtitle:
-                      'We combine top-tier pedagogy, continuous assessment, and personal guidance to ensure guaranteed rank improvement.',
+                  title: 'Why Roots',
                 ),
-                SizedBox(height: AppSpace.lg),
+                SizedBox(height: AppSpace.sm),
               ],
             ),
           ),
 
-          // 4-Column or 2-Column Responsive Grid
+          // 4-Column on Desktop, 2x2 Grid on Tablet & Mobile
           SliverGrid(
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: isDesktop ? 4 : (isTablet ? 2 : 1),
-              crossAxisSpacing: AppSpace.md,
-              mainAxisSpacing: AppSpace.md,
-              // Headroom for a larger system font: the title and the
-              // description below both clip rather than overflow the tile.
-              mainAxisExtent: isDesktop ? 224 : (isTablet ? 216 : 212),
+              crossAxisCount: isDesktop ? 4 : 2,
+              crossAxisSpacing: AppSpace.sm,
+              mainAxisSpacing: AppSpace.sm,
+              mainAxisExtent: isDesktop ? 140 : (isTablet ? 120 : 84),
             ),
             delegate: SliverChildBuilderDelegate(
               (context, index) => _FeatureCard(item: _features[index]),
@@ -141,50 +136,40 @@ class _FeatureCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       onTap: () => _onCardTap(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.sm,
+        vertical: AppSpace.xs,
+      ),
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(AppSpace.sm),
-                decoration: BoxDecoration(
-                  color: item.color.withValues(alpha: 0.12),
-                  borderRadius: AppRadii.smAll,
-                ),
-                child: Icon(item.icon, color: item.color, size: 22),
-              ),
-              Text(
-                item.number,
-                style: context.subtitle.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: item.color.withValues(alpha: 0.45),
-                ),
-              ),
-            ],
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: item.color.withValues(alpha: 0.12),
+              borderRadius: AppRadii.smAll,
+            ),
+            child: Icon(item.icon, color: item.color, size: 18),
           ),
-          const SizedBox(height: AppSpace.md),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          const SizedBox(width: AppSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
                   item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.label.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  item.subtitle,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: context.subtitle,
+                  style: context.caption.copyWith(fontSize: 10.5),
                 ),
-              ),
-              Icon(Icons.arrow_forward_rounded, size: 16, color: item.color),
-            ],
-          ),
-          const SizedBox(height: AppSpace.xs),
-          Flexible(
-            child: Text(
-              item.subtitle,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: context.bodyMuted,
+              ],
             ),
           ),
         ],

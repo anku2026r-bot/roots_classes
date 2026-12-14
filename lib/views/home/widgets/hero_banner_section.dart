@@ -20,7 +20,7 @@ TextStyle _heroPill(BuildContext context) =>
 /// The side margin a hero slide and the stats bar share.
 double _heroGutter(BuildContext context) => context.isDesktop
     ? AppSpace.xxl
-    : (context.isTablet ? AppSpace.xl : AppSpace.lg);
+    : (context.isTablet ? AppSpace.xl : AppSpace.md);
 
 /// One headline figure for the bar under the carousel: a value and what it
 /// counts, exactly as the server states them.
@@ -178,10 +178,7 @@ class _HeroBannerSectionState extends State<HeroBannerSection> {
               children: [
                 // Carousel View
                 SizedBox(
-                  // Trimmed from 380. The slide content is centred inside a
-                  // FittedBox and comes out around 250pt tall, so the old
-                  // height left a large empty band above the page dots.
-                  height: isDesktop ? 340 : (isTablet ? 320 : 318),
+                  height: isDesktop ? 280 : (isTablet ? 210 : 156),
                   child: PageView.builder(
                     controller: _pageController,
                     itemCount: widget.banners.length,

@@ -50,13 +50,18 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
     return TextField(
       controller: _controller,
       onChanged: widget.onChanged,
-      style: context.body,
+      style: context.label,
       decoration: InputDecoration(
         hintText: widget.hintText,
-        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 34),
+        prefixIcon: const Icon(Icons.search_rounded, size: 18),
+        suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
         suffixIcon: _controller.text.isNotEmpty
             ? IconButton(
-                icon: const Icon(Icons.clear_rounded, size: 18),
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.clear_rounded, size: 16),
                 onPressed: () {
                   _controller.clear();
                   widget.onChanged('');

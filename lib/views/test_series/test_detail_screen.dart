@@ -98,24 +98,6 @@ class TestDetailScreen extends StatelessWidget {
           style: context.subtitle,
         ),
         elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: 'Refresh Test Series',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () async {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Refreshing tests...'),
-                  duration: Duration(milliseconds: 600),
-                ),
-              );
-              await Future.wait([
-                controller.fetchTestSeries(),
-                Future.delayed(const Duration(milliseconds: 350)),
-              ]);
-            },
-          ),
-        ],
       ),
       body: RefreshIndicator(
         color: AppColors.primary,
@@ -127,16 +109,16 @@ class TestDetailScreen extends StatelessWidget {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpace.pageGutter),
+          padding: const EdgeInsets.all(AppSpace.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Series Banner Card
               Container(
-                padding: const EdgeInsets.all(AppSpace.xl),
+                padding: const EdgeInsets.all(AppSpace.md),
                 decoration: BoxDecoration(
                   gradient: AppColors.primaryGradient,
-                  borderRadius: AppRadii.xlAll,
+                  borderRadius: AppRadii.mdAll,
                   boxShadow: AppShadows.raised(context.isDark),
                 ),
                 child: Column(

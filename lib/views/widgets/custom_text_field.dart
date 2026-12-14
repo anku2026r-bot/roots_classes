@@ -19,6 +19,7 @@ class CustomTextField extends StatefulWidget {
   final void Function(String)? onChanged;
   final void Function(String)? onSubmitted;
   final FocusNode? focusNode;
+  final bool isCompact;
 
   const CustomTextField({
     super.key,
@@ -34,6 +35,7 @@ class CustomTextField extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.focusNode,
+    this.isCompact = false,
   });
 
   @override
@@ -49,7 +51,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(widget.label, style: context.label),
-        const SizedBox(height: AppSpace.sm),
+        SizedBox(height: widget.isCompact ? 2 : AppSpace.sm),
         TextFormField(
           controller: widget.controller,
           focusNode: widget.focusNode,
@@ -63,6 +65,16 @@ class _CustomTextFieldState extends State<CustomTextField> {
           style: context.body,
           decoration: InputDecoration(
             hintText: widget.hint,
+            isDense: widget.isCompact,
+            contentPadding: widget.isCompact
+                ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+                : null,
+            prefixIconConstraints: widget.isCompact
+                ? const BoxConstraints(minWidth: 36, minHeight: 36)
+                : null,
+            suffixIconConstraints: widget.isCompact
+                ? const BoxConstraints(minWidth: 36, minHeight: 36)
+                : null,
             // The leading icon keeps the brand blue. It was the one piece of
             // colour on every form field, and letting it fall back to the
             // grey iconTheme made login and sign-up look unbranded.

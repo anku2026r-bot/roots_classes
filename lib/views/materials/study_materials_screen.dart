@@ -54,10 +54,10 @@ class StudyMaterialsScreen extends StatelessWidget {
                     'your batch.',
               )
             : ListView.separated(
-                padding: const EdgeInsets.all(AppSpace.lg),
+                padding: const EdgeInsets.all(AppSpace.md),
                 itemCount: materials.length,
                 separatorBuilder: (context, index) =>
-                    const SizedBox(height: AppSpace.md),
+                    const SizedBox(height: AppSpace.sm),
                 itemBuilder: (context, index) =>
                     _MaterialCard(material: materials[index]),
               ),

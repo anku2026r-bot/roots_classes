@@ -12,6 +12,7 @@ import '../classes/class_detail_screen.dart';
 import '../test_series/test_series_screen.dart';
 import '../test_series/test_result_screen.dart';
 import 'package:flutter/services.dart';
+import '../widgets/app_card.dart';
 import '../widgets/app_drawer.dart';
 import '../widgets/app_logo.dart';
 import '../widgets/empty_state.dart';
@@ -331,34 +332,62 @@ class _MyLearningsView extends StatelessWidget {
                         )
                       : ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(AppSpace.lg),
+                          padding: const EdgeInsets.all(AppSpace.md),
                           itemCount: enrolledClasses.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
+                          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
                           itemBuilder: (context, index) {
                             final item = enrolledClasses[index];
-                            return Card(
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.all(AppSpace.md),
-                                leading: CircleAvatar(
-                                  backgroundColor: context.palette.primarySoft,
-                                  child: Icon(
-                                    Icons.play_circle_fill_rounded,
-                                    color: context.colors.primary,
+                            return AppCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.md,
+                                vertical: AppSpace.sm,
+                              ),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ClassDetailScreen(classId: item.id),
                                   ),
-                                ),
-                                title: Text(item.title),
-                                subtitle: Text(
-                                  '${item.educator.name} • ${item.validity}',
-                                ),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ClassDetailScreen(classId: item.id),
+                                );
+                              },
+                              child: Row(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 18,
+                                    backgroundColor: context.palette.primarySoft,
+                                    child: Icon(
+                                      Icons.play_circle_fill_rounded,
+                                      size: 20,
+                                      color: context.colors.primary,
                                     ),
-                                  );
-                                },
+                                  ),
+                                  const SizedBox(width: AppSpace.md),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          item.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.label.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${item.educator.name} • ${item.validity}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.caption.copyWith(
+                                            color: context.palette.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                                ],
                               ),
                             );
                           },
@@ -391,31 +420,62 @@ class _MyLearningsView extends StatelessWidget {
                         )
                       : ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          padding: const EdgeInsets.all(AppSpace.lg),
+                          padding: const EdgeInsets.all(AppSpace.md),
                           itemCount: attemptedTests.length,
-                          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
+                          separatorBuilder: (_, _) => const SizedBox(height: AppSpace.sm),
                           itemBuilder: (context, index) {
                             final att = attemptedTests[index];
-                            return Card(
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.all(AppSpace.md),
-                                leading: const CircleAvatar(
-                                  backgroundColor: AppColors.successLight,
-                                  child: Icon(Icons.quiz_rounded, color: AppColors.success),
-                                ),
-                                title: Text(att.testTitle),
-                                subtitle: Text(
-                                  'Score: ${att.totalScore.toInt()}/${att.maxMarks} • Accuracy: ${att.accuracyPercentage}%',
-                                ),
-                                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => TestResultScreen(result: att),
+                            return AppCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpace.md,
+                                vertical: AppSpace.sm,
+                              ),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => TestResultScreen(result: att),
+                                  ),
+                                );
+                              },
+                              child: Row(
+                                children: [
+                                  const CircleAvatar(
+                                    radius: 18,
+                                    backgroundColor: AppColors.successLight,
+                                    child: Icon(
+                                      Icons.quiz_rounded,
+                                      size: 18,
+                                      color: AppColors.success,
                                     ),
-                                  );
-                                },
+                                  ),
+                                  const SizedBox(width: AppSpace.md),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          att.testTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.label.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Score: ${att.totalScore.toInt()}/${att.maxMarks} • Accuracy: ${att.accuracyPercentage}%',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: context.caption.copyWith(
+                                            color: context.palette.textSecondary,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                                ],
                               ),
                             );
                           },

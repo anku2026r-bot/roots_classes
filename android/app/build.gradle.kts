@@ -53,10 +53,15 @@ android {
     buildTypes {
         release {
             if (!keystorePropertiesFile.exists()) {
-                throw GradleException(
-                    "android/key.properties is missing, so this release cannot be signed " +
-                        "with the upload key. Restore it from your password manager before building."
-                )
+                val isReleaseTask = gradle.startParameter.taskNames.any {
+                    it.contains("Release", ignoreCase = true)
+                }
+                if (isReleaseTask) {
+                    throw GradleException(
+                        "android/key.properties is missing, so this release cannot be signed " +
+                            "with the upload key. Restore it from your password manager before building."
+                    )
+                }
             }
             signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true

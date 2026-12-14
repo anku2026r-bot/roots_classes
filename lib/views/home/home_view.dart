@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../controllers/auth_controller.dart';
 import '../../controllers/home_controller.dart';
 import '../../models/class_model.dart';
 import '../../models/educational_video_model.dart';
@@ -14,6 +15,7 @@ import 'widgets/watch_to_learn_section.dart';
 import 'widgets/why_choose_us_section.dart';
 import 'widgets/your_programs_section.dart';
 import '../widgets/empty_state.dart';
+import '../doubts/ask_doubt_screen.dart';
 import '../enrollment/course_enrollment_screen.dart';
 import '../../core/utils/app_navigator.dart';
 
@@ -151,18 +153,21 @@ class _HomeViewState extends State<HomeView> {
       // a normal scroll never shows an empty gap.
       cacheExtent: 600,
       slivers: [
-        // 1. Hero Banner Section
+        // 1. Native Greeting + Scholarship Pill + Quick Actions
+        SliverToBoxAdapter(
+          child: _HomeHeaderAndQuickActions(
+            onNavigateTab: widget.onNavigateTab,
+          ),
+        ),
+
+        // 2. Compact Promo Banner Carousel
         _HeroSliver(
           onPrimaryCta: () => _scrollToKey(_programsKey),
           onSecondaryCta: () => _scrollToKey(_videosKey),
         ),
 
-        // 2. Why Roots Classes (4 Core Pillars from website)
-        const WhyChooseUsSection(),
-
-        // 3. Your Program Section with Admission & Scholarship Announcement
+        // 3. Popular Batches & Programs
         SliverToBoxAdapter(child: SizedBox(key: _programsKey, height: 0)),
-        const SliverToBoxAdapter(child: _AdmissionsAnnouncement()),
         _ProgramsSliver(
           onEnrollPressed: (p) => _openEnrollScreen(context, p),
           onViewAllPressed: () {
@@ -172,12 +177,15 @@ class _HomeViewState extends State<HomeView> {
           },
         ),
 
-        // 4. Meet the Team Section (Akash Sir & Maths ma'am)
-        const _TeamSliver(),
-
-        // 5. Watch to Learn Section
+        // 4. Free Masterclasses
         SliverToBoxAdapter(child: SizedBox(key: _videosKey, height: 0)),
         const _VideosSliver(),
+
+        // 5. Top Mentors
+        const _TeamSliver(),
+
+        // 6. Why Roots (2x2 mini-tiles)
+        const WhyChooseUsSection(),
 
         // 6. Toppers & Student Success Stories.
         //
@@ -228,91 +236,208 @@ class _HeroSliver extends StatelessWidget {
   }
 }
 
-/// Admissions open & 100% scholarship banner (belonging to the programs
-/// section). Fixed copy, so it never needs to rebuild.
-class _AdmissionsAnnouncement extends StatelessWidget {
-  const _AdmissionsAnnouncement();
+/// Native mobile greeting + 100% scholarship pill + 4 quick-action shortcuts.
+class _HomeHeaderAndQuickActions extends StatelessWidget {
+  final Function(int tabIndex)? onNavigateTab;
+
+  const _HomeHeaderAndQuickActions({this.onNavigateTab});
 
   @override
   Widget build(BuildContext context) {
+    final fullName = context.select<AuthController, String?>(
+      (a) => a.currentUser?.name,
+    );
+    final firstName = (fullName != null && fullName.trim().isNotEmpty)
+        ? fullName.trim().split(RegExp(r'\s+')).first
+        : 'Student';
+
+    final isDark = context.isDark;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        AppSpace.lg,
+        AppSpace.md,
         AppSpace.sm,
-        AppSpace.lg,
+        AppSpace.md,
         AppSpace.xs,
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => CounselingDialog.show(context),
-          borderRadius: AppRadii.lgAll,
-          child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.md,
-              vertical: AppSpace.md,
-            ),
-            decoration: BoxDecoration(
-              // A brand red/amber wash - the palette has no
-              // equivalent, so the two modes differ here.
-              gradient: LinearGradient(
-                colors: context.isDark
-                    ? [
-                        const Color(0xFFEF4444).withValues(alpha: 0.18),
-                        const Color(0xFFF59E0B).withValues(alpha: 0.12),
-                      ]
-                    : [
-                        const Color(0xFFFEF2F2),
-                        const Color(0xFFFFFBEB),
-                      ],
-              ),
-              borderRadius: AppRadii.lgAll,
-              border: Border.all(
-                color: context.isDark
-                    ? const Color(0xFFEF4444).withValues(alpha: 0.35)
-                    : const Color(0xFFFECACA),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpace.sm),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.campaign_rounded,
-                    size: 16,
-                    color: Color(0xFFEF4444),
-                  ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Greeting + Scholarship Pill
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hi, $firstName',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.title.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      'Ready to ace your goals today?',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.caption.copyWith(
+                        color: context.palette.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: AppSpace.md),
-                Expanded(
-                  child: RichText(
-                    text: TextSpan(
-                      style: context.label,
-                      children: [
-                        const TextSpan(
-                          text: 'Admissions open for 2025-26 batch  •  ',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        TextSpan(
-                          text: 'Apply for 100% Scholarship →',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: context.isDark
-                                ? const Color(0xFFFCA5A5)
-                                : const Color(0xFFDC2626),
-                          ),
-                        ),
-                      ],
+              ),
+              const SizedBox(width: AppSpace.sm),
+              InkWell(
+                onTap: () => CounselingDialog.show(context),
+                borderRadius: AppRadii.pillAll,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isDark
+                          ? [
+                              const Color(0xFFEF4444).withValues(alpha: 0.22),
+                              const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                            ]
+                          : [
+                              const Color(0xFFFEF2F2),
+                              const Color(0xFFFFFBEB),
+                            ],
+                    ),
+                    borderRadius: AppRadii.pillAll,
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFFEF4444).withValues(alpha: 0.4)
+                          : const Color(0xFFFECACA),
                     ),
                   ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 14,
+                        color: Color(0xFFEF4444),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Scholarship',
+                        style: context.caption.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: isDark
+                              ? const Color(0xFFFCA5A5)
+                              : const Color(0xFFDC2626),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+
+          const SizedBox(height: AppSpace.md),
+
+          // 4 Quick-Action Shortcut Tiles
+          Row(
+            children: [
+              Expanded(
+                child: _QuickActionTile(
+                  icon: Icons.school_rounded,
+                  label: 'Batches',
+                  color: const Color(0xFF2563EB),
+                  onTap: () => onNavigateTab?.call(1),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: _QuickActionTile(
+                  icon: Icons.assignment_rounded,
+                  label: 'Tests',
+                  color: const Color(0xFFF59E0B),
+                  onTap: () => onNavigateTab?.call(2),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: _QuickActionTile(
+                  icon: Icons.menu_book_rounded,
+                  label: 'Learning',
+                  color: const Color(0xFF10B981),
+                  onTap: () => onNavigateTab?.call(3),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: _QuickActionTile(
+                  icon: Icons.support_agent_rounded,
+                  label: 'Doubts',
+                  color: const Color(0xFFEF4444),
+                  onTap: () => AppNavigator.push(
+                    context,
+                    const AskDoubtScreen(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _QuickActionTile({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadii.mdAll,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        decoration: BoxDecoration(
+          color: context.palette.surface,
+          borderRadius: AppRadii.mdAll,
+          border: Border.all(color: context.palette.border),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 18, color: color),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.caption.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );

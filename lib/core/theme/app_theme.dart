@@ -111,27 +111,28 @@ class AppTheme {
     return InputDecorationTheme(
       filled: true,
       fillColor: palette.inputFill,
+      isDense: true,
       contentPadding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.lg,
-        vertical: AppSpace.lg + 2,
+        horizontal: 12,
+        vertical: 11,
       ),
       border: border(palette.border),
       enabledBorder: border(palette.border),
-      focusedBorder: border(focus, 2),
+      focusedBorder: border(focus, 1.8),
       errorBorder: border(AppColors.error, 1.5),
-      focusedErrorBorder: border(AppColors.error, 2),
+      focusedErrorBorder: border(AppColors.error, 1.8),
       hintStyle: _font(
-        size: 16,
+        size: 13.5,
         weight: FontWeight.w400,
         color: palette.textSecondary.withValues(alpha: 0.7),
       ),
       labelStyle: _font(
-        size: 16,
+        size: 13.5,
         weight: FontWeight.w500,
         color: palette.textSecondary,
       ),
       errorStyle: _font(
-        size: 13,
+        size: 11.5,
         weight: FontWeight.w500,
         color: AppColors.error,
       ),
@@ -176,8 +177,9 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
+        toolbarHeight: 50,
         centerTitle: false,
-        titleTextStyle: text.titleLarge,
+        titleTextStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       ),
 
       cardTheme: CardThemeData(
@@ -199,14 +201,14 @@ class AppTheme {
           disabledForegroundColor: palette.textSecondary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(
-            vertical: AppSpace.lg,
-            horizontal: AppSpace.xl,
+            vertical: 10,
+            horizontal: AppSpace.lg,
           ),
           // Buttons sit in rows of two or three, so they must be allowed to
           // shrink rather than push a Row into an overflow.
-          minimumSize: const Size(0, 54),
+          minimumSize: const Size(0, 44),
           shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-          textStyle: text.labelLarge?.copyWith(fontSize: 16),
+          textStyle: text.labelLarge?.copyWith(fontSize: 14),
         ),
       ),
 
@@ -215,12 +217,12 @@ class AppTheme {
           foregroundColor: palette.textPrimary,
           side: BorderSide(color: palette.border),
           padding: const EdgeInsets.symmetric(
-            vertical: AppSpace.lg,
-            horizontal: AppSpace.lg,
+            vertical: 10,
+            horizontal: AppSpace.md,
           ),
-          minimumSize: const Size(0, 54),
+          minimumSize: const Size(0, 44),
           shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-          textStyle: text.labelLarge?.copyWith(fontSize: 15.5),
+          textStyle: text.labelLarge?.copyWith(fontSize: 13.5),
         ),
       ),
 
@@ -233,6 +235,7 @@ class AppTheme {
       ),
 
       chipTheme: ChipThemeData(
+        showCheckmark: false,
         backgroundColor: palette.inputFill,
         selectedColor: palette.primarySoft,
         side: BorderSide(color: palette.border),

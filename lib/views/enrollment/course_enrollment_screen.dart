@@ -415,19 +415,6 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh Order Summary',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () async {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Refreshing order summary...'), duration: Duration(milliseconds: 600)),
-              );
-              await Future.delayed(const Duration(milliseconds: 350));
-              if (mounted) setState(() {});
-            },
-          ),
-        ],
       ),
       body: SafeArea(
         child: RefreshIndicator(

@@ -44,8 +44,8 @@ class WatchToLearnSection extends StatelessWidget {
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop
             ? AppSpace.xxl
-            : (isTablet ? AppSpace.xl : AppSpace.lg),
-        vertical: AppSpace.xl,
+            : (isTablet ? AppSpace.xl : AppSpace.md),
+        vertical: AppSpace.md,
       ),
       sliver: SliverMainAxisGroup(
         slivers: [
@@ -54,14 +54,11 @@ class WatchToLearnSection extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SectionHeader(
-                  eyebrow: 'WATCH TO LEARN',
-                  title: 'Free Masterclasses & Conceptual Breakdowns',
-                  subtitle:
-                      'Strengthen foundational principles with high-yield video lectures taught by senior educators.',
+                  title: 'Free Masterclasses',
                   accent: AppColors.error,
                 ),
 
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.sm),
 
                 // Category filter chips
                 SingleChildScrollView(
@@ -74,12 +71,16 @@ class WatchToLearnSection extends StatelessWidget {
                         child: FilterChip(
                           label: Text(cat),
                           selected: isSelected,
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                           labelStyle: isSelected
-                              ? context.label.copyWith(
+                              ? context.caption.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
                                 )
-                              : context.label.copyWith(fontWeight: FontWeight.w500),
+                              : context.caption.copyWith(fontWeight: FontWeight.w500),
                           selectedColor: AppColors.error,
                           checkmarkColor: Colors.white,
                           side: BorderSide(
@@ -92,7 +93,7 @@ class WatchToLearnSection extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.sm),
               ],
             ),
           ),
@@ -101,42 +102,59 @@ class WatchToLearnSection extends StatelessWidget {
           if (videos.isEmpty)
             SliverToBoxAdapter(
               child: AppCard(
-                padding: const EdgeInsets.all(AppSpace.xxl),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    children: [
-                      Icon(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.md,
+                  vertical: AppSpace.md,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpace.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.error.withValues(alpha: 0.1),
+                        borderRadius: AppRadii.smAll,
+                      ),
+                      child: const Icon(
                         Icons.video_library_outlined,
-                        size: 48,
-                        color: context.palette.textSecondary,
+                        size: 24,
+                        color: AppColors.error,
                       ),
-                      const SizedBox(height: AppSpace.md),
-                      // Two different situations, two different messages: a
-                      // filter with nothing in it, or no free videos at all.
-                      Text(
-                        selectedCategory == 'All'
-                            ? 'No free videos yet'
-                            : 'No videos available for "$selectedCategory"',
-                        textAlign: TextAlign.center,
-                        style: context.subtitle,
+                    ),
+                    const SizedBox(width: AppSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            selectedCategory == 'All'
+                                ? 'No free videos yet'
+                                : 'No videos for "$selectedCategory"',
+                            style: context.label.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            selectedCategory == 'All'
+                                ? 'New masterclasses appear here once published.'
+                                : 'Try another subject or view all videos.',
+                            style: context.caption.copyWith(
+                              color: context.palette.textSecondary,
+                            ),
+                          ),
+                        ],
                       ),
-                      if (selectedCategory == 'All') ...[
-                        const SizedBox(height: AppSpace.sm),
-                        Text(
-                          'New masterclasses appear here as soon as they are published.',
-                          textAlign: TextAlign.center,
-                          style: context.bodyMuted,
+                    ),
+                    if (selectedCategory != 'All')
+                      TextButton(
+                        onPressed: () => onCategoryChanged('All'),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          minimumSize: const Size(0, 30),
                         ),
-                      ] else ...[
-                        const SizedBox(height: AppSpace.md),
-                        OutlinedButton(
-                          onPressed: () => onCategoryChanged('All'),
-                          child: const Text('Show All Videos'),
-                        ),
-                      ],
-                    ],
-                  ),
+                        child: const Text('All'),
+                      ),
+                  ],
                 ),
               ),
             )

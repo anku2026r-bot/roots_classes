@@ -118,22 +118,6 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
             },
           ),
           IconButton(
-            tooltip: 'Refresh Course',
-            icon: const Icon(Icons.refresh_rounded, size: 21),
-            onPressed: () async {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Refreshing course details...'),
-                  duration: Duration(milliseconds: 600),
-                ),
-              );
-              await Future.wait([
-                controller.fetchClasses(),
-                Future.delayed(const Duration(milliseconds: 350)),
-              ]);
-            },
-          ),
-          IconButton(
             tooltip: 'Scholarship Counseling',
             icon: const Icon(Icons.stars_rounded, color: Color(0xFFF59E0B)),
             onPressed: () => CounselingDialog.show(context),
@@ -160,10 +144,10 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
               // 2. COURSE DETAILS SECTION (niche saari details)
               Padding(
                 padding: const EdgeInsets.fromLTRB(
-                  AppSpace.pageGutter,
+                  AppSpace.md,
+                  AppSpace.md,
+                  AppSpace.md,
                   AppSpace.lg,
-                  AppSpace.pageGutter,
-                  AppSpace.xl,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -192,21 +176,31 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                           _buildRatingBadge(classItem),
                       ],
                     ),
-                    const SizedBox(height: AppSpace.md),
+                    const SizedBox(height: AppSpace.sm),
 
                     // Course Title
-                    Text(classItem.title, style: context.title),
+                    Text(
+                      classItem.title,
+                      style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+                    ),
 
                     // Course Subtitle / Objective
                     if (classItem.subtitle.trim().isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.xs),
-                      Text(classItem.subtitle, style: context.bodyMuted),
+                      const SizedBox(height: 4),
+                      Text(
+                        classItem.subtitle,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.caption.copyWith(
+                          color: context.palette.textSecondary,
+                        ),
+                      ),
                     ],
-                    const SizedBox(height: AppSpace.md),
+                    const SizedBox(height: AppSpace.sm),
 
                     // Pricing & Discount Box
                     AppCard(
-                      padding: const EdgeInsets.all(AppSpace.md),
+                      padding: const EdgeInsets.all(AppSpace.sm),
                       child: Column(
                         children: [
                           Row(
@@ -215,7 +209,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                                 classItem.isFree
                                     ? 'FREE'
                                     : '₹${classItem.price.toInt()}',
-                                style: context.headline
+                                style: context.title
                                     .copyWith(
                                       fontWeight: FontWeight.w900,
                                       color: classItem.isFree
@@ -230,7 +224,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                                 const SizedBox(width: AppSpace.sm),
                                 Text(
                                   '₹${classItem.originalPrice.toInt()}',
-                                  style: context.bodyMuted
+                                  style: context.caption
                                       .copyWith(
                                         decoration: TextDecoration.lineThrough,
                                         fontWeight: FontWeight.w500,
@@ -240,8 +234,8 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                                 const SizedBox(width: AppSpace.sm),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: AppSpace.sm,
-                                    vertical: AppSpace.xxs,
+                                    horizontal: 6,
+                                    vertical: 2,
                                   ),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFDCFCE7),
@@ -251,6 +245,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                                     '$discountPercent% OFF',
                                     style: context.caption
                                         .copyWith(
+                                          fontSize: 10,
                                           fontWeight: FontWeight.w800,
                                           color: const Color(0xFF166534),
                                         )
@@ -258,18 +253,16 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                                   ),
                                 ),
                               ],
-                            ],
-                          ),
-                          const SizedBox(height: AppSpace.sm),
-                          Row(
-                            children: [
+                              const Spacer(),
                               const Icon(Icons.event_available_rounded,
-                                  size: 15, color: Color(0xFF64748B)),
-                              const SizedBox(width: AppSpace.xs),
+                                  size: 13, color: Color(0xFF64748B)),
+                              const SizedBox(width: 4),
                               Text(
                                 classItem.validity,
-                                style: context.caption
-                                    .copyWith(fontWeight: FontWeight.w600),
+                                style: context.caption.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ],
                           ),
@@ -281,7 +274,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                             child: Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: AppSpace.sm,
-                                vertical: AppSpace.sm,
+                                vertical: 6,
                               ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFF59E0B)
@@ -486,7 +479,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
     // keep its raster out of the scrolling page's layer.
     return RepaintBoundary(
       child: Container(
-      height: 220,
+      height: 150,
       width: double.infinity,
       decoration: BoxDecoration(gradient: style.linearGradient),
       child: Stack(

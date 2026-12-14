@@ -13,10 +13,7 @@ import 'services/auth_service.dart';
 import 'services/classes_api_service.dart';
 import 'services/session_service.dart';
 import 'services/test_series_api_service.dart';
-import 'views/auth/login_screen.dart';
-import 'views/home/home_screen.dart';
-import 'views/widgets/app_logo.dart';
-import 'views/widgets/global_tap_effect.dart';
+import 'views/splash/splash_screen.dart';
 
 import 'controllers/home_controller.dart';
 import 'services/home_api_service.dart';
@@ -101,7 +98,7 @@ class RootsClassesApp extends StatelessWidget {
       // per-screen dark colours were already written - they were simply
       // unreachable while this was pinned to light.
       themeMode: ThemeMode.system,
-      home: const AuthGate(),
+      home: const SplashScreen(),
       builder: (context, child) {
         // Respect the student's font-size setting, but cap it. Several cards
         // have a fixed height, so an unbounded scale pushes text out of them.
@@ -111,44 +108,9 @@ class RootsClassesApp extends StatelessWidget {
         );
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: scale),
-          child: GlobalTapEffect(child: child ?? const SizedBox.shrink()),
+          child: child ?? const SizedBox.shrink(),
         );
       },
     );
-  }
-}
-
-/// The AuthGate decides which screen to show based on real session state
-class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final auth = context.watch<AuthController>();
-
-    if (auth.isCheckingSession) {
-      return const Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppLogo(iconSize: 64),
-              SizedBox(height: 24),
-              SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2.5),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (auth.isAuthenticated) {
-      return const HomeScreen();
-    }
-
-    return const LoginScreen();
   }
 }

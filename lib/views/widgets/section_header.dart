@@ -43,30 +43,45 @@ class SectionHeader extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 4,
-                height: 16,
+                width: 3,
+                height: 12,
                 decoration: BoxDecoration(
                   color: tone,
                   borderRadius: AppRadii.pillAll,
                 ),
               ),
-              const SizedBox(width: AppSpace.sm),
+              const SizedBox(width: AppSpace.xs),
               Text(
                 eyebrow!.toUpperCase(),
                 style: context.caption.copyWith(
+                  fontSize: 10.5,
                   color: tone,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
+                  letterSpacing: 0.9,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: AppSpace.sm),
+          const SizedBox(height: 4),
         ],
-        Text(title, style: context.headline, textAlign: align),
+        Text(
+          title,
+          style: context.title.copyWith(fontWeight: FontWeight.w700),
+          textAlign: align,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
         if (subtitle != null) ...[
-          const SizedBox(height: AppSpace.xs),
-          Text(subtitle!, style: context.bodyMuted, textAlign: align),
+          const SizedBox(height: 2),
+          Text(
+            subtitle!,
+            style: context.caption.copyWith(
+              color: context.palette.textSecondary,
+            ),
+            textAlign: align,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ],
       ],
     );

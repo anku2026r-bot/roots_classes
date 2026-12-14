@@ -57,12 +57,12 @@ class AskDoubtScreen extends StatelessWidget {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: AppRadii.xlAll,
+                  borderRadius: AppRadii.mdAll,
                 ),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(AppSpace.md),
+                      padding: const EdgeInsets.all(AppSpace.sm),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.15),
                         shape: BoxShape.circle,
@@ -70,27 +70,27 @@ class AskDoubtScreen extends StatelessWidget {
                       child: const Icon(
                         Icons.question_answer_rounded,
                         color: Colors.white,
-                        size: 26,
+                        size: 20,
                       ),
                     ),
-                    const SizedBox(width: AppSpace.md),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Academic Doubt Counter',
-                            style: context.subtitle.copyWith(
+                            style: context.label.copyWith(
                               color: Colors.white,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: AppSpace.xs),
+                          const SizedBox(height: 2),
                           Text(
                             'Roots Classes faculty answer student doubts at the '
                             'Ludhiana centre and over the phone.',
                             style: context.caption.copyWith(
-                              fontSize: 12,
+                              fontSize: 11,
                               color: Colors.white70,
                             ),
                           ),
@@ -100,18 +100,21 @@ class AskDoubtScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpace.xl),
+              const SizedBox(height: AppSpace.md),
 
               Text(
                 'You cannot send a doubt from the app yet',
-                style: context.title,
+                style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
               ),
-              const SizedBox(height: AppSpace.sm),
+              const SizedBox(height: AppSpace.xs),
               Text(
                 'The app has no way to deliver a question to the faculty team, '
                 'so there is no form here. If it had one, your doubt would go '
                 'nowhere and nobody at the institute would know you asked.',
-                style: context.bodyMuted.copyWith(height: 1.45),
+                style: context.caption.copyWith(
+                  color: context.palette.textSecondary,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: AppSpace.md),
               Text(

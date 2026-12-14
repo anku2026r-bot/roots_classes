@@ -60,23 +60,6 @@ class _VideoQualityScreenState extends State<VideoQualityScreen> {
           'Streaming Quality',
           style: context.title.copyWith(fontWeight: FontWeight.bold),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Reset Preference',
-            icon: const Icon(Icons.refresh_rounded),
-            // Said "Refreshing quality preferences..." after a 350ms wait. It
-            // only puts the choice back to the one already in use.
-            onPressed: () {
-              setState(() => _selected = widget.currentQuality);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Reset to your current quality.'),
-                  duration: Duration(milliseconds: 900),
-                ),
-              );
-            },
-          ),
-        ],
       ),
       body: SafeArea(
         child: RefreshIndicator(

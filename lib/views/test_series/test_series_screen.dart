@@ -80,10 +80,10 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(
-                    AppSpace.pageGutter,
-                    AppSpace.lg,
-                    AppSpace.pageGutter,
-                    AppSpace.sm,
+                    AppSpace.md,
+                    AppSpace.md,
+                    AppSpace.md,
+                    AppSpace.xs,
                   ),
                   child: Column(
                     children: [
@@ -91,7 +91,7 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
                         hintText: 'Search mock tests and exam series...',
                         onChanged: (q) => controller.setSearchQuery(q),
                       ),
-                      const SizedBox(height: AppSpace.md),
+                      const SizedBox(height: AppSpace.sm),
                       CategoryFilterBar(
                         categories: ApiConstants.categories,
                         selectedCategory: selectedCategory,
@@ -213,7 +213,7 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
     final canAccess = item.canAccess;
 
     return AppCard(
-      padding: const EdgeInsets.all(AppSpace.lg),
+      padding: const EdgeInsets.all(AppSpace.md),
       onTap: () {
         Navigator.push(
           context,
@@ -236,85 +236,55 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
                 StatusBadge(label: 'Locked', type: BadgeType.locked),
             ],
           ),
-          const SizedBox(height: AppSpace.md),
+          const SizedBox(height: AppSpace.sm),
 
           // Title - only when the server named the series.
           if (item.title.trim().isNotEmpty) ...[
-            Text(item.title, style: context.subtitle),
-            const SizedBox(height: AppSpace.xs),
+            Text(
+              item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: context.label.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
           ],
 
           // Description - only when there is one.
           if (item.description.trim().isNotEmpty) ...[
             Text(
               item.description,
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: context.bodyMuted,
+              style: context.caption.copyWith(
+                color: context.palette.textSecondary,
+              ),
             ),
           ],
 
-          // Exam metrics pills. Each count of 0 means "the server did not tell
-          // us", so that pill is dropped rather than advertising "0 Mock
-          // Tests" or "0 Questions".
+          // Exam metrics pills.
           ..._buildMetricPillsBlock(item),
 
-          const Divider(height: AppSpace.xl),
+          const Divider(height: AppSpace.md),
 
           // Price and CTA
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Full Access Package', style: context.caption),
-                    Text(
-                      item.isFree ? 'FREE' : '₹${item.price.toInt()}',
-                      style: context.subtitle
-                          .copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: item.isFree
-                                ? AppColors.success
-                                : AppColors.primary,
-                          )
-                          .tabular,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      if (canAccess) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => TestDetailScreen(testSeriesId: item.id)),
-                        );
-                      } else {
-                        _showUnlockDialog(context, item);
-                      }
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: canAccess ? AppColors.primary : AppColors.accent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.xl,
-                        vertical: AppSpace.md,
-                      ),
-                    ),
-                    child: Text(canAccess ? 'View Tests' : 'Unlock Series'),
+          AppCardFooter(
+            isFree: item.isFree,
+            price: item.price,
+            subtitle: 'Full Access Package',
+            actionLabel: canAccess ? 'View Tests' : 'Unlock Series',
+            actionColor: canAccess ? AppColors.primary : AppColors.accent,
+            onAction: () {
+              if (canAccess) {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => TestDetailScreen(testSeriesId: item.id),
                   ),
-                ),
-              ),
-            ],
+                );
+              } else {
+                _showUnlockDialog(context, item);
+              }
+            },
           ),
         ],
       ),
@@ -326,51 +296,46 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
   List<Widget> _buildMetricPillsBlock(TestSeriesModel item) {
     final pills = <Widget>[
       if (item.numberOfTests > 0)
-        _buildMetricPill(
-            Icons.assignment_outlined, '${item.numberOfTests} Mock Tests'),
+        AppMetaChip(
+          icon: Icons.assignment_outlined,
+          label: '${item.numberOfTests} Tests',
+          color: AppColors.primary,
+        ),
       if (item.totalQuestions > 0)
-        _buildMetricPill(
-            Icons.help_outline_rounded, '${item.totalQuestions} Questions'),
+        AppMetaChip(
+          icon: Icons.help_outline_rounded,
+          label: '${item.totalQuestions} Qs',
+          color: AppColors.primary,
+        ),
       if (item.durationMinutes > 0)
-        _buildMetricPill(Icons.timer_outlined, '${item.durationMinutes} Mins'),
+        AppMetaChip(
+          icon: Icons.timer_outlined,
+          label: '${item.durationMinutes}m',
+          color: AppColors.primary,
+        ),
       if (item.totalMarks > 0)
-        _buildMetricPill(
-            Icons.star_outline_rounded, '${item.totalMarks} Marks'),
+        AppMetaChip(
+          icon: Icons.star_outline_rounded,
+          label: '${item.totalMarks} Marks',
+          color: AppColors.primary,
+        ),
       if (item.negativeMarking > 0)
-        _buildMetricPill(Icons.remove_circle_outline_rounded,
-            '-${item.negativeMarking} Neg Marking'),
+        AppMetaChip(
+          icon: Icons.remove_circle_outline_rounded,
+          label: '-${item.negativeMarking} Neg',
+          color: AppColors.primary,
+        ),
     ];
     if (pills.isEmpty) return const [];
 
     return [
-      const SizedBox(height: AppSpace.md),
+      const SizedBox(height: AppSpace.sm),
       Wrap(
-        spacing: AppSpace.sm,
+        spacing: 6,
         runSpacing: AppSpace.xs,
         children: pills,
       ),
     ];
-  }
-
-  Widget _buildMetricPill(IconData icon, String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
-        vertical: AppSpace.xs,
-      ),
-      decoration: BoxDecoration(
-        color: context.palette.inputFill,
-        borderRadius: AppRadii.smAll,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: AppColors.primary),
-          const SizedBox(width: AppSpace.xs),
-          Text(text, style: context.caption.tabular),
-        ],
-      ),
-    );
   }
 
   /// The attempt history list.

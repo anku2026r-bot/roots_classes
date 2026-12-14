@@ -38,35 +38,45 @@ class EmptyState extends StatelessWidget {
         // empty or erroring - exactly when a student wants to retry - cannot
         // be pulled down.
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpace.xl),
+        padding: const EdgeInsets.all(AppSpace.lg),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
+          constraints: const BoxConstraints(maxWidth: 320),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(AppSpace.lg),
+                padding: const EdgeInsets.all(AppSpace.md),
                 decoration: BoxDecoration(
                   color: tone.withValues(alpha: context.isDark ? 0.18 : 0.08),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 36, color: tone),
+                child: Icon(icon, size: 28, color: tone),
               ),
-              const SizedBox(height: AppSpace.lg),
-              Text(title, style: context.subtitle, textAlign: TextAlign.center),
+              const SizedBox(height: AppSpace.md),
+              Text(
+                title,
+                style: context.label.copyWith(fontWeight: FontWeight.w700),
+                textAlign: TextAlign.center,
+              ),
               if (message != null) ...[
-                const SizedBox(height: AppSpace.sm),
+                const SizedBox(height: 4),
                 Text(
                   message!,
-                  style: context.bodyMuted,
+                  style: context.caption.copyWith(
+                    color: context.palette.textSecondary,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],
               if (actionLabel != null) ...[
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.md),
                 OutlinedButton.icon(
                   onPressed: onAction,
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 34),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 16),
                   label: Text(actionLabel!),
                 ),
               ],

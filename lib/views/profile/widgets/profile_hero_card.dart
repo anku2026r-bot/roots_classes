@@ -133,8 +133,8 @@ class ProfileHeroCard extends StatelessWidget {
                 clipBehavior: Clip.none,
                 children: [
                   Container(
-                    width: 58,
-                    height: 58,
+                    width: 48,
+                    height: 48,
                     decoration: const BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: LinearGradient(
@@ -149,7 +149,7 @@ class ProfileHeroCard extends StatelessWidget {
                         style: context.subtitle.copyWith(
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
-                          fontSize: 22,
+                          fontSize: 18,
                         ),
                       ),
                     ),

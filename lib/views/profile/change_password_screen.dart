@@ -75,27 +75,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Reset Form',
-            icon: const Icon(Icons.refresh_rounded),
-            // Said "Refreshing password form..." after a 350ms wait. It only
-            // clears the three boxes - nothing is fetched - so it says that.
-            onPressed: () {
-              setState(() {
-                _oldPasswordController.clear();
-                _newPasswordController.clear();
-                _confirmPasswordController.clear();
-              });
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Form cleared.'),
-                  duration: Duration(milliseconds: 900),
-                ),
-              );
-            },
-          ),
-        ],
       ),
       body: SafeArea(
         child: RefreshIndicator(

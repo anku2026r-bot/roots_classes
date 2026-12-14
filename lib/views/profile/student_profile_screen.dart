@@ -14,7 +14,6 @@ import 'student_id_card_screen.dart';
 import 'fee_receipts_screen.dart';
 import 'change_password_screen.dart';
 import 'video_quality_screen.dart';
-import 'widgets/academics_tab.dart';
 import 'widgets/account_and_help_tab.dart';
 import 'widgets/id_and_receipts_tab.dart';
 import 'widgets/profile_hero_card.dart';
@@ -30,7 +29,6 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
   bool _notificationsEnabled = true;
   bool _testRemindersEnabled = true;
   String _selectedQuality = 'High (720p)';
-  int _selectedTabIndex = 0;
 
   /// An empty string on the account is the same as no value, and is never
   /// shown as a blank row.
@@ -126,10 +124,10 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
-          AppSpace.pageGutter,
           AppSpace.md,
-          AppSpace.pageGutter,
-          AppSpace.xl,
+          AppSpace.md,
+          AppSpace.md,
+          AppSpace.lg,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -137,7 +135,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // 1. EXECUTIVE EDTECH HERO BANNER & STUDENT BADGE CARD
+                // 1. Compact Executive Student Hero Card
                 ProfileHeroCard(
                   userName: userName,
                   userEmail: userEmail,
@@ -154,78 +152,50 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   ),
                 ),
 
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.md),
 
-                // 2. MODERN SEGMENTED TABS
-                // The selected pill animates, so it repaints on its own rather
-                // than with the whole page.
-                RepaintBoundary(
-                  child: Container(
-                    padding: const EdgeInsets.all(AppSpace.xs),
-                    decoration: BoxDecoration(
-                      color: context.palette.inputFill,
-                      borderRadius: AppRadii.lgAll,
-                      border: Border.all(color: context.palette.border),
-                    ),
-                    child: Row(
-                      children: [
-                        _buildSegmentTab(0, 'Academics', Icons.school_rounded),
-                        _buildSegmentTab(1, 'ID & Fees', Icons.badge_rounded),
-                        _buildSegmentTab(2, 'Settings', Icons.tune_rounded),
-                      ],
-                    ),
+                // 2. Quick Access: Student ID & Fee Receipts
+                IdAndReceiptsTab(
+                  onShowIdCard: () => _showStudentIdCard(
+                    context,
+                    studentName: userName,
+                    studentId: studentId,
+                    course: userCourse,
+                    className: userClass,
+                    phone: userPhone,
                   ),
+                  onShowReceipts: () => _showReceiptsModal(context),
+                ),
+
+                const SizedBox(height: AppSpace.md),
+
+                // 3. Personal Details, Preferences & Account Actions
+                AccountAndHelpTab(
+                  userPhone: userPhone,
+                  userEmail: userEmail,
+                  userDob: userDob,
+                  userGender: userGender,
+                  userAddress: userAddress,
+                  joinDate: joinDate,
+                  selectedQuality: _selectedQuality,
+                  notificationsEnabled: _notificationsEnabled,
+                  testRemindersEnabled: _testRemindersEnabled,
+                  onEditProfile: () => _showEditProfileDialog(
+                    context,
+                    context.read<AuthController>(),
+                  ),
+                  onNotificationsChanged: (val) {
+                    setState(() => _notificationsEnabled = val);
+                  },
+                  onTestRemindersChanged: (val) {
+                    setState(() => _testRemindersEnabled = val);
+                  },
+                  onShowQualityPicker: () => _showQualityPicker(context),
+                  onChangePassword: () => _showChangePasswordDialog(context),
+                  onSignOut: () => _showLogoutConfirmation(context),
                 ),
 
                 const SizedBox(height: AppSpace.lg),
-
-                // 3. TAB CONTENT
-                if (_selectedTabIndex == 0)
-                  AcademicsTab(
-                    enrolledCount: enrolledCount,
-                    testsCount: testsCount,
-                    userClass: userClass,
-                    userCourse: userCourse,
-                  )
-                else if (_selectedTabIndex == 1)
-                  IdAndReceiptsTab(
-                    onShowIdCard: () => _showStudentIdCard(
-                      context,
-                      studentName: userName,
-                      studentId: studentId,
-                      course: userCourse,
-                      className: userClass,
-                      phone: userPhone,
-                    ),
-                    onShowReceipts: () => _showReceiptsModal(context),
-                  )
-                else
-                  AccountAndHelpTab(
-                    userPhone: userPhone,
-                    userEmail: userEmail,
-                    userDob: userDob,
-                    userGender: userGender,
-                    userAddress: userAddress,
-                    joinDate: joinDate,
-                    selectedQuality: _selectedQuality,
-                    notificationsEnabled: _notificationsEnabled,
-                    testRemindersEnabled: _testRemindersEnabled,
-                    onEditProfile: () => _showEditProfileDialog(
-                      context,
-                      context.read<AuthController>(),
-                    ),
-                    onNotificationsChanged: (val) {
-                      setState(() => _notificationsEnabled = val);
-                    },
-                    onTestRemindersChanged: (val) {
-                      setState(() => _testRemindersEnabled = val);
-                    },
-                    onShowQualityPicker: () => _showQualityPicker(context),
-                    onChangePassword: () => _showChangePasswordDialog(context),
-                    onSignOut: () => _showLogoutConfirmation(context),
-                  ),
-
-                const SizedBox(height: AppSpace.xl),
 
                 Center(
                   child: Text(
@@ -234,57 +204,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   ),
                 ),
 
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.md),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSegmentTab(int index, String label, IconData icon) {
-    final isSelected = _selectedTabIndex == index;
-    final palette = context.palette;
-
-    final foreground = isSelected
-        ? (context.isDark ? Colors.white : context.colors.primary)
-        : palette.textSecondary;
-
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() => _selectedTabIndex = index),
-        child: AnimatedContainer(
-          duration: AppMotion.fast,
-          curve: AppMotion.enter,
-          padding: const EdgeInsets.symmetric(vertical: AppSpace.sm),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? (context.isDark ? context.colors.primary : palette.card)
-                : Colors.transparent,
-            borderRadius: AppRadii.mdAll,
-            border: isSelected && !context.isDark
-                ? Border.all(color: palette.border, width: 0.8)
-                : null,
-            boxShadow: AppShadows.none,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 14, color: foreground),
-              const SizedBox(width: AppSpace.xs),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.caption.copyWith(
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: isSelected ? palette.textPrimary : palette.textSecondary,
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

@@ -142,24 +142,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Reload Profile',
-            icon: const Icon(Icons.refresh_rounded),
-            // This said "Reloading student profile..." and then waited 350ms
-            // without asking for anything. It asks the controller to re-read
-            // the stored account now, so the message is true.
-            onPressed: () async {
-              final auth = context.read<AuthController>();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Reloading student profile...'), duration: Duration(milliseconds: 600)),
-              );
-              await auth.refreshUserStatus();
-              if (!mounted) return;
-              setState(() => _loadFromUser(auth.currentUser));
-            },
-          ),
-        ],
       ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -172,71 +154,72 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           },
           child: SingleChildScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpace.xl),
+            padding: const EdgeInsets.all(AppSpace.md),
           child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Avatar Header
+                // Compact Avatar Header
                 Center(
                   child: Stack(
                     children: [
                       CircleAvatar(
-                        radius: 48,
+                        radius: 32,
                         backgroundColor: AppColors.primary,
                         child: Text(
                           _nameController.text.isNotEmpty ? _nameController.text[0].toUpperCase() : 'S',
-                          style: context.display.copyWith(color: Colors.white),
+                          style: context.title.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
                         ),
                       ),
                       Positioned(
                         bottom: 0,
                         right: 0,
                         child: Container(
-                          padding: const EdgeInsets.all(6),
+                          padding: const EdgeInsets.all(4),
                           decoration: const BoxDecoration(
                             color: Colors.white,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(Icons.camera_alt_rounded, size: 20, color: AppColors.primary),
+                          child: const Icon(Icons.camera_alt_rounded, size: 14, color: AppColors.primary),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: AppSpace.xl),
+                const SizedBox(height: AppSpace.md),
 
-                Text('Full Legal Name *', style: context.label),
-                const SizedBox(height: AppSpace.sm),
+                Text('Full Legal Name *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
                 TextFormField(
                   controller: _nameController,
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.person_outline_rounded),
+                    prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter student name' : null,
                 ),
-                const SizedBox(height: AppSpace.lg),
-
-                Text('Phone Number *', style: context.label),
                 const SizedBox(height: AppSpace.sm),
+
+                Text('Phone Number *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
                 TextFormField(
                   controller: _phoneController,
                   keyboardType: TextInputType.phone,
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.phone_outlined),
+                    prefixIcon: Icon(Icons.phone_outlined, size: 18),
                   ),
                   validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter phone' : null,
                 ),
-                const SizedBox(height: AppSpace.lg),
-
-                Text('Current Class / Standard *', style: context.label),
                 const SizedBox(height: AppSpace.sm),
+
+                Text('Current Class / Standard *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
                 DropdownButtonFormField<String>(
                   initialValue: _selectedClass,
+                  isExpanded: true,
                   hint: const Text('Select your class'),
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.school_outlined),
+                    prefixIcon: Icon(Icons.school_outlined, size: 18),
                   ),
                   items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                   validator: (v) => v == null ? 'Please choose your class' : null,
@@ -244,15 +227,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     if (val != null) setState(() => _selectedClass = val);
                   },
                 ),
-                const SizedBox(height: AppSpace.lg),
-
-                Text('Target Stream / Competitive Goal *', style: context.label),
                 const SizedBox(height: AppSpace.sm),
+
+                Text('Target Stream / Competitive Goal *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
                 DropdownButtonFormField<String>(
                   initialValue: _selectedCourse,
+                  isExpanded: true,
                   hint: const Text('Select your target'),
                   decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.flag_outlined),
+                    prefixIcon: Icon(Icons.flag_outlined, size: 18),
                   ),
                   items: _courses.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                   validator: (v) => v == null ? 'Please choose your target' : null,
@@ -260,7 +244,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     if (val != null) setState(() => _selectedCourse = val);
                   },
                 ),
-                const SizedBox(height: AppSpace.lg),
+                const SizedBox(height: AppSpace.sm),
 
                 Row(
                   children: [
@@ -268,8 +252,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Gender *', style: context.label),
-                          const SizedBox(height: AppSpace.sm),
+                          Text('Gender *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 4),
                           DropdownButtonFormField<String>(
                             initialValue: _selectedGender,
                             isExpanded: true,
@@ -285,18 +269,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: AppSpace.lg),
+                    const SizedBox(width: AppSpace.sm),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Date of Birth', style: context.label),
-                          const SizedBox(height: AppSpace.sm),
+                          Text('Date of Birth', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 4),
                           TextFormField(
                             controller: _dobController,
                             decoration: const InputDecoration(
                               hintText: 'YYYY-MM-DD',
-                              prefixIcon: Icon(Icons.calendar_today_outlined, size: 18),
+                              prefixIcon: Icon(Icons.calendar_today_outlined, size: 16),
                             ),
                           ),
                         ],
@@ -304,33 +288,33 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 18),
-
-                Text('Residential Address', style: context.label),
                 const SizedBox(height: AppSpace.sm),
+
+                Text('Residential Address', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
                 TextFormField(
                   controller: _addressController,
                   maxLines: 2,
                   decoration: const InputDecoration(
                     hintText: 'City, State, Country',
-                    prefixIcon: Icon(Icons.home_outlined),
+                    prefixIcon: Icon(Icons.home_outlined, size: 18),
                   ),
                 ),
-                const SizedBox(height: AppSpace.xxl),
+                const SizedBox(height: AppSpace.lg),
 
                 SizedBox(
                   width: double.infinity,
-                  height: 52,
+                  height: 42,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: AppRadii.lgAll),
+                      shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
                     ),
                     onPressed: _isSaving ? null : _handleSave,
                     child: _isSaving
-                        ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text('Save Changes', style: context.body.copyWith(fontWeight: FontWeight.bold)),
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : Text('Save Changes', style: context.label.copyWith(fontWeight: FontWeight.bold, color: Colors.white)),
                   ),
                 ),
               ],

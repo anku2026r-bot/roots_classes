@@ -16,18 +16,6 @@ class TermsConditionsScreen extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh Terms',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () async {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Refreshing terms of service...'), duration: Duration(milliseconds: 600)),
-              );
-              await Future.delayed(const Duration(milliseconds: 350));
-            },
-          ),
-        ],
       ),
       body: SafeArea(
         child: RefreshIndicator(

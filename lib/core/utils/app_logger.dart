@@ -1,59 +1,56 @@
 import 'dart:convert';
-import 'dart:developer' as developer;
 import 'package:flutter/foundation.dart';
+import 'package:logger/logger.dart';
 
-/// Centralized Colorful ANSI Logger for Roots Classes App
-/// Prints vibrant, formatted, and readable ANSI-colored logs in the terminal.
+/// Centralized Pretty Terminal Logger for Roots Classes App.
+/// Uses the `logger` package's [PrettyPrinter] for structured, colorful terminal output.
 class AppLogger {
   AppLogger._();
 
   static const String _defaultTag = 'RootsClasses';
 
-  // ANSI Escape Codes for Terminal Colors
+  static final Logger _logger = Logger(
+    printer: PrettyPrinter(
+      methodCount: 0,
+      errorMethodCount: 5,
+      lineLength: 90,
+      colors: true,
+      printEmojis: true,
+      dateTimeFormat: DateTimeFormat.onlyTimeAndSinceStart,
+    ),
+  );
+
+  // ANSI Escape Codes for HTTP boxes & startup banner
   static const String _reset = '\x1B[0m';
   static const String _bold = '\x1B[1m';
   static const String _dim = '\x1B[2m';
-
-  // Standard Foreground Colors
-  static const String _red = '\x1B[31m';
-  static const String _blue = '\x1B[34m';
-  static const String _cyan = '\x1B[36m';
   static const String _white = '\x1B[37m';
-
-  // High-Intensity / Bright Foreground Colors
   static const String _brightRed = '\x1B[91m';
   static const String _brightGreen = '\x1B[92m';
   static const String _brightYellow = '\x1B[93m';
-  static const String _brightBlue = '\x1B[94m';
-  static const String _brightMagenta = '\x1B[95m';
   static const String _brightCyan = '\x1B[96m';
+  static const String _brightMagenta = '\x1B[95m';
   static const String _brightWhite = '\x1B[97m';
 
-  /// Informational log (Bright Cyan)
+  /// Informational log
   static void i(String message, {String tag = _defaultTag}) {
     if (!kDebugMode) return;
-    final formatted = '$_brightCyan💡 [INFO]$_reset $_bold[$tag]$_reset $_cyan$message$_reset';
-    developer.log(message, name: tag);
-    debugPrint(formatted);
+    _logger.i('[$tag] $message');
   }
 
-  /// Debug log (Bright Blue)
+  /// Debug log
   static void d(String message, {String tag = _defaultTag}) {
     if (!kDebugMode) return;
-    final formatted = '$_brightBlue🔍 [DEBUG]$_reset $_bold[$tag]$_reset $_blue$message$_reset';
-    developer.log(message, name: tag);
-    debugPrint(formatted);
+    _logger.d('[$tag] $message');
   }
 
-  /// Warning log (Bright Yellow)
+  /// Warning log
   static void w(String message, {String tag = _defaultTag}) {
     if (!kDebugMode) return;
-    final formatted = '$_brightYellow⚠️  [WARN]$_reset $_bold[$tag]$_reset $_brightYellow$message$_reset';
-    developer.log(message, name: tag);
-    debugPrint(formatted);
+    _logger.w('[$tag] $message');
   }
 
-  /// Error log (Bright Red + StackTrace)
+  /// Error log (+ optional Error & StackTrace)
   static void e(
     String message, {
     String tag = _defaultTag,
@@ -61,28 +58,13 @@ class AppLogger {
     StackTrace? stackTrace,
   }) {
     if (!kDebugMode) return;
-    final buffer = StringBuffer('$_brightRed🚨 [ERROR]$_reset $_bold[$tag]$_reset $_brightRed$message$_reset');
-    if (error != null) {
-      buffer.write(' $_dim|$_reset $_bold$_red Error: $error$_reset');
-    }
-    developer.log(
-      buffer.toString(),
-      name: tag,
-      error: error,
-      stackTrace: stackTrace,
-    );
-    debugPrint(buffer.toString());
-    if (stackTrace != null) {
-      debugPrint('$_dim$stackTrace$_reset');
-    }
+    _logger.e('[$tag] $message', error: error, stackTrace: stackTrace);
   }
 
-  /// Success log (Bright Green)
+  /// Success log
   static void s(String message, {String tag = _defaultTag}) {
     if (!kDebugMode) return;
-    final formatted = '$_brightGreen✅ [SUCCESS]$_reset $_bold[$tag]$_reset $_brightGreen$message$_reset';
-    developer.log(message, name: tag);
-    debugPrint(formatted);
+    _logger.i('✅ [$tag] $message');
   }
 
   /// Log outgoing HTTP Request (Vibrant Magenta / Cyan Box)

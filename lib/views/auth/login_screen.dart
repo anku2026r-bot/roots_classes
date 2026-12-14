@@ -85,17 +85,17 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.xl,
-              vertical: AppSpace.xl,
+              horizontal: AppSpace.md,
+              vertical: AppSpace.sm,
             ),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 380),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Brand Logo
-                  const AppLogo(iconSize: 64),
-                  const SizedBox(height: AppSpace.xl),
+                  const AppLogo(iconSize: 38, showTagline: false, isCompact: true),
+                  const SizedBox(height: AppSpace.sm),
 
                   // Error Banner (if any)
                   if (auth.errorMessage != null) ...[
@@ -121,8 +121,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           validator: Validators.validateEmail,
+                          isCompact: true,
                         ),
-                        const SizedBox(height: AppSpace.lg),
+                        const SizedBox(height: AppSpace.sm),
 
                         // Password Field
                         CustomTextField(
@@ -134,8 +135,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           textInputAction: TextInputAction.done,
                           validator: Validators.validateLoginPassword,
                           onSubmitted: (_) => _handleLogin(),
+                          isCompact: true,
                         ),
-                        const SizedBox(height: AppSpace.md),
+                        const SizedBox(height: AppSpace.sm),
 
                         // Remember Me & Forgot Password Row
                         Row(
@@ -204,19 +206,20 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppSpace.xl),
+                        const SizedBox(height: AppSpace.lg),
 
                         // Sign In Submit Button
                         CustomButton(
                           text: AppStrings.loginButton,
                           isLoading: auth.isLoading,
                           onPressed: _handleLogin,
+                          height: 40,
                         ),
                       ],
                     ),
                   ),
 
-                  const SizedBox(height: AppSpace.xl),
+                  const SizedBox(height: AppSpace.lg),
 
                   // Sign Up Navigation Link
                   Row(

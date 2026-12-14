@@ -21,11 +21,11 @@ class CategoryFilterBar extends StatelessWidget {
     final accent = context.colors.primary;
 
     return SizedBox(
-      height: 38,
+      height: 30,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm),
+        separatorBuilder: (_, _) => const SizedBox(width: 6),
         itemBuilder: (context, index) {
           final cat = categories[index];
           final isSelected = cat == selectedCategory;
@@ -37,8 +37,8 @@ class CategoryFilterBar extends StatelessWidget {
               duration: AppMotion.normal,
               curve: AppMotion.enter,
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.lg,
-                vertical: AppSpace.sm,
+                horizontal: AppSpace.md,
+                vertical: 0,
               ),
               decoration: BoxDecoration(
                 color: isSelected ? accent : palette.surface,
@@ -51,7 +51,8 @@ class CategoryFilterBar extends StatelessWidget {
               child: Center(
                 child: Text(
                   cat,
-                  style: context.label.copyWith(
+                  style: context.caption.copyWith(
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected ? Colors.white : palette.textSecondary,
                   ),
                 ),
