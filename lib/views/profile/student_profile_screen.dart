@@ -125,9 +125,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(
           AppSpace.md,
+          AppSpace.sm,
           AppSpace.md,
           AppSpace.md,
-          AppSpace.lg,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -152,7 +152,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   ),
                 ),
 
-                const SizedBox(height: AppSpace.md),
+                const SizedBox(height: AppSpace.sm),
 
                 // 2. Quick Access: Student ID & Fee Receipts
                 IdAndReceiptsTab(
@@ -167,7 +167,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   onShowReceipts: () => _showReceiptsModal(context),
                 ),
 
-                const SizedBox(height: AppSpace.md),
+                const SizedBox(height: AppSpace.sm),
 
                 // 3. Personal Details, Preferences & Account Actions
                 AccountAndHelpTab(

@@ -4,8 +4,13 @@ import '../../core/theme/app_tokens.dart';
 /// The grey placeholder shown in a card's place while it loads.
 class SkeletonCard extends StatelessWidget {
   final double height;
+  final EdgeInsetsGeometry? margin;
 
-  const SkeletonCard({super.key, this.height = 180});
+  const SkeletonCard({
+    super.key,
+    this.height = 146,
+    this.margin,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -24,26 +29,26 @@ class SkeletonCard extends StatelessWidget {
 
     return Container(
       height: height,
-      margin: const EdgeInsets.only(bottom: AppSpace.lg),
-      padding: const EdgeInsets.all(AppSpace.lg),
+      margin: margin,
+      padding: const EdgeInsets.all(AppSpace.md),
       decoration: BoxDecoration(
         color: palette.inputFill,
-        borderRadius: AppRadii.lgAll,
+        borderRadius: AppRadii.mdAll,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          block(120, 18),
-          const SizedBox(height: AppSpace.md),
-          block(double.infinity, 22),
+          block(90, 14),
           const SizedBox(height: AppSpace.sm),
-          block(220, 14, opacity: 0.6),
+          block(double.infinity, 16),
+          const SizedBox(height: 6),
+          block(160, 12, opacity: 0.6),
           const Spacer(),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              block(90, 24),
-              block(100, 36),
+              block(70, 18),
+              block(84, 26),
             ],
           ),
         ],

@@ -5,7 +5,9 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/theme/category_style.dart';
 import '../../controllers/classes_controller.dart';
 import '../../models/class_model.dart';
+import '../../models/educational_video_model.dart';
 import '../home/widgets/counseling_dialog.dart';
+import '../home/widgets/video_player_modal.dart';
 import '../widgets/app_card.dart';
 import '../widgets/bouncing_pressable.dart';
 import '../widgets/empty_state.dart';
@@ -145,21 +147,51 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpace.md,
+                  AppSpace.sm,
                   AppSpace.md,
                   AppSpace.md,
-                  AppSpace.lg,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Badges Row
+                    // Meta Row: Validity & Rating (no duplicate category pill)
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        StatusBadge(
-                          label: classItem.category,
-                          type: BadgeType.category,
+                        Icon(
+                          Icons.event_available_rounded,
+                          size: 13,
+                          color: context.palette.textSecondary,
                         ),
+                        const SizedBox(width: 4),
+                        Text(
+                          classItem.validity,
+                          style: context.caption.copyWith(
+                            color: context.palette.textSecondary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        if (discountPercent > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDCFCE7),
+                              borderRadius: AppRadii.smAll,
+                            ),
+                            child: Text(
+                              '$discountPercent% OFF',
+                              style: context.caption.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: const Color(0xFF166534),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
                         if (classItem.isEnrolled)
                           const StatusBadge(
                             label: 'Enrolled',
@@ -171,25 +203,23 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                             type: BadgeType.free,
                           )
                         else
-                          // Rating and enrolment count only when the server
-                          // sent them - 0 means "not provided".
                           _buildRatingBadge(classItem),
                       ],
                     ),
-                    const SizedBox(height: AppSpace.sm),
+                    const SizedBox(height: 6),
 
                     // Course Title
                     Text(
                       classItem.title,
-                      style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+                      style: context.subtitle.copyWith(fontWeight: FontWeight.w600),
                     ),
 
                     // Course Subtitle / Objective
                     if (classItem.subtitle.trim().isNotEmpty) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         classItem.subtitle,
-                        maxLines: 3,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: context.caption.copyWith(
                           color: context.palette.textSecondary,
@@ -198,132 +228,63 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                     ],
                     const SizedBox(height: AppSpace.sm),
 
-                    // Pricing & Discount Box
-                    AppCard(
-                      padding: const EdgeInsets.all(AppSpace.sm),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Text(
-                                classItem.isFree
-                                    ? 'FREE'
-                                    : '₹${classItem.price.toInt()}',
-                                style: context.title
-                                    .copyWith(
-                                      fontWeight: FontWeight.w900,
-                                      color: classItem.isFree
-                                          ? AppColors.success
-                                          : const Color(0xFF0284C7),
-                                    )
-                                    .tabular,
-                              ),
-                              if (!classItem.isFree &&
-                                  classItem.originalPrice >
-                                      classItem.price) ...[
-                                const SizedBox(width: AppSpace.sm),
-                                Text(
-                                  '₹${classItem.originalPrice.toInt()}',
-                                  style: context.caption
-                                      .copyWith(
-                                        decoration: TextDecoration.lineThrough,
-                                        fontWeight: FontWeight.w500,
-                                      )
-                                      .tabular,
-                                ),
-                                const SizedBox(width: AppSpace.sm),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFDCFCE7),
-                                    borderRadius: AppRadii.smAll,
-                                  ),
-                                  child: Text(
-                                    '$discountPercent% OFF',
-                                    style: context.caption
-                                        .copyWith(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: const Color(0xFF166534),
-                                        )
-                                        .tabular,
-                                  ),
-                                ),
-                              ],
-                              const Spacer(),
-                              const Icon(Icons.event_available_rounded,
-                                  size: 13, color: Color(0xFF64748B)),
-                              const SizedBox(width: 4),
-                              Text(
-                                classItem.validity,
-                                style: context.caption.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                    // Sleek 1-line RSAT Scholarship Strip
+                    InkWell(
+                      onTap: () => CounselingDialog.show(context),
+                      borderRadius: AppRadii.smAll,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
+                          borderRadius: AppRadii.smAll,
+                          border: Border.all(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.25),
+                            width: 0.8,
                           ),
-                          const SizedBox(height: AppSpace.sm),
-                          // RSAT scholarship banner strip
-                          InkWell(
-                            onTap: () => CounselingDialog.show(context),
-                            borderRadius: AppRadii.smAll,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpace.sm,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF59E0B)
-                                    .withValues(alpha: 0.12),
-                                borderRadius: AppRadii.smAll,
-                                border: Border.all(
-                                  color: const Color(0xFFF59E0B)
-                                      .withValues(alpha: 0.3),
-                                  width: 0.8,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.stars_rounded,
+                                size: 14, color: Color(0xFFD97706)),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Up to 100% Scholarship via RSAT',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.caption.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFFD97706),
                                 ),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.stars_rounded,
-                                      size: 16, color: Color(0xFFD97706)),
-                                  const SizedBox(width: AppSpace.xs),
-                                  Expanded(
-                                    child: Text(
-                                      'Up to 100% Scholarship Available via RSAT Exam',
-                                      style: context.caption.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: const Color(0xFFD97706),
-                                      ),
-                                    ),
-                                  ),
-                                  const Icon(Icons.arrow_forward_ios_rounded,
-                                      size: 11, color: Color(0xFFD97706)),
-                                ],
                               ),
                             ),
-                          ),
-                        ],
+                            const Icon(Icons.arrow_forward_ios_rounded,
+                                size: 11, color: Color(0xFFD97706)),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: AppSpace.lg),
+                    const SizedBox(height: AppSpace.sm),
 
-                    // 3. KEY BATCH HIGHLIGHTS / MATRIX
+                    // 3. COMPACT BATCH HIGHLIGHTS CHIPS
                     ..._buildHighlightsBlock(classItem),
 
                     // 4. TAB CONTROLS (Overview, Lectures, Notes)
                     Container(
+                      height: 34,
+                      padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        color: context.palette.card,
+                        color: context.palette.inputFill,
                         borderRadius: AppRadii.mdAll,
                         border: Border.all(color: context.palette.border),
                       ),
                       child: TabBar(
                         controller: _tabController,
                         dividerColor: Colors.transparent,
+                        dividerHeight: 0,
                         indicatorSize: TabBarIndicatorSize.tab,
                         indicator: BoxDecoration(
                           color: const Color(0xFF0284C7),
@@ -331,18 +292,23 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                         ),
                         labelColor: Colors.white,
                         unselectedLabelColor: context.palette.textSecondary,
-                        labelStyle:
-                            context.label.copyWith(fontWeight: FontWeight.w700),
-                        unselectedLabelStyle:
-                            context.label.copyWith(fontWeight: FontWeight.w600),
+                        labelPadding: EdgeInsets.zero,
+                        labelStyle: context.caption.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        unselectedLabelStyle: context.caption.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
                         tabs: [
-                          const Tab(text: 'Overview & Faculty'),
+                          const Tab(text: 'Overview'),
                           Tab(text: 'Lectures (${classItem.lectures.length})'),
                           Tab(text: 'Notes (${classItem.materials.length})'),
                         ],
                       ),
                     ),
-                    const SizedBox(height: AppSpace.lg),
+                    const SizedBox(height: AppSpace.sm),
 
                     // 5. TAB VIEW CONTENT DIRECTLY UNDERNEATH
                     // Swapping tabs repaints only this block.
@@ -372,8 +338,8 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
       ),
       bottomNavigationBar: Container(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpace.lg,
-          vertical: AppSpace.md,
+          horizontal: AppSpace.md,
+          vertical: 8,
         ),
         decoration: BoxDecoration(
           color: context.palette.surface,
@@ -430,8 +396,8 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.xl,
-                    vertical: AppSpace.md,
+                    horizontal: AppSpace.lg,
+                    vertical: 9,
                   ),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -478,219 +444,151 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
     // A full-bleed network image with a play button that bounces on press:
     // keep its raster out of the scrolling page's layer.
     return RepaintBoundary(
-      child: Container(
-      height: 150,
-      width: double.infinity,
-      decoration: BoxDecoration(gradient: style.linearGradient),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Background Network Image or Academic Art
-          if (item.bannerUrl != null && item.bannerUrl!.isNotEmpty)
-            Image.network(
-              item.bannerUrl!,
-              fit: BoxFit.cover,
-              // Roughly 2x a phone's width - a full-bleed banner otherwise
-              // decodes at its original size.
-              cacheWidth: 860,
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
-                return ColoredBox(color: style.solid.withValues(alpha: 0.5));
-              },
-              errorBuilder: (context, error, stackTrace) => _buildThumbnailArtwork(item),
-            )
-          else
-            _buildThumbnailArtwork(item),
-
-          // Cinematic Dark Gradient overlay
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.black.withValues(alpha: 0.65),
-                  Colors.transparent,
-                  Colors.black.withValues(alpha: 0.85),
-                ],
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-              ),
-            ),
-          ),
-
-          // Top-Left Category Badge Pill
-          Positioned(
-            top: AppSpace.md,
-            left: AppSpace.md,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.sm,
-                vertical: AppSpace.xs,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.55),
-                borderRadius: AppRadii.smAll,
-                border: Border.all(color: Colors.white30, width: 0.8),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(style.icon, size: 12, color: const Color(0xFFFBBF24)),
-                  const SizedBox(width: AppSpace.xs),
-                  Text(
-                    item.category.toUpperCase(),
-                    style: context.caption.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Top-Right Batch Tag
-          Positioned(
-            top: AppSpace.md,
-            right: AppSpace.md,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.sm,
-                vertical: AppSpace.xs,
-              ),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withValues(alpha: 0.9),
-                borderRadius: AppRadii.smAll,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.xs),
-                  Text(
-                    'BATCH 2026',
-                    style: context.caption
-                        .copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
-                        )
-                        .tabular,
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Central Play Preview Button
-          Center(
-            child: BouncingPressable(
-              onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Playing batch preview for "${item.title}"'),
-                    behavior: SnackBarBehavior.floating,
-                    backgroundColor: const Color(0xFF0284C7),
-                  ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.all(AppSpace.md),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                  boxShadow: AppShadows.glow(Colors.black),
-                ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
-                  size: 38,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-
-          // Bottom Bar Overlay
-          Positioned(
-            bottom: AppSpace.md,
-            left: AppSpace.md,
-            right: AppSpace.md,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpace.md, AppSpace.xs, AppSpace.md, 0),
+        child: ClipRRect(
+          borderRadius: AppRadii.mdAll,
+          child: Container(
+            height: 126,
+            width: double.infinity,
+            decoration: BoxDecoration(gradient: style.linearGradient),
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                // The "By <educator>" chip only when the server named one.
-                if (item.educator.isKnown) ...[
-                  Flexible(
+                if (item.bannerUrl != null && item.bannerUrl!.isNotEmpty)
+                  Image.network(
+                    item.bannerUrl!,
+                    fit: BoxFit.cover,
+                    cacheWidth: 860,
+                    loadingBuilder: (context, child, progress) {
+                      if (progress == null) return child;
+                      return ColoredBox(color: style.solid.withValues(alpha: 0.5));
+                    },
+                    errorBuilder: (context, error, stackTrace) => _buildThumbnailArtwork(item),
+                  )
+                else
+                  _buildThumbnailArtwork(item),
+
+                // Subtle dark overlay
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.black.withValues(alpha: 0.45),
+                        Colors.black.withValues(alpha: 0.25),
+                        Colors.black.withValues(alpha: 0.6),
+                      ],
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
+                  ),
+                ),
+
+                // Top-Left Category Pill
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.5),
+                      borderRadius: AppRadii.smAll,
+                    ),
+                    child: Text(
+                      item.category.toUpperCase(),
+                      style: context.caption.copyWith(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Top-Right Batch Tag
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.9),
+                      borderRadius: AppRadii.smAll,
+                    ),
+                    child: Text(
+                      'BATCH 2026',
+                      style: context.caption.copyWith(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+
+                // Sleek Glass Play Preview Pill
+                Center(
+                  child: BouncingPressable(
+                    onTap: () {
+                      final previewLecture = item.lectures.cast<LectureModel?>().firstWhere(
+                        (l) => l != null && (l.videoUrl?.trim().isNotEmpty ?? false),
+                        orElse: () => null,
+                      );
+                      if (previewLecture == null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('No preview video available for this batch yet.'),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                        return;
+                      }
+                      final allVideos = item.lectures
+                          .where((l) => l.videoUrl?.trim().isNotEmpty ?? false)
+                          .map((l) => _toVideoModel(item, l))
+                          .toList();
+                      VideoPlayerModal.show(
+                        context,
+                        video: _toVideoModel(item, previewLecture),
+                        relatedVideos: allVideos,
+                      );
+                    },
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.sm,
-                        vertical: AppSpace.xs,
+                        horizontal: 12,
+                        vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: AppRadii.smAll,
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: AppRadii.pillAll,
+                        border: Border.all(color: Colors.white54, width: 1),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.school_rounded, size: 12, color: Color(0xFFFBBF24)),
-                          const SizedBox(width: AppSpace.xs),
-                          Flexible(
-                            child: Text(
-                              'By ${item.educator.name}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: context.caption.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
+                          const Icon(
+                            Icons.play_arrow_rounded,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Watch Preview',
+                            style: context.caption.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: AppSpace.sm),
-                ] else
-                  // Keeps the "Preview Available" chip on the right.
-                  const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.sm,
-                    vertical: AppSpace.xs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: AppRadii.smAll,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.verified_rounded, size: 13, color: Color(0xFF34D399)),
-                      const SizedBox(width: AppSpace.xs),
-                      Text(
-                        'Preview Available',
-                        style: context.caption.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
       ),
     );
   }
@@ -749,106 +647,42 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
   /// not told, so that tile is left out, and the heading goes too when none of
   /// the four came back - rather than a grid of "0+ Live, 0+ Videos".
   List<Widget> _buildHighlightsBlock(ClassModel item) {
-    final cards = <Widget>[
+    final chips = <Widget>[
       if (item.liveClassesCount > 0)
-        _buildHighlightCard(
+        AppMetaChip(
           icon: Icons.videocam_rounded,
+          label: '${item.liveClassesCount}+ Live',
           color: const Color(0xFF0284C7),
-          title: '${item.liveClassesCount}+ Live',
-          subtitle: 'Interactive Classes',
         ),
       if (item.recordedLecturesCount > 0)
-        _buildHighlightCard(
+        AppMetaChip(
           icon: Icons.play_circle_fill_rounded,
+          label: '${item.recordedLecturesCount}+ Videos',
           color: const Color(0xFF8B5CF6),
-          title: '${item.recordedLecturesCount}+ Videos',
-          subtitle: 'Recorded Backup',
         ),
       if (item.studyMaterialsCount > 0)
-        _buildHighlightCard(
+        AppMetaChip(
           icon: Icons.menu_book_rounded,
+          label: '${item.studyMaterialsCount}+ Notes',
           color: const Color(0xFF10B981),
-          title: '${item.studyMaterialsCount}+ Notes',
-          subtitle: 'DPP & Formula Books',
         ),
       if (item.testSeriesCount > 0)
-        _buildHighlightCard(
+        AppMetaChip(
           icon: Icons.assignment_rounded,
+          label: '${item.testSeriesCount}+ Tests',
           color: const Color(0xFFF59E0B),
-          title: '${item.testSeriesCount}+ Tests',
-          subtitle: 'AIR Rank Analysis',
         ),
     ];
-    if (cards.isEmpty) return const [];
-
-    // Lay whatever survived out two to a row, keeping the original grid.
-    final rows = <Widget>[];
-    for (var i = 0; i < cards.length; i += 2) {
-      if (rows.isNotEmpty) rows.add(const SizedBox(height: AppSpace.sm));
-      final hasRight = i + 1 < cards.length;
-      rows.add(
-        Row(
-          children: [
-            Expanded(child: cards[i]),
-            const SizedBox(width: AppSpace.sm),
-            if (hasRight) Expanded(child: cards[i + 1]) else const Spacer(),
-          ],
-        ),
-      );
-    }
+    if (chips.isEmpty) return const [];
 
     return [
-      Text('What You Will Get in this Batch', style: context.subtitle),
-      const SizedBox(height: AppSpace.sm),
-      ...rows,
-      const SizedBox(height: AppSpace.xl),
-    ];
-  }
-
-  Widget _buildHighlightCard({
-    required IconData icon,
-    required Color color,
-    required String title,
-    required String subtitle,
-  }) {
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.md),
-      radius: AppRadii.md,
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: AppRadii.smAll,
-            ),
-            child: Icon(icon, size: 18, color: color),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      context.label.copyWith(fontWeight: FontWeight.w800).tabular,
-                ),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.caption,
-                ),
-              ],
-            ),
-          ),
-        ],
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: chips,
       ),
-    );
+      const SizedBox(height: AppSpace.sm),
+    ];
   }
 
   // 1. OVERVIEW & FACULTY TAB CONTENT
@@ -861,20 +695,21 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
         // blank line, no invented qualification.
         if (item.educator.isKnown) ...[
           AppCard(
+            padding: const EdgeInsets.all(10),
             child: Row(
               children: [
                 CircleAvatar(
-                  radius: 28,
+                  radius: 18,
                   backgroundColor: const Color(0xFF0284C7).withValues(alpha: 0.15),
                   child: Text(
                     item.educator.name[0],
-                    style: context.title.copyWith(
-                      fontWeight: FontWeight.bold,
+                    style: context.label.copyWith(
+                      fontWeight: FontWeight.w600,
                       color: const Color(0xFF0284C7),
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpace.md),
+                const SizedBox(width: AppSpace.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -886,75 +721,89 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                               item.educator.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: context.body
-                                  .copyWith(fontWeight: FontWeight.bold),
+                              style: context.label
+                                  .copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
-                          const SizedBox(width: AppSpace.xs),
-                          const Icon(Icons.verified_rounded, size: 16, color: Color(0xFF0284C7)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.verified_rounded, size: 14, color: Color(0xFF0284C7)),
                         ],
                       ),
-                      if (item.educator.subject.trim().isNotEmpty) ...[
-                        const SizedBox(height: AppSpace.xxs),
+                      if (item.educator.subject.trim().isNotEmpty)
                         Text(
                           item.educator.subject,
-                          style: context.label
-                              .copyWith(color: const Color(0xFF0284C7)),
+                          style: context.caption.copyWith(
+                            color: const Color(0xFF0284C7),
+                          ),
                         ),
-                      ],
-                      // Qualification and experience, whichever of the two the
-                      // server actually sent.
-                      if (_educatorCredentials(item).isNotEmpty) ...[
-                        const SizedBox(height: AppSpace.xxs),
+                      if (_educatorCredentials(item).isNotEmpty)
                         Text(
                           _educatorCredentials(item),
-                          style: context.caption,
+                          style: context.caption.copyWith(fontSize: 10.5),
                         ),
-                      ],
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppSpace.lg),
+          const SizedBox(height: AppSpace.sm),
         ],
 
         // About the Course Description - only when there is a description.
         if (item.description.trim().isNotEmpty) ...[
-          Text('About This Course', style: context.subtitle),
-          const SizedBox(height: AppSpace.sm),
+          Text(
+            'About This Course',
+            style: context.label.copyWith(fontWeight: FontWeight.w500),
+          ),
+          const SizedBox(height: 4),
           AppCard(
-            padding: const EdgeInsets.all(AppSpace.md),
+            padding: const EdgeInsets.all(10),
             radius: AppRadii.md,
             child: SizedBox(
               width: double.infinity,
               child: Text(
                 item.description,
-                style: context.bodyMuted.copyWith(height: 1.6),
+                style: context.caption.copyWith(
+                  color: context.palette.textSecondary,
+                  height: 1.4,
+                ),
               ),
             ),
           ),
-          const SizedBox(height: AppSpace.lg),
+          const SizedBox(height: AppSpace.sm),
         ],
 
-        // Roots Classes Advantages
-        Text('Why Roots Classes?', style: context.subtitle),
-        const SizedBox(height: AppSpace.sm),
-        _buildAdvantageTile(
-          icon: Icons.psychology_rounded,
-          title: 'Daily Practice Problems (DPP)',
-          description: 'Topic-wise graded questions with detailed step-by-step video solutions.',
+        // Roots Classes Advantages (grouped inside one compact card)
+        Text(
+          'Why Roots Classes?',
+          style: context.label.copyWith(fontWeight: FontWeight.w500),
         ),
-        _buildAdvantageTile(
-          icon: Icons.contact_support_rounded,
-          title: '1-on-1 Dedicated Doubt Counters',
-          description: 'Live mentor support to resolve concepts and numericals instantly.',
-        ),
-        _buildAdvantageTile(
-          icon: Icons.analytics_rounded,
-          title: 'All-India Test Series & Benchmarking',
-          description: 'Compare your preparation with aspirants nationwide on exact NTA patterns.',
+        const SizedBox(height: 4),
+        AppCard(
+          padding: const EdgeInsets.all(10),
+          radius: AppRadii.md,
+          child: Column(
+            children: [
+              _buildAdvantageRow(
+                icon: Icons.psychology_rounded,
+                title: 'Daily Practice Problems (DPP)',
+                description: 'Topic-wise graded questions with video solutions.',
+              ),
+              const Divider(height: 12),
+              _buildAdvantageRow(
+                icon: Icons.contact_support_rounded,
+                title: '1-on-1 Doubt Counters',
+                description: 'Live mentor support for concepts & numericals.',
+              ),
+              const Divider(height: 12),
+              _buildAdvantageRow(
+                icon: Icons.analytics_rounded,
+                title: 'All-India Test Series',
+                description: 'Benchmark preparation on exact NTA patterns.',
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -971,44 +820,45 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
     ].join(' • ');
   }
 
-  Widget _buildAdvantageTile({
+  Widget _buildAdvantageRow({
     required IconData icon,
     required String title,
     required String description,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-      child: AppCard(
-        padding: const EdgeInsets.all(AppSpace.md),
-        radius: AppRadii.md,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(AppSpace.xs),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                borderRadius: AppRadii.smAll,
-              ),
-              child: Icon(icon, size: 16, color: const Color(0xFF0284C7)),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: context.label.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: AppSpace.xxs),
-                  Text(description, style: context.caption),
-                ],
-              ),
-            ),
-          ],
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+            borderRadius: AppRadii.smAll,
+          ),
+          child: Icon(icon, size: 14, color: const Color(0xFF0284C7)),
         ),
-      ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.caption.copyWith(fontWeight: FontWeight.w600),
+              ),
+              Text(
+                description,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.caption.copyWith(
+                  fontSize: 10.5,
+                  color: context.palette.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -1085,16 +935,14 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
                     ),
                   );
                 } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        lec.title.trim().isEmpty
-                            ? 'Playing lecture'
-                            : 'Playing lecture: ${lec.title}',
-                      ),
-                      backgroundColor: const Color(0xFF0284C7),
-                      behavior: SnackBarBehavior.floating,
-                    ),
+                  final allVideos = item.lectures
+                      .where((l) => l.videoUrl?.trim().isNotEmpty ?? false)
+                      .map((l) => _toVideoModel(item, l))
+                      .toList();
+                  VideoPlayerModal.show(
+                    context,
+                    video: _toVideoModel(item, lec),
+                    relatedVideos: allVideos,
                   );
                 }
               },
@@ -1102,6 +950,21 @@ class _ClassDetailScreenState extends State<ClassDetailScreen>
           ),
         );
       }).toList(),
+    );
+  }
+
+  EducationalVideoModel _toVideoModel(ClassModel item, LectureModel lec) {
+    return EducationalVideoModel(
+      id: lec.id,
+      title: lec.title.trim().isEmpty ? item.title : lec.title,
+      description: item.subtitle.isNotEmpty ? item.subtitle : item.description,
+      category: item.category,
+      subject: item.category,
+      instructorName: item.educator.isKnown ? item.educator.name : 'Roots Classes',
+      duration: lec.durationMinutes > 0 ? '${lec.durationMinutes} min' : 'Recorded',
+      durationSeconds: lec.durationMinutes * 60,
+      thumbnailUrl: item.bannerUrl,
+      videoUrl: lec.videoUrl,
     );
   }
 

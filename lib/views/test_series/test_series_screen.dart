@@ -65,8 +65,18 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
       (c) => c.userAttempts.length,
     );
 
+    final canPop = Navigator.canPop(context);
+
     return Scaffold(
-      body: RefreshIndicator(
+      appBar: canPop
+          ? AppBar(
+              title: const Text('Test Series'),
+            )
+          : null,
+      body: SafeArea(
+        top: !canPop,
+        bottom: false,
+        child: RefreshIndicator(
         color: AppColors.primary,
         onRefresh: () async {
           await Future.wait([
@@ -103,24 +113,43 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
               ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpace.pageGutter,
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.md,
+                    AppSpace.xs,
+                    AppSpace.md,
+                    AppSpace.xs,
                   ),
-                  child: TabBar(
-                    controller: _tabController,
-                    dividerColor: Colors.transparent,
-                    dividerHeight: 0,
-                    indicatorColor: context.colors.primary,
-                    indicatorWeight: 3,
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    labelColor: context.colors.primary,
-                    unselectedLabelColor: context.palette.textSecondary,
-                    labelStyle:
-                        context.label.copyWith(fontWeight: FontWeight.w700),
-                    tabs: [
-                      Tab(text: 'Available Series ($seriesCount)'),
-                      Tab(text: 'Attempted Tests ($attemptsCount)'),
-                    ],
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      color: context.palette.inputFill,
+                      borderRadius: AppRadii.mdAll,
+                      border: Border.all(color: context.palette.border),
+                    ),
+                    child: TabBar(
+                      controller: _tabController,
+                      dividerColor: Colors.transparent,
+                      dividerHeight: 0,
+                      indicator: BoxDecoration(
+                        color: context.colors.primary,
+                        borderRadius: AppRadii.smAll,
+                      ),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      labelColor: Colors.white,
+                      unselectedLabelColor: context.palette.textSecondary,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                      labelStyle: context.caption.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                      unselectedLabelStyle: context.caption.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      tabs: [
+                        Tab(text: 'Available ($seriesCount)'),
+                        Tab(text: 'Attempted ($attemptsCount)'),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -136,6 +165,7 @@ class _TestSeriesScreenState extends State<TestSeriesScreen>
             ],
           ),
         ),
+      ),
       ),
     );
   }

@@ -34,9 +34,6 @@ class ApiClient {
     return headers;
   }
 
-  static String? _verifiedBaseUrl;
-  static DateTime? _lastUnreachableTimestamp;
-  static const Duration _offlineCooldown = Duration(seconds: 15);
 
   /// The one and only host we talk to.
   ///
@@ -53,14 +50,6 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Map<String, String>? headers,
   }) async {
-    final now = DateTime.now();
-    if (_lastUnreachableTimestamp != null &&
-        now.difference(_lastUnreachableTimestamp!) < _offlineCooldown &&
-        _verifiedBaseUrl == null) {
-      // Backend was unreachable a moment ago; fast fail immediately so offline/cached data loads in 0ms
-      throw NetworkException('Backend currently unreachable (fast-fail mode)');
-    }
-
     final requestHeaders = _buildHeaders(extraHeaders: headers);
     final stopwatch = Stopwatch()..start();
     final candidateBases = _candidateBaseUrls;
@@ -104,9 +93,6 @@ class ApiClient {
           body: response.body,
         );
 
-        _verifiedBaseUrl = base;
-        _lastUnreachableTimestamp = null;
-
         return _handleResponse(response);
       } on SocketException catch (e) {
         lastError = e;
@@ -123,9 +109,6 @@ class ApiClient {
       }
     }
 
-    _lastUnreachableTimestamp = DateTime.now();
-    _verifiedBaseUrl = null;
-
     if (lastError is TimeoutException) {
       throw TimeoutException();
     }
@@ -139,14 +122,6 @@ class ApiClient {
     Map<String, dynamic>? queryParameters,
     Map<String, String>? headers,
   }) async {
-    final now = DateTime.now();
-    if (_lastUnreachableTimestamp != null &&
-        now.difference(_lastUnreachableTimestamp!) < _offlineCooldown &&
-        _verifiedBaseUrl == null) {
-      // Backend was unreachable a moment ago; fast fail immediately so offline/cached data loads in 0ms
-      throw NetworkException('Backend currently unreachable (fast-fail mode)');
-    }
-
     final requestHeaders = _buildHeaders(extraHeaders: headers);
     final stopwatch = Stopwatch()..start();
     final candidateBases = _candidateBaseUrls;
@@ -199,9 +174,6 @@ class ApiClient {
           body: response.body,
         );
 
-        _verifiedBaseUrl = base;
-        _lastUnreachableTimestamp = null;
-
         return _handleResponse(response);
       } on SocketException catch (e) {
         lastError = e;
@@ -217,9 +189,6 @@ class ApiClient {
         rethrow;
       }
     }
-
-    _lastUnreachableTimestamp = DateTime.now();
-    _verifiedBaseUrl = null;
 
     if (lastError is TimeoutException) {
       throw TimeoutException();

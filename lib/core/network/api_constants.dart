@@ -45,8 +45,8 @@ class ApiConstants {
 
   /// Request timeouts. These are the whole budget for a request, so they have
   /// to survive a cold TLS handshake on Indian mobile data - 3 seconds did not.
-  static const Duration connectTimeout = Duration(seconds: 10);
-  static const Duration receiveTimeout = Duration(seconds: 20);
+  static const Duration connectTimeout = Duration(seconds: 20);
+  static const Duration receiveTimeout = Duration(seconds: 50);
 
   // ==========================================
   // 1. Authentication & Student Endpoints (7)

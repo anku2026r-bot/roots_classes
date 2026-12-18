@@ -119,8 +119,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   Text(
                     'Roots Classes',
                     style: context.subtitle.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ],
@@ -128,8 +128,8 @@ class _HomeScreenState extends State<HomeScreen> {
             : Text(
                 _titles[_selectedTabIndex],
                 style: context.title.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.2,
                 ),
               ),
         actions: [
@@ -201,7 +201,13 @@ class _HomeScreenState extends State<HomeScreen> {
         length: _titles.length,
         itemBuilder: _buildTab,
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: Theme(
+        data: Theme.of(context).copyWith(
+          splashFactory: NoSplash.splashFactory,
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+        ),
+        child: NavigationBar(
         selectedIndex: _selectedTabIndex,
         onDestinationSelected: (index) {
           HapticFeedback.selectionClick();
@@ -210,31 +216,51 @@ class _HomeScreenState extends State<HomeScreen> {
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: AppColors.primary),
+            selectedIcon: _ActiveNavIcon(Icons.home_rounded),
             label: 'Home',
           ),
           NavigationDestination(
             icon: Icon(Icons.school_outlined),
-            selectedIcon: Icon(Icons.school_rounded, color: AppColors.primary),
+            selectedIcon: _ActiveNavIcon(Icons.school_rounded),
             label: 'Classes',
           ),
           NavigationDestination(
             icon: Icon(Icons.assignment_outlined),
-            selectedIcon: Icon(Icons.assignment_rounded, color: AppColors.primary),
+            selectedIcon: _ActiveNavIcon(Icons.assignment_rounded),
             label: 'Tests',
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book_rounded, color: AppColors.primary),
+            selectedIcon: _ActiveNavIcon(Icons.menu_book_rounded),
             label: 'Learning',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded, color: AppColors.primary),
+            selectedIcon: _ActiveNavIcon(Icons.person_rounded),
             label: 'Profile',
           ),
         ],
+        ),
       ),
+    );
+  }
+}
+
+class _ActiveNavIcon extends StatelessWidget {
+  final IconData icon;
+
+  const _ActiveNavIcon(this.icon);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 44,
+      height: 26,
+      decoration: BoxDecoration(
+        color: context.colors.primary.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Icon(icon, size: 22, color: AppColors.primary),
     );
   }
 }

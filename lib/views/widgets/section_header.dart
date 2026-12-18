@@ -66,7 +66,7 @@ class SectionHeader extends StatelessWidget {
         ],
         Text(
           title,
-          style: context.title.copyWith(fontWeight: FontWeight.w700),
+          style: context.subtitle.copyWith(fontWeight: FontWeight.w500),
           textAlign: align,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,

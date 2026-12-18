@@ -37,47 +37,41 @@ class ProfileActionTile extends StatelessWidget {
       lowerBound: 0.94,
       borderRadius: AppRadii.lgAll,
       child: AppCard(
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        child: Row(
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
-                    borderRadius: AppRadii.smAll,
-                  ),
-                  child: Icon(icon, color: color, size: 18),
-                ),
-                Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  size: 12,
-                  color: context.palette.textSecondary,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpace.sm),
-            Text(
-              value,
-              style: context.body.copyWith(fontWeight: FontWeight.w800).tabular,
-            ),
-            const SizedBox(height: AppSpace.xxs),
-            Text(
-              title,
-              style: context.label.copyWith(
-                fontWeight: FontWeight.w700,
-                color: color,
+            Container(
+              padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: AppRadii.smAll,
               ),
+              child: Icon(icon, color: color, size: 17),
             ),
-            const SizedBox(height: AppSpace.xxs),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.caption,
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.label.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: context.palette.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.caption.copyWith(fontSize: 10.5),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -105,7 +99,7 @@ class ProfileSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCard(
-      padding: const EdgeInsets.all(AppSpace.md),
+      padding: const EdgeInsets.all(10),
       radius: AppRadii.md,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -128,7 +122,7 @@ class ProfileSectionCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         title,
-                        style: context.label.copyWith(fontWeight: FontWeight.w800),
+                        style: context.label.copyWith(fontWeight: FontWeight.w600),
                       ),
                     ),
                   ],
@@ -169,20 +163,20 @@ class ProfileInfoTile extends StatelessWidget {
     final tile = AppCard(
       color: context.palette.inputFill,
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.md,
-        vertical: AppSpace.sm,
+        horizontal: 10,
+        vertical: 7,
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
+            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: iconColor.withValues(alpha: 0.12),
               borderRadius: AppRadii.smAll,
             ),
-            child: Icon(icon, color: iconColor, size: 18),
+            child: Icon(icon, color: iconColor, size: 15),
           ),
-          const SizedBox(width: AppSpace.md),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -255,18 +249,18 @@ class ProfileDocumentTile extends StatelessWidget {
       borderRadius: AppRadii.lgAll,
       child: AppCard(
         color: context.palette.inputFill,
-        padding: const EdgeInsets.all(AppSpace.lg),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         child: Row(
           children: [
             Container(
-              padding: const EdgeInsets.all(AppSpace.md),
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
                 color: iconColor.withValues(alpha: 0.14),
                 borderRadius: AppRadii.smAll,
               ),
-              child: Icon(icon, color: iconColor, size: 22),
+              child: Icon(icon, color: iconColor, size: 16),
             ),
-            const SizedBox(width: AppSpace.lg),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -340,20 +334,20 @@ class ProfileSettingTile extends StatelessWidget {
       onTap: onTap,
       color: context.palette.inputFill,
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.lg,
-        vertical: AppSpace.md,
+        horizontal: 10,
+        vertical: 6,
       ),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(AppSpace.sm),
+            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: iconColor.withValues(alpha: 0.12),
               borderRadius: AppRadii.smAll,
             ),
-            child: Icon(icon, color: iconColor, size: 20),
+            child: Icon(icon, color: iconColor, size: 16),
           ),
-          const SizedBox(width: AppSpace.md),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

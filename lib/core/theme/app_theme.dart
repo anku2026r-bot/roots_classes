@@ -71,19 +71,19 @@ class AppTheme {
     // squeezed.
     return _baseFontTheme(base).copyWith(
       // Hero numbers and the biggest headline on a page.
-      displayLarge: style(size: 40, weight: FontWeight.w800, spacing: -0.8, height: 1.15),
-      displayMedium: style(size: 36, weight: FontWeight.w800, spacing: -0.6, height: 1.16),
-      displaySmall: style(size: 32, weight: FontWeight.w800, spacing: -0.4, height: 1.18),
+      displayLarge: style(size: 40, weight: FontWeight.w700, spacing: -0.8, height: 1.15),
+      displayMedium: style(size: 36, weight: FontWeight.w700, spacing: -0.6, height: 1.16),
+      displaySmall: style(size: 32, weight: FontWeight.w700, spacing: -0.4, height: 1.18),
 
       // Screen titles.
-      headlineLarge: style(size: 28, weight: FontWeight.w700, spacing: -0.3, height: 1.25),
-      headlineMedium: style(size: 26, weight: FontWeight.w700, spacing: -0.2, height: 1.26),
-      headlineSmall: style(size: 24, weight: FontWeight.w700, spacing: -0.2, height: 1.28),
+      headlineLarge: style(size: 28, weight: FontWeight.w600, spacing: -0.3, height: 1.25),
+      headlineMedium: style(size: 26, weight: FontWeight.w600, spacing: -0.2, height: 1.26),
+      headlineSmall: style(size: 24, weight: FontWeight.w600, spacing: -0.2, height: 1.28),
 
       // Section and card titles.
-      titleLarge: style(size: 21, weight: FontWeight.w700, height: 1.3),
-      titleMedium: style(size: 18, weight: FontWeight.w600, height: 1.35),
-      titleSmall: style(size: 16, weight: FontWeight.w600, height: 1.4),
+      titleLarge: style(size: 18, weight: FontWeight.w500, height: 1.3),
+      titleMedium: style(size: 16, weight: FontWeight.w500, height: 1.35),
+      titleSmall: style(size: 14.5, weight: FontWeight.w500, height: 1.4),
 
       // Reading text.
       bodyLarge: style(size: 17, weight: FontWeight.w400, height: 1.6),
@@ -91,9 +91,9 @@ class AppTheme {
       bodySmall: style(size: 14, weight: FontWeight.w400, height: 1.5, color: secondary),
 
       // Buttons, chips, tabs, meta text.
-      labelLarge: style(size: 14.5, weight: FontWeight.w600, spacing: 0.15),
-      labelMedium: style(size: 13.5, weight: FontWeight.w600, spacing: 0.15),
-      labelSmall: style(size: 12.5, weight: FontWeight.w500, spacing: 0.3, color: secondary),
+      labelLarge: style(size: 14.5, weight: FontWeight.w500, spacing: 0.15),
+      labelMedium: style(size: 13.5, weight: FontWeight.w500, spacing: 0.15),
+      labelSmall: style(size: 12.5, weight: FontWeight.w400, spacing: 0.3, color: secondary),
     );
   }
 
@@ -179,7 +179,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         toolbarHeight: 50,
         centerTitle: false,
-        titleTextStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        titleTextStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
       ),
 
       cardTheme: CardThemeData(
@@ -249,17 +249,15 @@ class AppTheme {
       ),
 
       navigationBarTheme: NavigationBarThemeData(
+        height: 60,
         backgroundColor: palette.surface,
-        indicatorColor: palette.primarySoft,
+        indicatorColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
-          // Five tabs share the bar, so "My Learnings" has about 80pt to fit
-          // in. At 13 it wrapped onto two lines. Tab labels are conventionally
-          // smaller than body text for exactly this reason.
           return _font(
-            size: selected ? 11.5 : 11.5,
+            size: 11,
             weight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? accent : palette.textSecondary,
           );
@@ -267,7 +265,7 @@ class AppTheme {
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            size: 24,
+            size: 21,
             color: selected ? accent : palette.textSecondary,
           );
         }),

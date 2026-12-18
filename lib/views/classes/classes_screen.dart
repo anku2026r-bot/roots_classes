@@ -54,8 +54,18 @@ class _ClassesScreenState extends State<ClassesScreen> {
       (c) => (c.isLoading, c.errorMessage, c.classes, c.selectedCategory),
     );
 
+    final canPop = Navigator.canPop(context);
+
     return Scaffold(
-      body: RefreshIndicator(
+      appBar: canPop
+          ? AppBar(
+              title: const Text('Classes & Batches'),
+            )
+          : null,
+      body: SafeArea(
+        top: !canPop,
+        bottom: false,
+        child: RefreshIndicator(
         onRefresh: () async {
           await Future.wait([
             controller.fetchClasses(),
@@ -115,7 +125,10 @@ class _ClassesScreenState extends State<ClassesScreen> {
                 sliver: SliverFixedExtentList(
                   itemExtent: _skeletonExtent,
                   delegate: SliverChildBuilderDelegate(
-                    (_, _) => const SkeletonCard(height: _skeletonHeight),
+                    (_, _) => const SkeletonCard(
+                      height: _skeletonHeight,
+                      margin: EdgeInsets.only(bottom: AppSpace.lg),
+                    ),
                     childCount: 4,
                   ),
                 ),
@@ -162,6 +175,7 @@ class _ClassesScreenState extends State<ClassesScreen> {
               ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -127,8 +127,8 @@ class AccountAndHelpTab extends StatelessWidget {
             borderRadius: AppRadii.pillAll,
             child: Container(
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.md,
-                vertical: AppSpace.sm,
+                horizontal: 8,
+                vertical: 4,
               ),
               decoration: BoxDecoration(
                 color: const Color(0xFF0078FF).withValues(alpha: 0.12),
@@ -156,13 +156,13 @@ class AccountAndHelpTab extends StatelessWidget {
           ),
           children: [
             for (var i = 0; i < detailRows.length; i++) ...[
-              if (i > 0) const SizedBox(height: AppSpace.sm),
+              if (i > 0) const SizedBox(height: 6),
               detailRows[i],
             ],
           ],
         ),
 
-        const SizedBox(height: AppSpace.lg),
+        const SizedBox(height: AppSpace.sm),
         ],
 
         // Preferences & Study Settings
@@ -181,7 +181,7 @@ class AccountAndHelpTab extends StatelessWidget {
                 onChanged: onNotificationsChanged,
               ),
             ),
-            const SizedBox(height: AppSpace.md),
+            const SizedBox(height: 6),
             ProfileSettingTile(
               icon: Icons.assignment_turned_in_rounded,
               iconColor: const Color(0xFF7C3AED),
@@ -193,7 +193,7 @@ class AccountAndHelpTab extends StatelessWidget {
                 onChanged: onTestRemindersChanged,
               ),
             ),
-            const SizedBox(height: AppSpace.md),
+            const SizedBox(height: 6),
             ProfileSettingTile(
               icon: Icons.video_library_rounded,
               iconColor: const Color(0xFF059669),
@@ -228,7 +228,7 @@ class AccountAndHelpTab extends StatelessWidget {
           ],
         ),
 
-        const SizedBox(height: AppSpace.lg),
+        const SizedBox(height: AppSpace.sm),
 
         // Security & Access
         ProfileSectionCard(

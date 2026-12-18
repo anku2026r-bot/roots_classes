@@ -67,16 +67,14 @@ class HomeController extends ChangeNotifier {
     }
     _errorMessage = null;
 
-    // Each section is fetched on its own, so one missing route does not blank
-    // the whole page. With a single Future.wait, a 404 on /banners would also
-    // throw away a perfectly good course list.
-    final results = await Future.wait([
-      _guard(() async => _banners = await _homeApiService.getBanners()),
-      _guard(() async => _teamMembers = await _homeApiService.getTeamMembers()),
-      _guard(() async => _videos = await _homeApiService
-          .getEducationalVideos(category: _selectedVideoCategory)),
-      _guard(() async => _programs = await _classesApiService.getClasses()),
-    ]);
+    var results = await _fetchAllSections();
+
+    // If every section failed (e.g. Render free-tier cold start), auto-retry
+    // once before surfacing an error to the user.
+    if (results.every((ok) => !ok)) {
+      await Future.delayed(const Duration(seconds: 2));
+      results = await _fetchAllSections();
+    }
 
     // Only call it a failure if nothing at all came back.
     if (results.every((ok) => !ok)) {
@@ -85,6 +83,16 @@ class HomeController extends ChangeNotifier {
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  Future<List<bool>> _fetchAllSections() {
+    return Future.wait([
+      _guard(() async => _banners = await _homeApiService.getBanners()),
+      _guard(() async => _teamMembers = await _homeApiService.getTeamMembers()),
+      _guard(() async => _videos = await _homeApiService
+          .getEducationalVideos(category: _selectedVideoCategory)),
+      _guard(() async => _programs = await _classesApiService.getClasses()),
+    ]);
   }
 
   /// Runs one section's fetch and reports whether it worked.

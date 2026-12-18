@@ -14,7 +14,6 @@ import 'widgets/toppers_testimonials_section.dart';
 import 'widgets/watch_to_learn_section.dart';
 import 'widgets/why_choose_us_section.dart';
 import 'widgets/your_programs_section.dart';
-import '../widgets/empty_state.dart';
 import '../doubts/ask_doubt_screen.dart';
 import '../enrollment/course_enrollment_screen.dart';
 import '../../core/utils/app_navigator.dart';
@@ -82,21 +81,6 @@ class _HomeViewState extends State<HomeView> {
 
   @override
   Widget build(BuildContext context) {
-    // Three narrow values, and only these, decide whether there is a page to
-    // draw at all. A fetch that failed and a server with nothing to send are
-    // different situations and look different.
-    final (isLoading, errorMessage, hasContent) =
-        context.select<HomeController, (bool, String?, bool)>(
-      (c) => (
-        c.isLoading,
-        c.errorMessage,
-        c.banners.isNotEmpty ||
-            c.programs.isNotEmpty ||
-            c.teamMembers.isNotEmpty ||
-            c.videos.isNotEmpty,
-      ),
-    );
-
     return RefreshIndicator(
       color: context.colors.primary,
       onRefresh: () async {
@@ -108,40 +92,8 @@ class _HomeViewState extends State<HomeView> {
       child: SafeArea(
         top: false,
         bottom: false,
-        child: (!isLoading && !hasContent)
-            ? _buildBlankPageState(context, errorMessage)
-            : _buildPage(context),
+        child: _buildPage(context),
       ),
-    );
-  }
-
-  /// What the page shows when no section has anything in it.
-  ///
-  /// [EmptyState] scrolls itself, so here it becomes the `RefreshIndicator`'s
-  /// scrollable and a student can still pull down to try again.
-  Widget _buildBlankPageState(BuildContext context, String? errorMessage) {
-    void reload() {
-      context.read<HomeController>().fetchHomeData(forceShowLoading: true);
-    }
-
-    if (errorMessage != null) {
-      return EmptyState(
-        icon: Icons.cloud_off_rounded,
-        title: 'We could not load the home page',
-        message: errorMessage,
-        actionLabel: 'Try again',
-        onAction: reload,
-        isError: true,
-      );
-    }
-
-    return EmptyState(
-      icon: Icons.inbox_outlined,
-      title: 'Nothing to show yet',
-      message:
-          'There are no batches, faculty or videos here right now. Pull down to check again.',
-      actionLabel: 'Refresh',
-      onAction: reload,
     );
   }
 
@@ -274,7 +226,7 @@ class _HomeHeaderAndQuickActions extends StatelessWidget {
                       'Hi, $firstName',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: context.title.copyWith(fontWeight: FontWeight.w800),
+                      style: context.title.copyWith(fontWeight: FontWeight.w600),
                     ),
                     Text(
                       'Ready to ace your goals today?',
