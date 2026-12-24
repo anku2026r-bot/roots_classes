@@ -159,8 +159,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   // Emblem Icon
                   Center(
                     child: Container(
-                      width: 72,
-                      height: 72,
+                      width: 56,
+                      height: 56,
                       decoration: BoxDecoration(
                         color: tone.withValues(alpha: 0.12),
                         shape: BoxShape.circle,

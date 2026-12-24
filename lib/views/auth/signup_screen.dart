@@ -121,17 +121,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 40,
         backgroundColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        title: Text(
-          'Create Account',
-          style: context.title.copyWith(fontWeight: FontWeight.w700),
-        ),
-        centerTitle: true,
+        title: const Text('Create account'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
+          icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () {
             auth.clearMessages();
             Navigator.pop(context);
@@ -139,11 +132,12 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ),
       ),
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: Alignment.topCenter,
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.md,
-              vertical: 0,
+              horizontal: AppSpace.xl,
+              vertical: AppSpace.sm,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 380),
@@ -171,9 +165,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textInputAction: TextInputAction.next,
                       validator: Validators.validateFullName,
                       onSubmitted: (_) => _emailFocus.requestFocus(),
-                      isCompact: true,
                     ),
-                    const SizedBox(height: AppSpace.sm),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Email Field
                     CustomTextField(
@@ -186,9 +179,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textInputAction: TextInputAction.next,
                       validator: Validators.validateEmail,
                       onSubmitted: (_) => _phoneFocus.requestFocus(),
-                      isCompact: true,
                     ),
-                    const SizedBox(height: AppSpace.sm),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Mobile Number Field
                     CustomTextField(
@@ -201,9 +193,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       textInputAction: TextInputAction.next,
                       validator: Validators.validatePhone,
                       onSubmitted: (_) => _passwordFocus.requestFocus(),
-                      isCompact: true,
                     ),
-                    const SizedBox(height: AppSpace.sm),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Class & Course Selection Row
                     Row(
@@ -223,7 +214,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         // Interested Course Dropdown
                         Expanded(
                           child: _DropdownField(
-                            label: 'Course Target',
+                            label: 'Preparing for',
                             value: _selectedCourse,
                             options: _courseList,
                             onChanged: (val) =>
@@ -250,12 +241,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         });
                       },
                       onSubmitted: (_) => _confirmPasswordFocus.requestFocus(),
-                      isCompact: true,
                     ),
 
                     // Password Strength Indicator Bar
                     PasswordStrengthBar(password: _currentPassword),
-                    const SizedBox(height: AppSpace.sm),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Confirm Password Field
                     CustomTextField(
@@ -271,9 +261,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
                         _passwordController.text,
                       ),
                       onSubmitted: (_) => _handleSignUp(),
-                      isCompact: true,
                     ),
-                    const SizedBox(height: AppSpace.sm),
+                    const SizedBox(height: AppSpace.lg),
 
                     // Terms and Conditions Checkbox
                     Row(
@@ -298,14 +287,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                             children: [
                               Text(
                                 AppStrings.termsAcceptPrefix,
-                                style: context.caption.copyWith(fontSize: 12),
+                                style: context.caption.copyWith(fontSize: 13),
                               ),
                               GestureDetector(
                                 onTap: () => TermsConditionsSheet.show(context, isPrivacyPolicy: false),
                                 child: Text(
                                   AppStrings.termsAndConditions,
                                   style: context.caption.copyWith(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: accent,
                                     decoration: TextDecoration.underline,
@@ -314,14 +303,14 @@ class _SignUpScreenState extends State<SignUpScreen> {
                               ),
                               Text(
                                 AppStrings.and,
-                                style: context.caption.copyWith(fontSize: 12),
+                                style: context.caption.copyWith(fontSize: 13),
                               ),
                               GestureDetector(
                                 onTap: () => TermsConditionsSheet.show(context, isPrivacyPolicy: true),
                                 child: Text(
                                   AppStrings.privacyPolicy,
                                   style: context.caption.copyWith(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: accent,
                                     decoration: TextDecoration.underline,
@@ -340,7 +329,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                       text: AppStrings.signUpButton,
                       isLoading: auth.isLoading,
                       onPressed: _handleSignUp,
-                      height: 40,
                     ),
                     const SizedBox(height: AppSpace.md),
 
@@ -404,7 +392,7 @@ class _DropdownField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: context.label.copyWith(color: palette.textSecondary),
+          style: context.label,
         ),
         const SizedBox(height: AppSpace.sm),
         Container(

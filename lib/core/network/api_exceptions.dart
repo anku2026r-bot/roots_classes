@@ -10,11 +10,11 @@ class ApiException implements Exception {
 }
 
 class NetworkException extends ApiException {
-  NetworkException([super.message = 'Unable to connect to server. Please check your internet connection.']);
+  NetworkException([super.message = 'No internet connection. Please check your network and try again.']);
 }
 
 class TimeoutException extends NetworkException {
-  TimeoutException([super.message = 'Connection timed out. Please try again.']);
+  TimeoutException([super.message = 'The server is taking too long to answer. Please try again.']);
 }
 
 class UnauthorizedException extends ApiException {

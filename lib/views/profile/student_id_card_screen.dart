@@ -46,20 +46,17 @@ class StudentIdCardScreen extends StatelessWidget {
     // Only the rows we actually have a value for.
     final rows = <({String label, String value})>[
       if (course != null && course!.isNotEmpty)
-        (label: 'Target Course', value: course!),
+        (label: 'Preparing for', value: course!),
       if (className != null && className!.isNotEmpty)
-        (label: 'Class / Batch', value: className!),
+        (label: 'Class', value: className!),
       if (phone != null && phone!.isNotEmpty)
-        (label: 'Registered Contact', value: phone!),
-      (label: 'Academic Year', value: academicYearFor(DateTime.now())),
+        (label: 'Mobile', value: phone!),
+      (label: 'Academic year', value: academicYearFor(DateTime.now())),
     ];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Student Identity Card',
-          style: context.title.copyWith(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Student ID card'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),
@@ -141,7 +138,7 @@ class StudentIdCardScreen extends StatelessWidget {
                         child: Column(
                           children: [
                             CircleAvatar(
-                              radius: 44,
+                              radius: 32,
                               backgroundColor: const Color(0xFF3B82F6),
                               child: Text(
                                 studentName.isNotEmpty ? studentName[0].toUpperCase() : 'S',

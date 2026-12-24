@@ -165,7 +165,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
                 SizedBox(
                   width: double.infinity,
-                  height: 52,
+                  height: AppSizes.button,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,

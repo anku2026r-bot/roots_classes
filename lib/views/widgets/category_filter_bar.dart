@@ -8,11 +8,15 @@ class CategoryFilterBar extends StatelessWidget {
   final String selectedCategory;
   final ValueChanged<String> onSelected;
 
+  /// Lets the row scroll out to the screen edges.
+  final EdgeInsetsGeometry padding;
+
   const CategoryFilterBar({
     super.key,
     required this.categories,
     required this.selectedCategory,
     required this.onSelected,
+    this.padding = EdgeInsets.zero,
   });
 
   @override
@@ -21,11 +25,12 @@ class CategoryFilterBar extends StatelessWidget {
     final accent = context.colors.primary;
 
     return SizedBox(
-      height: 30,
+      height: 32,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        padding: padding,
         itemCount: categories.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 6),
+        separatorBuilder: (_, _) => const SizedBox(width: AppSpace.sm),
         itemBuilder: (context, index) {
           final cat = categories[index];
           final isSelected = cat == selectedCategory;
@@ -37,8 +42,7 @@ class CategoryFilterBar extends StatelessWidget {
               duration: AppMotion.normal,
               curve: AppMotion.enter,
               padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.md,
-                vertical: 0,
+                horizontal: AppSpace.lg,
               ),
               decoration: BoxDecoration(
                 color: isSelected ? accent : palette.surface,
@@ -46,12 +50,12 @@ class CategoryFilterBar extends StatelessWidget {
                 border: Border.all(
                   color: isSelected ? accent : palette.border,
                 ),
-                boxShadow: isSelected ? AppShadows.glow(accent) : null,
               ),
               child: Center(
                 child: Text(
                   cat,
-                  style: context.caption.copyWith(
+                  style: context.label.copyWith(
+                    fontSize: 12.5,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected ? Colors.white : palette.textSecondary,
                   ),

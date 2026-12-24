@@ -42,7 +42,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               _buildSection(
                 context,
                 '1. Information We Collect',
-                'We collect student personal information necessary for academic enrollment, including full name, email address, mobile number, current class, competitive target (JEE/NEET/Boards), and test performance scores.',
+                '• Account details: name, email address, mobile number, class, course target and password (stored only in hashed form).\n• Optional profile details: date of birth, gender and address.\n• Learning activity: enrolled courses, progress, test answers and results.\n• Technical data: IP address, device type and identifiers used by the YouTube video player.\n\nThe app does not ask for your location, contacts, camera, microphone or files, and it does not show ads.',
               ),
               _buildSection(
                 context,
@@ -52,7 +52,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               _buildSection(
                 context,
                 '3. Non-Disclosure & Data Security',
-                'Roots Classes maintains strict data confidentiality. We do NOT sell, rent, or trade your student phone numbers or contact details to third-party marketing companies.',
+                'Roots Classes maintains strict data confidentiality. We do NOT sell, rent, or trade your student phone numbers or contact details to third-party marketing companies.\n\nVideo lectures are played by YouTube, which receives data such as your IP address, device identifiers and what you watch, under the Google Privacy Policy. Our hosting, database and file storage providers handle data only to run the service. The full policy is at www.rootsclasses.in/privacy-policy.',
               ),
               _buildSection(
                 context,
@@ -62,7 +62,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               _buildSection(
                 context,
                 '5. Account Rights & Deletion',
-                'Students may request updates or deletion of their account records at any time by contacting us at rootsclasses1313@gmail.com.',
+                'You can delete your account and its data at any time from Profile > Delete Account, or at www.rootsclasses.in/delete-account. For help, contact rootsclasses1313@gmail.com.',
               ),
               const SizedBox(height: AppSpace.xl),
 

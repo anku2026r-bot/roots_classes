@@ -38,7 +38,7 @@ Future<void> main() async {
   final authService = ApiAuthService(apiClient, prefs, sessionService);
   final classesApiService = ClassesApiService(apiClient, prefs);
   final testSeriesApiService = TestSeriesApiService(apiClient, prefs);
-  final homeApiService = HomeApiService(apiClient, prefs);
+  final homeApiService = HomeApiService(apiClient);
 
   // New Backend Services mapping to Backend API Guide
   final courseService = CourseService(apiClient, prefs);
@@ -55,10 +55,22 @@ Future<void> main() async {
   );
   final classesController = ClassesController(apiService: classesApiService);
   final testSeriesController = TestSeriesController(apiService: testSeriesApiService);
-  final homeController = HomeController(
-    homeApiService: homeApiService,
-    classesApiService: classesApiService,
-  );
+  final homeController = HomeController(homeApiService: homeApiService);
+
+  // One student's courses and results must not stay on screen for the next
+  // person who signs in on this phone.
+  String? studentId;
+  authController.addListener(() {
+    final id = authController.currentUser?.id;
+    if (id == studentId) return;
+    studentId = id;
+    classesController.reset();
+    testSeriesController.reset();
+    if (id != null) {
+      classesController.fetchClasses();
+      testSeriesController.fetchTestSeries();
+    }
+  });
 
   // Initialize session state / check auto-login
   await authController.initialize();

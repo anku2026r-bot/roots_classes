@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../controllers/test_series_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../controllers/test_series_controller.dart';
+import '../../core/utils/app_navigator.dart';
 import '../../models/test_series_model.dart';
 import '../widgets/app_card.dart';
 import '../widgets/empty_state.dart';
-import '../widgets/status_badge.dart';
 import 'test_instructions_screen.dart';
-import '../../core/utils/app_navigator.dart';
 
+/// A test series.
+///
+/// Nearly every series holds a single paper. That one opens straight on its own
+/// start page; a list of one, with a second page behind it, was only an extra
+/// tap. A series with several papers lists them.
 class TestDetailScreen extends StatelessWidget {
   final String testSeriesId;
 
@@ -19,264 +23,198 @@ class TestDetailScreen extends StatelessWidget {
     for (final t in controller.testSeriesList) {
       if (t.id == testSeriesId) return t;
     }
-    // Null, not "whichever series happens to be first". Falling back to the
-    // first one showed another series' tests, price and marks under the
-    // heading of the one the student tapped.
+    // Null, not "whichever series happens to be first": that showed another
+    // series' tests under the heading of the one the student tapped.
     return null;
   }
 
-  void _confirmStartTest(BuildContext context, TestItemModel test) {
-    AppNavigator.push(context, TestInstructionsScreen(test: test));
-  }
-
-  /// "75 Questions • 180 mins • 300 Marks", built only from the figures the
-  /// server sent. Empty when it sent none of the three.
-  String _testMeta(TestItemModel test) {
-    return [
-      if (test.totalQuestions > 0) '${test.totalQuestions} Questions',
-      if (test.durationMinutes > 0) '${test.durationMinutes} mins',
-      if (test.totalMarks > 0) '${test.totalMarks} Marks',
-    ].join(' • ');
-  }
-
-
   @override
   Widget build(BuildContext context) {
-    final controller = context.read<TestSeriesController>();
-    // Only the one series this screen shows, not the whole controller.
-    //
-    // This screen stays mounted underneath the instructions and exam screens,
-    // so a watch here rebuilt all 230 lines of it on every answer tap in a
-    // running paper. TestSeriesModel has no custom ==, so the comparison is by
-    // identity: a refetch builds new model objects and does rebuild, while a
-    // notify from the exam leaves the same object and does not.
+    // Only the one series this screen shows, not the whole controller. It stays
+    // mounted under the exam, so a watch would rebuild it on every answer tap.
     final series = context.select<TestSeriesController, TestSeriesModel?>(
       _findSeries,
     );
 
-    if (series == null) {
-      // Still loading, failed to load, or genuinely gone - told apart rather
-      // than left as a spinner that never finishes. The Selector is only built
-      // on this path, so the narrow select above is unaffected.
-      return Scaffold(
-        appBar: AppBar(title: Text('Test Series', style: context.subtitle)),
-        body: Selector<TestSeriesController, (bool, String?)>(
-          selector: (_, c) => (c.isLoading, c.errorMessage),
-          builder: (context, state, _) {
-            final (isLoading, errorMessage) = state;
+    if (series == null) return const _MissingSeries();
 
-            if (isLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (errorMessage != null) {
-              return EmptyState(
-                icon: Icons.error_outline_rounded,
-                title: errorMessage,
-                isError: true,
-                actionLabel: 'Retry',
-                onAction: () => controller.fetchTestSeries(),
-              );
-            }
-            return EmptyState(
-              icon: Icons.assignment_outlined,
-              title: 'This test series is no longer available',
-              message: 'It may have been removed from the catalogue.',
-              actionLabel: 'Reload Series',
-              onAction: () => controller.fetchTestSeries(),
-            );
-          },
-        ),
-      );
+    if (series.tests.length == 1) {
+      return TestInstructionsScreen(test: series.tests.first, series: series);
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          // A generic heading when the server sent no name, rather than a
-          // blank app bar.
-          series.title.trim().isEmpty ? 'Test Series' : series.title,
-          style: context.subtitle,
-        ),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Test series')),
       body: RefreshIndicator(
-        color: AppColors.primary,
-        onRefresh: () async {
-          await Future.wait([
-            controller.fetchTestSeries(),
-            Future.delayed(const Duration(milliseconds: 350)),
-          ]);
-        },
-        child: SingleChildScrollView(
+        onRefresh: context.read<TestSeriesController>().fetchTestSeries,
+        child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpace.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Series Banner Card
-              Container(
-                padding: const EdgeInsets.all(AppSpace.md),
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: AppRadii.mdAll,
-                  boxShadow: AppShadows.raised(context.isDark),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    StatusBadge(label: series.category, type: BadgeType.category),
-                    // Name and description only when the server sent them.
-                    if (series.title.trim().isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.sm),
-                      Text(
-                        series.title,
-                        style: context.subtitle.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                    if (series.description.trim().isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        series.description,
-                        style: context.label.copyWith(
-                          fontWeight: FontWeight.w400,
-                          color: Colors.white.withValues(alpha: 0.85),
-                          height: 1.4,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpace.xl),
-
-              // Tests in Bundle Title
+          padding: const EdgeInsets.all(AppSpace.lg),
+          children: [
+            TestHeading(series: series, title: series.title),
+            const SizedBox(height: AppSpace.xl),
+            Text(
+              'Tests (${series.tests.length})',
+              style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AppSpace.md),
+            if (series.tests.isEmpty)
               Text(
-                'Tests Included in Series (${series.tests.length})',
-                style: context.subtitle,
+                'No tests have been added to this series yet.',
+                style: context.bodyMuted,
               ),
-              const SizedBox(height: AppSpace.md),
-
-              // List of Tests
-              if (series.tests.isEmpty)
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppSpace.xl),
-                    child: Text(
-                      'No tests scheduled yet in this bundle.',
-                      textAlign: TextAlign.center,
-                      style: context.bodyMuted,
-                    ),
-                  ),
-                )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: series.tests.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
-                  itemBuilder: (context, index) {
-                    final test = series.tests[index];
-                    final canTake = test.isFree || series.canAccess;
-
-                    return AppCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                                child: Text(
-                                  '${index + 1}',
-                                  style: context.body
-                                      .copyWith(
-                                        fontWeight: FontWeight.bold,
-                                        color: AppColors.primary,
-                                      )
-                                      .tabular,
-                                ),
-                              ),
-                              const SizedBox(width: AppSpace.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    // No blank title line when the paper was
-                                    // sent without a name.
-                                    if (test.title.trim().isNotEmpty)
-                                      Text(
-                                        test.title,
-                                        style: context.body.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    // Questions, minutes and marks, only the
-                                    // ones the server actually gave. A 0 means
-                                    // we were not told, so that part is left
-                                    // out instead of reading "0 Marks".
-                                    if (_testMeta(test).isNotEmpty) ...[
-                                      if (test.title.trim().isNotEmpty)
-                                        const SizedBox(height: AppSpace.xxs),
-                                      Text(
-                                        _testMeta(test),
-                                        style: context.caption.tabular,
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Divider(height: AppSpace.xl),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              if (test.isFree)
-                                const StatusBadge(label: 'Free Test', type: BadgeType.free)
-                              else
-                                const StatusBadge(label: 'Premium', type: BadgeType.locked),
-                              const SizedBox(width: AppSpace.sm),
-                              Flexible(
-                                child: ElevatedButton.icon(
-                                  onPressed: canTake
-                                      ? () => _confirmStartTest(context, test)
-                                      : () {
-                                          ScaffoldMessenger.of(context).showSnackBar(
-                                            const SnackBar(
-                                              content: Text('Please unlock the test series first.'),
-                                            ),
-                                          );
-                                        },
-                                  icon: Icon(
-                                    canTake ? Icons.play_arrow_rounded : Icons.lock_outline_rounded,
-                                    size: 16,
-                                  ),
-                                  label: Text(canTake ? 'Start Test' : 'Locked'),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: canTake
-                                        ? AppColors.primary
-                                        : context.palette.textSecondary,
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: AppRadii.smAll,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+            for (final (i, test) in series.tests.indexed) ...[
+              if (i > 0) const SizedBox(height: AppSpace.md),
+              _PaperRow(
+                number: i + 1,
+                test: test,
+                onTap: () => AppNavigator.push(
+                  context,
+                  TestInstructionsScreen(test: test, series: series),
                 ),
+              ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaperRow extends StatelessWidget {
+  final int number;
+  final TestItemModel test;
+  final VoidCallback onTap;
+
+  const _PaperRow({
+    required this.number,
+    required this.test,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    // Only the figures the server sent: a 0 means we were not told.
+    final facts = [
+      if (test.totalQuestions > 0) '${test.totalQuestions} questions',
+      if (test.durationMinutes > 0) '${test.durationMinutes} min',
+      if (test.totalMarks > 0) '${test.totalMarks} marks',
+    ].join('  •  ');
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      radius: AppRadii.lg,
+      onTap: onTap,
+      child: Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: context.palette.primarySoft,
+            child: Text(
+              '$number',
+              style: context.label
+                  .copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: context.colors.primary,
+                  )
+                  .tabular,
+            ),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  test.title.trim().isEmpty ? 'Test $number' : test.title,
+                  style: context.label.copyWith(fontWeight: FontWeight.w700),
+                ),
+                if (facts.isNotEmpty)
+                  Text(facts, style: context.caption.tabular),
+              ],
+            ),
+          ),
+          Icon(
+            Icons.chevron_right_rounded,
+            color: context.palette.textSecondary,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Still loading, failed to load, or gone - told apart rather than left as a
+/// spinner that never finishes.
+class _MissingSeries extends StatelessWidget {
+  const _MissingSeries();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = context.read<TestSeriesController>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Test')),
+      body: Selector<TestSeriesController, (bool, String?)>(
+        selector: (_, c) => (c.isLoading, c.errorMessage),
+        builder: (context, state, _) {
+          final (isLoading, errorMessage) = state;
+          if (isLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return EmptyState(
+            icon: errorMessage != null
+                ? Icons.error_outline_rounded
+                : Icons.assignment_outlined,
+            title: errorMessage ?? 'This test is no longer available',
+            isError: errorMessage != null,
+            actionLabel: 'Try again',
+            onAction: controller.fetchTestSeries,
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Category, name and description, at the top of a test's page.
+class TestHeading extends StatelessWidget {
+  final TestSeriesModel? series;
+  final String title;
+
+  const TestHeading({super.key, this.series, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final category = series?.category.trim() ?? '';
+    final description = series?.description.trim() ?? '';
+    final isFree = series?.isFree ?? false;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: AppSpace.sm,
+          runSpacing: AppSpace.xs,
+          children: [
+            if (category.isNotEmpty) AppBadge(label: category),
+            if (isFree)
+              const AppBadge(label: 'Free', color: AppColors.success),
+          ],
+        ),
+        const SizedBox(height: AppSpace.sm),
+        Text(
+          title.trim().isEmpty ? 'Test' : title,
+          style: context.headline.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
           ),
         ),
-      ),
+        if (description.isNotEmpty) ...[
+          const SizedBox(height: AppSpace.sm),
+          Text(
+            description,
+            style: context.bodyMuted.copyWith(fontSize: 13.5),
+          ),
+        ],
+      ],
     );
   }
 }

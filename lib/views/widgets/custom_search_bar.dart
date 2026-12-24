@@ -54,14 +54,14 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
       decoration: InputDecoration(
         hintText: widget.hintText,
         isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 34),
-        prefixIcon: const Icon(Icons.search_rounded, size: 18),
-        suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
         suffixIcon: _controller.text.isNotEmpty
             ? IconButton(
                 padding: EdgeInsets.zero,
-                icon: const Icon(Icons.clear_rounded, size: 16),
+                icon: const Icon(Icons.clear_rounded, size: 18),
                 onPressed: () {
                   _controller.clear();
                   widget.onChanged('');

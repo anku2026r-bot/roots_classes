@@ -51,7 +51,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(widget.label, style: context.label),
-        SizedBox(height: widget.isCompact ? 2 : AppSpace.sm),
+        SizedBox(height: widget.isCompact ? 2 : 6),
         TextFormField(
           controller: widget.controller,
           focusNode: widget.focusNode,
@@ -65,22 +65,22 @@ class _CustomTextFieldState extends State<CustomTextField> {
           style: context.body,
           decoration: InputDecoration(
             hintText: widget.hint,
-            isDense: widget.isCompact,
+            isDense: true,
             contentPadding: widget.isCompact
                 ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
                 : null,
             prefixIconConstraints: widget.isCompact
                 ? const BoxConstraints(minWidth: 36, minHeight: 36)
-                : null,
+                : const BoxConstraints(minWidth: 40, minHeight: 42),
             suffixIconConstraints: widget.isCompact
                 ? const BoxConstraints(minWidth: 36, minHeight: 36)
-                : null,
+                : const BoxConstraints(minWidth: 40, minHeight: 42),
             // The leading icon keeps the brand blue. It was the one piece of
             // colour on every form field, and letting it fall back to the
             // grey iconTheme made login and sign-up look unbranded.
             prefixIcon: Icon(
               widget.prefixIcon,
-              size: 20,
+              size: 18,
               color: context.colors.primary,
             ),
             suffixIcon: widget.isPassword
@@ -89,7 +89,7 @@ class _CustomTextFieldState extends State<CustomTextField> {
                       _obscureText
                           ? Icons.visibility_outlined
                           : Icons.visibility_off_outlined,
-                      size: 20,
+                      size: 18,
                     ),
                     onPressed: () {
                       setState(() {

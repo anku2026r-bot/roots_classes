@@ -1,44 +1,31 @@
-Welcome to Roots Classes – your premier companion for IIT-JEE (Main & Advanced), NEET, Olympiads, and Foundation CBSE/State board preparation (Classes 8th to 12th).
+Roots Classes is the learning app of Roots Classes, a coaching institute in Ludhiana, Punjab. It is for students preparing for JEE, NEET and school board exams, and for Foundation students in Classes 8 to 10.
 
-Roots Classes brings high-caliber education and trusted coaching methodologies directly to your fingertips. Designed by experienced subject matter experts and top rankers, our app provides a comprehensive, interactive, and result-oriented learning environment to help you achieve your academic goals.
+What you can do in the app
 
-Key Features & Learning Tools:
+Courses
+• Browse the available courses and see their chapters and topics.
+• Enrol in the courses and start learning. They are free in the app.
 
-1. Interactive Live & Recorded Classes
-• Attend interactive live video lectures delivered by top educators.
-• Access crystal-clear recorded sessions anytime for revision and self-paced study.
-• Adaptive streaming quality tailored to your network speed.
+Video lectures and notes
+• Watch the video lectures added to each course.
+• Read the notes given with a topic.
 
-2. Comprehensive All India Test Series (AITS)
-• Practice with full-syllabus and chapter-wise mock tests aligned with the latest NTA patterns.
-• Instant result evaluation with All India Rank (AIR), percentile scores, and time-management analysis.
-• Detailed step-by-step solutions and answer keys for every question.
+Practice tests
+• Take timed multiple-choice tests.
+• Mark questions for review and move between them.
+• See your marks and percentage after you submit.
 
-3. Structured Study Materials & Daily Practice Problems (DPPs)
-• Download high-yield revision notes, formula cheat-sheets, and curated DPP sheets.
-• Topic-wise question banks with varying difficulty levels (Beginner to Advanced).
+Your profile
+• Create a student account and keep your details up to date.
+• View your student ID card in the app.
 
-4. Real-Time Doubt Resolution & Academic Counseling
-• Post your doubts directly through the app and receive prompt resolutions from faculty mentors.
-• Schedule 1-on-1 academic counseling sessions for personalized study plans, motivation, and exam strategy.
+Centre information
+• Find the address and contact number of our Ludhiana centre.
+• See how to reach us for academic counselling and doubt support.
 
-5. Student Academic Dashboard & Progress Tracker
-• Personalized student profile, digital ID card, and batch enrollment tracking.
-• Track your syllabus completion, test performance history, and attendance records.
-• Secure fee management with instant receipts and invoices.
+An account is needed to use the app.
 
-6. Hybrid Learning & Offline Centers
-• Seamlessly sync your classroom learning with the app across our physical Roots Classes centers.
-• Stay updated with instant notifications on batch schedules, announcements, and exam alerts.
-
-Why Choose Roots Classes?
-• Proven track record of top rankers in engineering and medical entrance exams.
-• Clear, conceptual explanations that build strong foundational concepts.
-• Safe, ad-free, and distraction-free learning environment.
-
-Download Roots Classes today and take the first decisive step towards your dream engineering or medical career!
-
-Support & Inquiries:
+Support
 Email: rootsclasses1313@gmail.com
 Website: https://rootsclasses.in
 Privacy Policy: https://rootsclasses.in/privacy-policy

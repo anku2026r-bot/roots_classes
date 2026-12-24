@@ -1,211 +1,129 @@
 import 'package:flutter/material.dart';
+import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../core/utils/app_navigator.dart';
-import '../counseling/academic_counseling_screen.dart';
 import '../widgets/app_card.dart';
+import '../widgets/app_logo.dart';
+import '../widgets/contact_card.dart';
 
 class AboutUsScreen extends StatelessWidget {
   const AboutUsScreen({super.key});
 
+  static const _points = [
+    (
+      Icons.lightbulb_rounded,
+      Color(0xFFD97706),
+      'Concepts first',
+      'We build each formula from the beginning, so students understand it '
+          'instead of memorising it.',
+    ),
+    (
+      Icons.edit_note_rounded,
+      AppColors.primary,
+      'Regular practice',
+      'Lectures and tests let students revise each topic at their own pace.',
+    ),
+    (
+      Icons.groups_rounded,
+      Color(0xFF059669),
+      'Small batches',
+      'At most 30 students in a batch, so every student gets attention.',
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final accent = context.colors.primary;
+    Widget heading(String text) => Padding(
+          padding: const EdgeInsets.only(
+            top: AppSpace.xl,
+            bottom: AppSpace.md,
+          ),
+          child: Text(
+            text,
+            style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+          ),
+        );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('About Roots Classes'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => AppNavigator.pop(context),
-        ),
-      ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: () async {
-            await Future.delayed(const Duration(milliseconds: 350));
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpace.md),
+      appBar: AppBar(title: const Text('About us')),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        children: [
+          const SizedBox(height: AppSpace.sm),
+          const AppLogo(iconSize: 72, showTagline: false),
+          const SizedBox(height: AppSpace.lg),
+          Text(
+            'Roots Classes is a coaching institute in Ludhiana, Punjab. We '
+            'prepare students for JEE Main & Advanced, NEET UG, CBSE boards '
+            'and foundation exams.',
+            textAlign: TextAlign.center,
+            style: context.bodyMuted,
+          ),
+          heading('How we teach'),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            radius: AppRadii.lg,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Hero Banner
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF0F172A), Color(0xFF1E3A8A)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: AppRadii.mdAll,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: AppRadii.smAll,
-                        ),
-                        child: Text(
-                          'ESTABLISHED IN LUDHIANA',
-                          style: context.caption.copyWith(
-                            fontSize: 9.5,
-                            color: const Color(0xFF93C5FD),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      Text(
-                        'Rooting Strong Foundations, Nurturing National Ranks',
-                        style: context.subtitle.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Roots Classes is Punjab’s premier institute preparing students for JEE Main & Advanced, NEET UG, CBSE Board Boosters, and Junior Science Olympiads.',
-                        style: context.caption.copyWith(
-                          color: Colors.white.withValues(alpha: 0.85),
-                          height: 1.35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpace.md),
-
-                // Director's Desk
-                Text("From the Director's Desk", style: context.label.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: AppSpace.xs),
-                AppCard(
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  radius: AppRadii.md,
-                  color: context.palette.inputFill,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '“At Roots Classes, we believe that competitive exam excellence is not a matter of luck — it is the science of conceptual mastery, systematic practice, and unyielding discipline.”',
-                        style: context.caption.copyWith(
-                          color: context.palette.textSecondary,
-                          fontStyle: FontStyle.italic,
-                          height: 1.35,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpace.sm),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Column(
+                for (final (i, (icon, color, title, text)) in _points.indexed)
+                  Padding(
+                    padding: EdgeInsets.only(top: i == 0 ? 0 : AppSpace.lg),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppIconTile(icon: icon, color: color),
+                        const SizedBox(width: AppSpace.md),
+                        Expanded(
+                          child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Akash Deep',
+                                title,
                                 style: context.label.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
+                              const SizedBox(height: AppSpace.xxs),
                               Text(
-                                'Founder & Academic Director • Roots Classes',
-                                style: context.caption.copyWith(fontSize: 10.5),
+                                text,
+                                style: context.caption.copyWith(
+                                  fontSize: 13.5,
+                                  height: 1.45,
+                                ),
                               ),
                             ],
                           ),
-                          Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.verified_rounded, color: accent, size: 18),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(height: AppSpace.md),
-
-                Text('Key Pillars of Success', style: context.label.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: AppSpace.xs),
-                _buildPillarTile(context, Icons.psychology_rounded, 'First-Principles Pedagogy', 'We eliminate rote learning. Every law and formula is derived from scratch to build intuition.'),
-                const SizedBox(height: AppSpace.sm),
-                _buildPillarTile(context, Icons.analytics_rounded, 'AI-Driven Test Series & AIR Predictor', 'Weekly simulated mock exams with percentile reports, accuracy metrics, and weak-area diagnosis.'),
-                const SizedBox(height: AppSpace.sm),
-                _buildPillarTile(context, Icons.groups_rounded, 'Small Batch Sizes (Max 30 Students)', 'Ensures personal attention for every single student. No crowded halls with anonymous faces.'),
-                const SizedBox(height: AppSpace.md),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 42,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      AppNavigator.push(context, const AcademicCounselingScreen());
-                    },
-                    child: const Text('Book a Free Campus Visit / Counseling'),
-                  ),
-                ),
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPillarTile(
-    BuildContext context,
-    IconData icon,
-    String title,
-    String desc,
-  ) {
-    final accent = context.colors.primary;
-
-    return AppCard(
-      padding: const EdgeInsets.all(AppSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              borderRadius: AppRadii.smAll,
-            ),
-            child: Icon(icon, color: accent, size: 18),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
+          heading('From our founder'),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            radius: AppRadii.lg,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
-                  style: context.label.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  '“At Roots Classes, we believe that competitive exam '
+                  'excellence is not a matter of luck — it is the science of '
+                  'conceptual mastery, systematic practice, and unyielding '
+                  'discipline.”',
+                  style: context.body,
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: AppSpace.md),
                 Text(
-                  desc,
-                  style: context.caption.copyWith(
-                    fontSize: 11.5,
-                    height: 1.3,
-                  ),
+                  'Akash Deep',
+                  style: context.label.copyWith(fontWeight: FontWeight.w700),
                 ),
+                Text('Founder & Academic Director', style: context.caption),
               ],
             ),
           ),
+          heading('Visit or contact us'),
+          const ContactCard(showDirections: true),
         ],
       ),
     );

@@ -124,8 +124,8 @@ class _EmailVerificationScreenState extends State<EmailVerificationScreen> {
                   // Icon
                   Center(
                     child: Container(
-                      width: 80,
-                      height: 80,
+                      width: 56,
+                      height: 56,
                       decoration: BoxDecoration(
                         color: AppColors.accent.withValues(alpha: 0.12),
                         shape: BoxShape.circle,

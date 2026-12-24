@@ -47,7 +47,7 @@ class SessionService {
   /// Returns remembered email for auto-fill
   String? getRememberedEmail() => _prefs.getString(_keyRememberedEmail);
 
-  /// Checks if current session is active and not expired (30-day token expiry)
+  /// Checks if current session is active and not expired (the server's tokens last 7 days)
   bool hasActiveSession() {
     final token = getSessionToken();
     final userId = getActiveUserId();
@@ -60,10 +60,9 @@ class SessionService {
     final createdAt = DateTime.tryParse(createdAtStr);
     if (createdAt == null) return false;
 
-    // Session valid for 30 days
     final now = DateTime.now();
     final difference = now.difference(createdAt);
-    if (difference.inDays > 30) {
+    if (difference.inDays >= 7) {
       clearSession();
       return false;
     }

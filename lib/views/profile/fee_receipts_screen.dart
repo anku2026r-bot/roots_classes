@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../widgets/empty_state.dart';
 
@@ -25,10 +24,7 @@ class FeeReceiptsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          'Enrolled Course Fee Receipts',
-          style: context.title.copyWith(fontWeight: FontWeight.bold),
-        ),
+        title: const Text('Fee receipts'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => AppNavigator.pop(context),

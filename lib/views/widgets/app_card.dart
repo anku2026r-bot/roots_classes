@@ -23,6 +23,8 @@ class AppCard extends StatelessWidget {
 
   final Color? color;
   final double radius;
+  final double? borderWidth;
+  final Color? borderColor;
 
   const AppCard({
     super.key,
@@ -34,6 +36,8 @@ class AppCard extends StatelessWidget {
     this.hasShadow = false,
     this.color,
     this.radius = AppRadii.md,
+    this.borderWidth,
+    this.borderColor,
   });
 
   @override
@@ -46,8 +50,10 @@ class AppCard extends StatelessWidget {
         color: color ?? palette.card,
         borderRadius: borderRadius,
         border: Border.all(
-          color: selected ? context.colors.primary : palette.border,
-          width: selected ? 1.5 : 1,
+          color: selected
+              ? context.colors.primary
+              : (borderColor ?? palette.border),
+          width: selected ? 1.5 : (borderWidth ?? 1),
         ),
         boxShadow: hasShadow
             ? (raised
@@ -67,6 +73,33 @@ class AppCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// An icon on a soft square of its own colour, at the start of a row.
+class AppIconTile extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  const AppIconTile({
+    super.key,
+    required this.icon,
+    required this.color,
+    this.size = AppSizes.iconTile,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: context.isDark ? 0.24 : 0.12),
+        borderRadius: AppRadii.mdAll,
+      ),
+      child: Icon(icon, color: context.readable(color), size: size * 0.5),
     );
   }
 }
@@ -91,6 +124,7 @@ class AppBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = color ?? context.colors.primary;
+    final ink = solid ? Colors.white : context.readable(tone);
 
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -105,7 +139,7 @@ class AppBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 11, color: solid ? Colors.white : tone),
+            Icon(icon, size: 11, color: ink),
             const SizedBox(width: 3),
           ],
           Text(
@@ -113,7 +147,7 @@ class AppBadge extends StatelessWidget {
             style: context.caption
                 .copyWith(
                   fontSize: 10,
-                  color: solid ? Colors.white : tone,
+                  color: ink,
                   fontWeight: FontWeight.w700,
                 )
                 .tabular,

@@ -1,10 +1,6 @@
-Welcome to the official Roots Classes app!
-
-What's New in Version 1.0.0:
-• Live & recorded lectures by expert faculty
-• All India Test Series (AITS) with instant AIR & analysis
-• High-yield chapter notes, formulas & DPPs
-• 24x7 doubt submission with verified solutions
-• 1-on-1 personalized academic mentorship
-• Digital student ID card & fee receipt history
-• Fast, secure and seamless learning experience
+First release of the Roots Classes app.
+• Browse courses by chapter and topic
+• Watch video lectures and read topic notes
+• Take timed practice tests and see your marks
+• Student profile and ID card
+• Ludhiana centre address and contact details

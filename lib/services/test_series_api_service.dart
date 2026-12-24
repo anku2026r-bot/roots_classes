@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/constants/app_features.dart';
 import '../core/network/api_client.dart';
 import '../core/network/api_constants.dart';
+import '../core/network/api_exceptions.dart';
 import '../models/question_model.dart';
 import '../models/test_attempt_model.dart';
 import '../models/test_series_model.dart';
@@ -10,8 +12,10 @@ class TestSeriesApiService {
   final ApiClient _apiClient;
   final SharedPreferences _prefs;
 
-  static const String _keyPurchasedTestSeries = 'rc_user_purchased_test_series';
-  static const String _keyStoredAttempts = 'rc_user_test_attempts_db';
+  // Per student, so a shared phone does not mix two people's results.
+  String get _keyPurchasedTestSeries =>
+      'rc_user_purchased_test_series_$_studentId';
+  String get _keyStoredAttempts => 'rc_user_test_attempts_db_$_studentId';
 
   TestSeriesApiService(this._apiClient, this._prefs);
 
@@ -39,13 +43,12 @@ class TestSeriesApiService {
         body: {'studentId': studentId},
       );
 
-      if (response is! Map<String, dynamic> || response['tests'] is! List) {
+      if (response is! Map<String, dynamic> || response['testIds'] is! List) {
         return;
       }
 
-      final ids = (response['tests'] as List)
-          .map((e) => Map<String, dynamic>.from(e))
-          .map((t) => (t['testSeriesId'] ?? t['_id'] ?? t['id'] ?? '') as String)
+      final ids = (response['testIds'] as List)
+          .map((id) => id.toString())
           .where((id) => id.isNotEmpty)
           .toList();
 
@@ -75,81 +78,38 @@ class TestSeriesApiService {
     await _prefs.setString(_keyStoredAttempts, jsonEncode(map));
   }
 
-  /// Fetches test series from backend API (/test/get_isPublish)
-  Future<List<TestSeriesModel>> getTestSeries({
-    String? category,
-    String? search,
-  }) async {
-    // Refresh what the student owns before deciding what is locked.
-    await syncPurchasedFromServer();
+  /// Every test this release shows. Searching and filtering happen on the
+  /// phone.
+  Future<List<TestSeriesModel>> getTestSeries() async {
+    // What the student owns decides what is locked.
+    final (response, _) = await (
+      _apiClient.post(ApiConstants.testsPublished, body: {}),
+      syncPurchasedFromServer(),
+    ).wait.catchError(
+      (Object e) => throw (e is ParallelWaitError ? e.errors.$1.error : e),
+    );
 
-    try {
-      dynamic response;
+    final data = response is Map
+        ? (response['tests'] ?? response['data'])
+        : response;
+    if (data is! List) {
+      throw ApiException('Tests could not be loaded. Please try again.');
+    }
+
+    final purchased = _getPurchasedIds();
+    final tests = <TestSeriesModel>[];
+    for (final e in data) {
+      if (e is! Map) continue;
       try {
-        response = await _apiClient.post(
-          ApiConstants.testsPublished,
-          body: {},
-        );
+        final test = TestSeriesModel.fromJson(Map<String, dynamic>.from(e));
+        tests.add(test.copyWith(isPurchased: purchased.contains(test.id)));
       } catch (_) {
-        final query = <String, dynamic>{};
-        if (category != null && category != 'All') query['category'] = category;
-        if (search != null && search.isNotEmpty) query['search'] = search;
-        response = await _apiClient.get(
-          ApiConstants.testSeries,
-          queryParameters: query,
-        );
+        // One malformed test must not hide the rest.
       }
-
-      List<dynamic> data = [];
-      if (response is Map && response['tests'] != null) {
-        data = response['tests'];
-      } else if (response is Map && response['data'] != null) {
-        data = response['data'];
-      } else if (response is List) {
-        data = response;
-      }
-
-      final purchased = _getPurchasedIds();
-      var list = data
-          .map((e) => TestSeriesModel.fromJson(Map<String, dynamic>.from(e)))
-          .map((t) => t.copyWith(isPurchased: purchased.contains(t.id)))
-          .toList();
-
-      if (category != null && category.isNotEmpty && category != 'All') {
-        list = list
-            .where((t) => t.category.toLowerCase().contains(category.toLowerCase()))
-            .toList();
-      }
-      if (search != null && search.isNotEmpty) {
-        final q = search.toLowerCase();
-        list = list
-            .where((t) => t.title.toLowerCase().contains(q) || t.description.toLowerCase().contains(q))
-            .toList();
-      }
-
-      // An empty list means there are no published series for this filter.
-      return list;
-    } catch (_) {
-      // Let the controller show a real error rather than a canned catalogue.
-      rethrow;
     }
-  }
-
-  /// Fetches test series by ID
-  Future<TestSeriesModel> getTestSeriesById(String id) async {
-    try {
-      final endpoint = ApiConstants.testSeriesDetails.replaceAll('{id}', id);
-      final response = await _apiClient.get(endpoint);
-      final Map<String, dynamic> data = response is Map && response['data'] != null
-          ? Map<String, dynamic>.from(response['data'])
-          : Map<String, dynamic>.from(response);
-
-      final purchased = _getPurchasedIds();
-      final model = TestSeriesModel.fromJson(data);
-      return model.copyWith(isPurchased: purchased.contains(id));
-    } catch (_) {
-      rethrow;
-    }
+    return AppFeatures.paidContentEnabled
+        ? tests
+        : tests.where((t) => t.isFree || t.isPurchased).toList();
   }
 
   /// Records locally that this test series is unlocked.
@@ -165,170 +125,182 @@ class TestSeriesApiService {
     return true;
   }
 
-  /// Fetches question paper for a test
-  Future<List<QuestionModel>> getTestQuestions(String testId) async {
-    try {
-      final endpoint = ApiConstants.testQuestions.replaceAll('{id}', testId);
-      final response = await _apiClient.get(endpoint);
-      final List<dynamic> data = response is Map && response['data'] != null
-          ? response['data']
-          : (response is List ? response : []);
+  String get _studentId => _prefs.getString('rc_user_id') ?? '';
 
-      return data.map((e) => QuestionModel.fromJson(Map<String, dynamic>.from(e))).toList();
-    } catch (_) {
-      // This used to fall back to five hardcoded JEE questions, so a NEET
-      // student, a CUET student and an SSC student all sat the same two
-      // Physics, two Chemistry and one Maths question - and they looked real.
-      //
-      // TODO(backend): /tests/{id}/questions is not part of the backend
-      // contract, so this always fails today and no paper can be sat. The
-      // route has to exist before the exam flow can work at all.
-      rethrow;
+  /// Tells the server this student is starting the paper. It decides whether
+  /// they may, so its refusal (e.g. already taken) is passed on.
+  Future<void> startTest(String testId) async {
+    final response = await _apiClient.post(
+      ApiConstants.testStartSession,
+      body: {'studentId': _studentId, 'testId': testId},
+    );
+    if (response is! Map || response['success'] != true) {
+      throw ApiException(_messageOf(response, 'This test could not be started.'));
     }
   }
 
-  /// Submits student answers, calculates results and persists attempt
+  /// Fetches the question paper. The server leaves the answers out of it.
+  Future<List<QuestionModel>> getTestQuestions(String testId) async {
+    final response = await _apiClient.post(
+      ApiConstants.testQuestionsByTest,
+      body: {'testId': testId},
+    );
+    final data = response is Map ? response['data'] : null;
+    final raw = data is Map ? data['questions'] : data;
+    if (raw is! List) {
+      throw ApiException(_messageOf(response, 'This test could not be loaded.'));
+    }
+    return [
+      for (final (i, e) in raw.indexed)
+        QuestionModel.fromJson({
+          'testId': testId,
+          'questionNumber': i + 1,
+          ...Map<String, dynamic>.from(e as Map),
+        }),
+    ];
+  }
+
+  /// Sends the answers to be marked. Only the server can mark a paper, so a
+  /// failure is reported and never turned into a score.
   Future<TestResultModel> submitTest({
     required String testId,
     required String testTitle,
     required Map<String, int> answers,
+    required int totalQuestions,
     required int timeTakenSeconds,
+    List<QuestionModel> questions = const [],
   }) async {
-    try {
-      dynamic response;
-      try {
-        response = await _apiClient.post(
-          ApiConstants.testSubmitAndScore,
-          body: {
-            // Must match SessionService._keyUserId ('rc_user_id'). This read
-            // 'rc_active_user_id', which nothing ever writes, so every result
-            // was filed against the literal 'student_active'.
-            'studentId': _prefs.getString('rc_user_id') ?? '',
-            'testId': testId,
-            'answers': answers,
-          },
-        );
-      } catch (_) {
-        final endpoint = ApiConstants.submitTest.replaceAll('{id}', testId);
-        response = await _apiClient.post(
-          endpoint,
-          body: {
-            'testId': testId,
-            'answers': answers,
-            'timeTakenSeconds': timeTakenSeconds,
-          },
-        );
-      }
-      if (response is Map && response['data'] != null) {
-        return TestResultModel.fromJson(Map<String, dynamic>.from(response['data']));
-      }
-    } catch (_) {
-      // In-engine scoring fallback
+    final response = await _apiClient.post(
+      ApiConstants.testSubmitAndScore,
+      body: {'studentId': _studentId, 'testId': testId, 'answers': answers},
+    );
+    final data = response is Map ? response['data'] : null;
+    if (data is! Map || data['obtainedMarks'] is! num) {
+      throw ApiException(_messageOf(response, 'The test could not be marked.'));
     }
 
-    // On-device marking, used when the server could not mark the paper.
-    //
-    // This is honest arithmetic - the student's real answers against the real
-    // paper - so it is right to show them their marks rather than nothing.
-    // But note what it is NOT: the server never learns the paper was sat, so
-    // this attempt exists only on this handset, and it carries no rank
-    // (rank/percentile are 0, and the scorecard hides that section).
-    //
-    // TODO(backend): /result/submit_test should be the only marker, and should
-    // return the rank. Until then an attempt marked here is provisional, and
-    // the app has no way to show the student that it is.
-    final questions = await getTestQuestions(testId);
-    int correctCount = 0;
-    int incorrectCount = 0;
-    int unattemptedCount = 0;
-    double totalScore = 0.0;
-    final List<QuestionAnalysisModel> analysisList = [];
-
-    for (final q in questions) {
-      final selected = answers[q.id];
-      final isAttempted = selected != null;
-
-      // A question whose correct option the server never told us about cannot
-      // be scored. QuestionModel now reports -1 for that instead of silently
-      // defaulting to option A, so skip it rather than mark the student wrong.
-      final isScorable = q.correctOptionIndex >= 0;
-      final isCorrect = isAttempted && isScorable && selected == q.correctOptionIndex;
-      double marks = 0.0;
-
-      if (!isAttempted || !isScorable) {
-        unattemptedCount++;
-        marks = 0.0;
-      } else if (isCorrect) {
-        correctCount++;
-        marks = q.marksPositive;
-        totalScore += marks;
-      } else {
-        incorrectCount++;
-        marks = -q.marksNegative;
-        totalScore += marks;
-      }
-
-      analysisList.add(
-        QuestionAnalysisModel(
-          questionId: q.id,
-          questionNumber: q.questionNumber,
-          section: q.section,
-          questionText: q.questionText,
-          selectedOptionIndex: selected,
-          correctOptionIndex: q.correctOptionIndex,
-          isAttempted: isAttempted,
-          isCorrect: isCorrect,
-          marksAwarded: marks,
-          explanation: q.explanation,
-          optionTexts: q.options.map((o) => o.text).toList(),
-        ),
-      );
-    }
-
-    final totalQ = questions.length;
-    final attemptedCount = correctCount + incorrectCount;
-    // Add up the paper's own marks instead of assuming 4 per question.
-    final maxMarks = questions
-        .fold<double>(0, (sum, q) => sum + q.marksPositive)
-        .round();
-    final accuracy = attemptedCount > 0 ? (correctCount / attemptedCount) * 100 : 0.0;
-    final attemptId = 'att_${DateTime.now().millisecondsSinceEpoch}';
-
+    final review = _review(response['breakdown'], questions);
+    final marked = review.where((q) => q.correctOptionIndex >= 0);
     final result = TestResultModel(
-      attemptId: attemptId,
+      attemptId: (data['_id'] ?? 'att_${DateTime.now().millisecondsSinceEpoch}').toString(),
       testId: testId,
       testTitle: testTitle,
-      totalQuestions: totalQ,
-      attemptedCount: attemptedCount,
-      correctCount: correctCount,
-      incorrectCount: incorrectCount,
-      unattemptedCount: unattemptedCount,
-      totalScore: totalScore < 0 ? 0 : totalScore,
-      maxMarks: maxMarks,
-      accuracyPercentage: double.parse(accuracy.toStringAsFixed(1)),
+      totalQuestions: totalQuestions,
+      attemptedCount: answers.length,
+      correctCount: marked.where((q) => q.isCorrect).length,
+      incorrectCount: marked.where((q) => q.isAttempted && !q.isCorrect).length,
+      unattemptedCount: totalQuestions - answers.length,
+      totalScore: (data['obtainedMarks'] as num).toDouble(),
+      maxMarks: (data['totalMarks'] as num?)?.round() ?? 0,
+      accuracyPercentage: double.parse(
+        ((data['percentage'] as num?)?.toDouble() ?? 0).toStringAsFixed(1),
+      ),
       timeTakenSeconds: timeTakenSeconds,
-      // Not ranked. Every student who finished any test used to be told they
-      // were rank 24 of 420 at the 94.2nd percentile, shown as "All India
-      // Rank". A rank needs every other student's score, so only the server
-      // can produce one - and it must come back from /result/submit_test.
-      percentile: 0,
-      rank: 0,
-      totalParticipants: 0,
       submittedAt: DateTime.now(),
-      questionsAnalysis: analysisList,
+      questionsAnalysis: review,
     );
-
     await _saveStoredAttempt(result);
     return result;
   }
 
-  /// Fetches past test attempts
-  Future<List<TestResultModel>> getUserTestAttempts() async {
-    final map = _getStoredAttempts();
-    final list = map.values.toList();
-    list.sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
-    return list;
+  /// The right answers come back only once the paper is in. Each is put
+  /// together with the question the student saw.
+  static List<QuestionAnalysisModel> _review(
+    dynamic breakdown,
+    List<QuestionModel> questions,
+  ) {
+    if (breakdown is! List) return const [];
+    final marks = {
+      for (final row in breakdown)
+        if (row is Map) '${row['questionId']}': row,
+    };
+    return [
+      for (final q in questions)
+        if (marks[q.id] case final Map row)
+          QuestionAnalysisModel(
+            questionId: q.id,
+            questionNumber: q.questionNumber,
+            section: q.section,
+            questionText: q.questionText,
+            selectedOptionIndex: (row['selectedAnswer'] as num?)?.toInt(),
+            correctOptionIndex: (row['correctAnswer'] as num?)?.toInt() ?? -1,
+            isAttempted: row['selectedAnswer'] != null,
+            isCorrect: row['isCorrect'] == true,
+            marksAwarded: (row['marksAwarded'] as num?)?.toDouble() ?? 0,
+            explanation: q.explanation,
+            optionTexts: [for (final o in q.options) o.text],
+          ),
+    ];
   }
 
+  static String _messageOf(dynamic response, String fallback) {
+    final message = response is Map ? response['message'] : null;
+    return message is String && message.trim().isNotEmpty ? message : fallback;
+  }
+
+  /// Past results, newest first: the server's, so a new phone has them too,
+  /// with the details only this phone knows where it was taken here.
+  Future<List<TestResultModel>> getUserTestAttempts() async {
+    final byTest = <String, TestResultModel>{
+      for (final a in await _serverAttempts()) a.testId: a,
+      for (final a in _getStoredAttempts().values) a.testId: a,
+    };
+    return byTest.values.toList()
+      ..sort((a, b) => b.submittedAt.compareTo(a.submittedAt));
+  }
+
+  Future<List<TestResultModel>> _serverAttempts() async {
+    if (_studentId.isEmpty) return const [];
+    try {
+      final response = await _apiClient.post(
+        ApiConstants.studentResults,
+        body: {'studentId': _studentId},
+      );
+      final rows = response is Map ? response['data'] : null;
+      if (rows is! List) return const [];
+      return [
+        for (final row in rows)
+          if (row is Map &&
+              row['testId'] is Map &&
+              row['isCompleted'] != false)
+            _attemptFromServer(row, row['testId'] as Map),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static TestResultModel _attemptFromServer(Map row, Map test) {
+    final total = (test['totalQuestions'] as num?)?.toInt() ??
+        (test['questions'] is List ? (test['questions'] as List).length : 0);
+    final answers = row['answers'];
+    final given = [
+      if (answers is List)
+        for (final a in answers)
+          if (a is Map && a['selectedAnswer'] != null) a,
+    ];
+    final attempted = given.length;
+    final correct = given.where((a) => a['isCorrect'] == true).length;
+    return TestResultModel(
+      attemptId: '${row['_id']}',
+      testId: '${test['_id']}',
+      testTitle: (test['title'] ?? 'Test').toString(),
+      totalQuestions: total,
+      attemptedCount: attempted,
+      correctCount: correct,
+      incorrectCount: attempted - correct,
+      unattemptedCount: total > attempted ? total - attempted : 0,
+      totalScore: (row['obtainedMarks'] as num?)?.toDouble() ?? 0,
+      maxMarks: (row['totalMarks'] as num?)?.round() ?? 0,
+      accuracyPercentage: double.parse(
+        ((row['percentage'] as num?)?.toDouble() ?? 0).toStringAsFixed(1),
+      ),
+      timeTakenSeconds: 0,
+      submittedAt: DateTime.tryParse(
+                  '${row['attemptDate'] ?? row['createdAt'] ?? ''}')
+              ?.toLocal() ??
+          DateTime.now(),
+    );
+  }
 
 }

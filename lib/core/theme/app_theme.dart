@@ -65,35 +65,33 @@ class AppTheme {
       );
     }
 
-    // The scale is deliberately looser than it was: a point or two larger at
-    // reading sizes, noticeably more line height, and the negative tracking
-    // pulled back towards zero. Tight tracking is what made dense screens feel
-    // squeezed.
+    // Compact on purpose: cards and rows stay small, so more of a page fits on
+    // the phone. Change a size here, not on a screen.
     return _baseFontTheme(base).copyWith(
       // Hero numbers and the biggest headline on a page.
-      displayLarge: style(size: 40, weight: FontWeight.w700, spacing: -0.8, height: 1.15),
-      displayMedium: style(size: 36, weight: FontWeight.w700, spacing: -0.6, height: 1.16),
-      displaySmall: style(size: 32, weight: FontWeight.w700, spacing: -0.4, height: 1.18),
+      displayLarge: style(size: 30, weight: FontWeight.w700, spacing: -0.8, height: 1.15),
+      displayMedium: style(size: 28, weight: FontWeight.w700, spacing: -0.6, height: 1.16),
+      displaySmall: style(size: 26, weight: FontWeight.w700, spacing: -0.4, height: 1.18),
 
       // Screen titles.
-      headlineLarge: style(size: 28, weight: FontWeight.w600, spacing: -0.3, height: 1.25),
-      headlineMedium: style(size: 26, weight: FontWeight.w600, spacing: -0.2, height: 1.26),
-      headlineSmall: style(size: 24, weight: FontWeight.w600, spacing: -0.2, height: 1.28),
+      headlineLarge: style(size: 22, weight: FontWeight.w600, spacing: -0.3, height: 1.25),
+      headlineMedium: style(size: 21, weight: FontWeight.w600, spacing: -0.2, height: 1.26),
+      headlineSmall: style(size: 20, weight: FontWeight.w600, spacing: -0.2, height: 1.28),
 
       // Section and card titles.
-      titleLarge: style(size: 18, weight: FontWeight.w500, height: 1.3),
-      titleMedium: style(size: 16, weight: FontWeight.w500, height: 1.35),
-      titleSmall: style(size: 14.5, weight: FontWeight.w500, height: 1.4),
+      titleLarge: style(size: 16, weight: FontWeight.w500, height: 1.3),
+      titleMedium: style(size: 14.5, weight: FontWeight.w500, height: 1.35),
+      titleSmall: style(size: 13.5, weight: FontWeight.w500, height: 1.4),
 
       // Reading text.
-      bodyLarge: style(size: 17, weight: FontWeight.w400, height: 1.6),
-      bodyMedium: style(size: 16, weight: FontWeight.w400, height: 1.55),
-      bodySmall: style(size: 14, weight: FontWeight.w400, height: 1.5, color: secondary),
+      bodyLarge: style(size: 15, weight: FontWeight.w400, height: 1.5),
+      bodyMedium: style(size: 14, weight: FontWeight.w400, height: 1.5),
+      bodySmall: style(size: 13, weight: FontWeight.w400, height: 1.45, color: secondary),
 
       // Buttons, chips, tabs, meta text.
-      labelLarge: style(size: 14.5, weight: FontWeight.w500, spacing: 0.15),
-      labelMedium: style(size: 13.5, weight: FontWeight.w500, spacing: 0.15),
-      labelSmall: style(size: 12.5, weight: FontWeight.w400, spacing: 0.3, color: secondary),
+      labelLarge: style(size: 13.5, weight: FontWeight.w500, spacing: 0.1),
+      labelMedium: style(size: 12.5, weight: FontWeight.w500, spacing: 0.15),
+      labelSmall: style(size: 12, weight: FontWeight.w400, spacing: 0.1, color: secondary),
     );
   }
 
@@ -179,7 +177,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         toolbarHeight: 50,
         centerTitle: false,
-        titleTextStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+        titleTextStyle: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
       ),
 
       cardTheme: CardThemeData(
@@ -201,14 +199,15 @@ class AppTheme {
           disabledForegroundColor: palette.textSecondary,
           elevation: 0,
           padding: const EdgeInsets.symmetric(
-            vertical: 10,
+            vertical: 8,
             horizontal: AppSpace.lg,
           ),
           // Buttons sit in rows of two or three, so they must be allowed to
           // shrink rather than push a Row into an overflow.
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, AppSizes.button),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-          textStyle: text.labelLarge?.copyWith(fontSize: 14),
+          textStyle: text.labelLarge?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),
 
@@ -217,12 +216,13 @@ class AppTheme {
           foregroundColor: palette.textPrimary,
           side: BorderSide(color: palette.border),
           padding: const EdgeInsets.symmetric(
-            vertical: 10,
+            vertical: 8,
             horizontal: AppSpace.md,
           ),
-          minimumSize: const Size(0, 44),
+          minimumSize: const Size(0, AppSizes.button),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-          textStyle: text.labelLarge?.copyWith(fontSize: 13.5),
+          textStyle: text.labelLarge,
         ),
       ),
 
@@ -249,7 +249,7 @@ class AppTheme {
       ),
 
       navigationBarTheme: NavigationBarThemeData(
-        height: 60,
+        height: 58,
         backgroundColor: palette.surface,
         indicatorColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -257,7 +257,7 @@ class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return _font(
-            size: 11,
+            size: 11.5,
             weight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? accent : palette.textSecondary,
           );
@@ -276,9 +276,8 @@ class AppTheme {
         dividerHeight: 0,
         labelColor: accent,
         unselectedLabelColor: palette.textSecondary,
-        labelStyle: text.labelLarge!.copyWith(fontSize: 14.5),
+        labelStyle: text.labelLarge!.copyWith(fontWeight: FontWeight.w600),
         unselectedLabelStyle: text.labelLarge!.copyWith(
-          fontSize: 14.5,
           fontWeight: FontWeight.w500,
         ),
         indicatorSize: TabBarIndicatorSize.tab,
@@ -324,12 +323,12 @@ class AppTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
       ),
 
-      iconTheme: IconThemeData(color: palette.textSecondary, size: 22),
+      iconTheme: IconThemeData(color: palette.textSecondary, size: 20),
 
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: accent,
-        linearTrackColor: palette.inputFill,
-        circularTrackColor: palette.inputFill,
+        linearTrackColor: palette.border,
+        circularTrackColor: palette.border,
       ),
 
       switchTheme: SwitchThemeData(

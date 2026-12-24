@@ -75,6 +75,9 @@ class TestResultModel {
   final DateTime submittedAt;
   final List<QuestionAnalysisModel> questionsAnalysis;
 
+  /// False when the server sent only the marks, not which answers were right.
+  bool get hasBreakdown => correctCount + incorrectCount > 0;
+
   const TestResultModel({
     required this.attemptId,
     required this.testId,

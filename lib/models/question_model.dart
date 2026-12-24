@@ -46,12 +46,26 @@ class QuestionModel {
     required this.options,
     required this.correctOptionIndex,
     this.marksPositive = 4.0,
-    this.marksNegative = 1.0,
+    this.marksNegative = 0,
     required this.explanation,
     this.imageUrl,
   });
 
   factory QuestionModel.fromJson(Map<String, dynamic> json) {
+    // The backend sends options as plain strings; saved papers hold objects.
+    final options = <QuestionOptionModel>[];
+    for (final (i, e) in ((json['options'] as List?) ?? const []).indexed) {
+      options.add(
+        e is Map
+            ? QuestionOptionModel.fromJson(Map<String, dynamic>.from(e))
+            : QuestionOptionModel(
+                id: '$i',
+                text: e.toString(),
+                label: String.fromCharCode(65 + i),
+              ),
+      );
+    }
+
     return QuestionModel(
       // Try _id first, as every other model does. Reading only 'id' gave
       // Mongo documents an empty id, which broke the answer map that is keyed
@@ -59,19 +73,16 @@ class QuestionModel {
       id: (json['_id'] ?? json['id'] ?? '') as String,
       testId: (json['testId'] ?? json['test'] ?? '') as String,
       questionNumber: (json['questionNumber'] as num?)?.toInt() ?? 1,
-      section: json['section'] as String? ?? 'General',
-      questionText: json['questionText'] as String? ?? '',
-      options: (json['options'] as List<dynamic>?)
-              ?.map((e) => QuestionOptionModel.fromJson(Map<String, dynamic>.from(e)))
-              .toList() ??
-          const [],
+      section: (json['section'] ?? json['subject'] ?? 'General').toString(),
+      questionText: (json['questionText'] ?? json['question'] ?? '').toString(),
+      options: options,
       // -1 means "we were not told which option is correct". Defaulting to 0
       // silently marked option A right, so a student could be shown wrong
       // marks and a wrong solution with complete confidence.
       correctOptionIndex: (json['correctOptionIndex'] as num?)?.toInt() ?? -1,
-      marksPositive: (json['marksPositive'] as num?)?.toDouble() ?? 4.0,
-      marksNegative: (json['marksNegative'] as num?)?.toDouble() ?? 1.0,
-      explanation: json['explanation'] as String? ?? 'No explanation provided.',
+      marksPositive: ((json['marksPositive'] ?? json['marks']) as num?)?.toDouble() ?? 4.0,
+      marksNegative: (json['marksNegative'] as num?)?.toDouble() ?? 0,
+      explanation: json['explanation'] as String? ?? '',
       imageUrl: json['imageUrl'] as String?,
     );
   }

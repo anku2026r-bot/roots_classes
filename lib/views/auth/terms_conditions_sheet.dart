@@ -80,7 +80,7 @@ class TermsConditionsSheet extends StatelessWidget {
             padding: const EdgeInsets.all(AppSpace.lg),
             child: SizedBox(
               width: double.infinity,
-              height: 48,
+              height: AppSizes.button,
               child: ElevatedButton(
                 onPressed: () => Navigator.pop(context),
                 child: const Text('I Understand & Close'),

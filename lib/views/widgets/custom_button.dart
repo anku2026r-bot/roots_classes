@@ -27,7 +27,7 @@ class CustomButton extends StatelessWidget {
     this.icon,
     this.backgroundColor,
     this.textColor,
-    this.height = 52,
+    this.height = AppSizes.button,
     this.borderRadius = AppRadii.md,
   });
 
@@ -50,8 +50,8 @@ class CustomButton extends StatelessWidget {
       ),
       child: isLoading
           ? const SizedBox(
-              width: 22,
-              height: 22,
+              width: 18,
+              height: 18,
               child: CircularProgressIndicator(
                 strokeWidth: 2.5,
                 valueColor: AlwaysStoppedAnimation<Color>(Colors.white),

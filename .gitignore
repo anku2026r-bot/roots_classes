@@ -50,3 +50,9 @@ local.properties
 
 # Upload-key details for Play Store signing - never commit
 key.properties
+
+# Local copies of server data (contains test answers)
+/backup/
+
+# Backend: its own git repository
+/backend/

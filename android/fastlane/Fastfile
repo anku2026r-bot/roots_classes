@@ -23,7 +23,7 @@ platform :android do
 
     upload_to_play_store(
       json_key: key_file,
-      package_name: "com.rootsclasses.app",
+      package_name: "com.rootsclasses.learning",
       track: "internal",
       aab: aab,
       skip_upload_apk: true,
@@ -41,7 +41,7 @@ platform :android do
 
     upload_to_play_store(
       json_key: key_file,
-      package_name: "com.rootsclasses.app",
+      package_name: "com.rootsclasses.learning",
       track: "production",
       aab: aab,
       skip_upload_apk: true,

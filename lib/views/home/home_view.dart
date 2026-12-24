@@ -1,355 +1,265 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/theme/app_tokens.dart';
-import '../../controllers/auth_controller.dart';
+import '../../controllers/classes_controller.dart';
 import '../../controllers/home_controller.dart';
+import '../../controllers/test_series_controller.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/app_navigator.dart';
+import '../../core/utils/contact.dart';
 import '../../models/class_model.dart';
-import '../../models/educational_video_model.dart';
 import '../../models/home_banner_model.dart';
 import '../../models/team_member_model.dart';
-import 'widgets/counseling_dialog.dart';
-import 'widgets/hero_banner_section.dart';
-import 'widgets/meet_the_team_section.dart';
-import 'widgets/toppers_testimonials_section.dart';
-import 'widgets/watch_to_learn_section.dart';
-import 'widgets/why_choose_us_section.dart';
-import 'widgets/your_programs_section.dart';
+import '../../models/test_series_model.dart';
+import '../counseling/academic_counseling_screen.dart';
 import '../doubts/ask_doubt_screen.dart';
-import '../enrollment/course_enrollment_screen.dart';
-import '../../core/utils/app_navigator.dart';
+import '../materials/study_materials_screen.dart';
+import '../team/faculty_detail_screen.dart';
+import '../videos/free_videos_screen.dart';
+import '../widgets/app_card.dart';
+import '../widgets/category_filter_bar.dart';
+import '../widgets/course_card.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/network_photo.dart';
+import '../widgets/section_header.dart';
+import '../widgets/skeleton_loader.dart';
+import '../widgets/test_card.dart';
 
-/// The home page.
+/// The home page: what the student is studying, then what they can start.
 ///
-/// The page is a `CustomScrollView`: every section is a sliver, so the card
-/// grids build their cards only as they come near the screen instead of
-/// building all of them on the first frame.
-///
-/// Nothing here watches the whole controller. Each section is its own small
-/// widget that selects only the values it shows, so tapping a category chip
-/// rebuilds that one section and leaves the carousel alone.
+/// Every section takes its data from the server and disappears when there is
+/// none, so nothing here is ever an empty box.
 class HomeView extends StatefulWidget {
-  final VoidCallback? onOpenDrawer;
-  final Function(int tabIndex)? onNavigateTab;
+  final ValueChanged<int> onNavigateTab;
 
-  const HomeView({
-    super.key,
-    this.onOpenDrawer,
-    this.onNavigateTab,
-  });
+  const HomeView({super.key, required this.onNavigateTab});
 
   @override
   State<HomeView> createState() => _HomeViewState();
 }
 
 class _HomeViewState extends State<HomeView> {
-  final ScrollController _scrollController = ScrollController();
-
-  // Zero-height markers the hero buttons scroll to. They sit in
-  // `SliverToBoxAdapter`s, which are always laid out, so the target exists
-  // even while the section below it is still unbuilt.
-  final GlobalKey _programsKey = GlobalKey();
-  final GlobalKey _videosKey = GlobalKey();
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<HomeController>().fetchHomeData();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
   }
 
-  @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _scrollToKey(GlobalKey key) {
-    final ctx = key.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 600),
-        curve: Curves.easeInOutCubic,
-      );
-    }
-  }
-
-  void _openEnrollScreen(BuildContext context, ClassModel classItem) {
-    AppNavigator.push(context, CourseEnrollmentScreen(classItem: classItem));
-  }
+  Future<void> _refresh() => Future.wait([
+        context.read<HomeController>().fetchHomeData(),
+        context.read<ClassesController>().fetchClasses(),
+        context.read<TestSeriesController>().fetchTestSeries(),
+      ]);
 
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
-      color: context.colors.primary,
-      onRefresh: () async {
-        await Future.wait([
-          context.read<HomeController>().refreshHomeData(),
-          Future.delayed(const Duration(milliseconds: 350)),
-        ]);
-      },
-      child: SafeArea(
-        top: false,
-        bottom: false,
-        child: _buildPage(context),
-      ),
-    );
-  }
-
-  Widget _buildPage(BuildContext context) {
-    return CustomScrollView(
-      controller: _scrollController,
-      physics: const AlwaysScrollableScrollPhysics(),
-      // Roughly one screen of cards is kept built just off the edges, so
-      // a normal scroll never shows an empty gap.
-      cacheExtent: 600,
-      slivers: [
-        // 1. Native Greeting + Scholarship Pill + Quick Actions
-        SliverToBoxAdapter(
-          child: _HomeHeaderAndQuickActions(
-            onNavigateTab: widget.onNavigateTab,
-          ),
-        ),
-
-        // 2. Compact Promo Banner Carousel
-        _HeroSliver(
-          onPrimaryCta: () => _scrollToKey(_programsKey),
-          onSecondaryCta: () => _scrollToKey(_videosKey),
-        ),
-
-        // 3. Popular Batches & Programs
-        SliverToBoxAdapter(child: SizedBox(key: _programsKey, height: 0)),
-        _ProgramsSliver(
-          onEnrollPressed: (p) => _openEnrollScreen(context, p),
-          onViewAllPressed: () {
-            if (widget.onNavigateTab != null) {
-              widget.onNavigateTab!(1); // Go to Classes tab
-            }
-          },
-        ),
-
-        // 4. Free Masterclasses
-        SliverToBoxAdapter(child: SizedBox(key: _videosKey, height: 0)),
-        const _VideosSliver(),
-
-        // 5. Top Mentors
-        const _TeamSliver(),
-
-        // 6. Why Roots (2x2 mini-tiles)
-        const WhyChooseUsSection(),
-
-        // 6. Toppers & Student Success Stories.
-        //
-        // TODO(backend): no route serves student results yet, so the list
-        // is empty and the section does not render. The four named
-        // students with All India Ranks and exam scores that used to be
-        // written into it were invented.
-        const ToppersTestimonialsSection(toppers: []),
-
-        // Clean native bottom padding
-        const SliverToBoxAdapter(child: SizedBox(height: AppSpace.xl)),
-      ],
-    );
-  }
-}
-
-/// The carousel and the statistics bar.
-///
-/// Watches the banner list and nothing else: a category chip tap used to
-/// rebuild this and make the carousel stutter mid-slide.
-class _HeroSliver extends StatelessWidget {
-  final VoidCallback onPrimaryCta;
-  final VoidCallback onSecondaryCta;
-
-  const _HeroSliver({
-    required this.onPrimaryCta,
-    required this.onSecondaryCta,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final banners = context.select<HomeController, List<HomeBannerModel>>(
-      (c) => c.banners,
-    );
-
-    return SliverToBoxAdapter(
-      child: HeroBannerSection(
-        banners: banners,
-        // TODO(backend): no route serves institutional figures, so no stats
-        // are passed and the bar under the carousel is not drawn. The four it
-        // used to show - "10,000+ students enrolled", "98% selection rate",
-        // "50+ expert faculty", "10+ years of excellence" - were invented.
-        stats: const [],
-        onPrimaryCta: onPrimaryCta,
-        onSecondaryCta: onSecondaryCta,
-      ),
-    );
-  }
-}
-
-/// Native mobile greeting + 100% scholarship pill + 4 quick-action shortcuts.
-class _HomeHeaderAndQuickActions extends StatelessWidget {
-  final Function(int tabIndex)? onNavigateTab;
-
-  const _HomeHeaderAndQuickActions({this.onNavigateTab});
-
-  @override
-  Widget build(BuildContext context) {
-    final fullName = context.select<AuthController, String?>(
-      (a) => a.currentUser?.name,
-    );
-    final firstName = (fullName != null && fullName.trim().isNotEmpty)
-        ? fullName.trim().split(RegExp(r'\s+')).first
-        : 'Student';
-
-    final isDark = context.isDark;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpace.md,
-        AppSpace.sm,
-        AppSpace.md,
-        AppSpace.xs,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      onRefresh: _refresh,
+      child: ListView(
+        padding: const EdgeInsets.only(top: AppSpace.md, bottom: AppSpace.xxl),
         children: [
-          // Greeting + Scholarship Pill
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Hi, $firstName',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.title.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                    Text(
-                      'Ready to ace your goals today?',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.caption.copyWith(
-                        color: context.palette.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              InkWell(
-                onTap: () => CounselingDialog.show(context),
-                borderRadius: AppRadii.pillAll,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? [
-                              const Color(0xFFEF4444).withValues(alpha: 0.22),
-                              const Color(0xFFF59E0B).withValues(alpha: 0.16),
-                            ]
-                          : [
-                              const Color(0xFFFEF2F2),
-                              const Color(0xFFFFFBEB),
-                            ],
-                    ),
-                    borderRadius: AppRadii.pillAll,
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFFEF4444).withValues(alpha: 0.4)
-                          : const Color(0xFFFECACA),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.workspace_premium_rounded,
-                        size: 14,
-                        color: Color(0xFFEF4444),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Scholarship',
-                        style: context.caption.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? const Color(0xFFFCA5A5)
-                              : const Color(0xFFDC2626),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppSpace.md),
-
-          // 4 Quick-Action Shortcut Tiles
-          Row(
-            children: [
-              Expanded(
-                child: _QuickActionTile(
-                  icon: Icons.school_rounded,
-                  label: 'Batches',
-                  color: const Color(0xFF2563EB),
-                  onTap: () => onNavigateTab?.call(1),
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: _QuickActionTile(
-                  icon: Icons.assignment_rounded,
-                  label: 'Tests',
-                  color: const Color(0xFFF59E0B),
-                  onTap: () => onNavigateTab?.call(2),
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: _QuickActionTile(
-                  icon: Icons.menu_book_rounded,
-                  label: 'Learning',
-                  color: const Color(0xFF10B981),
-                  onTap: () => onNavigateTab?.call(3),
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              Expanded(
-                child: _QuickActionTile(
-                  icon: Icons.support_agent_rounded,
-                  label: 'Doubts',
-                  color: const Color(0xFFEF4444),
-                  onTap: () => AppNavigator.push(
-                    context,
-                    const AskDoubtScreen(),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          const _Banners(),
+          _QuickActions(onNavigateTab: widget.onNavigateTab),
+          _PopularBatches(onSeeAll: () => widget.onNavigateTab(1)),
+          _ContinueLearning(onSeeAll: () => widget.onNavigateTab(3)),
+          _Tests(onSeeAll: () => widget.onNavigateTab(2)),
+          const _Teachers(),
+          const _HelpCard(),
         ],
       ),
     );
   }
 }
 
-class _QuickActionTile extends StatelessWidget {
+const _gutter = EdgeInsets.symmetric(horizontal: AppSpace.lg);
+
+/// A banner's width for its height.
+const _bannerShape = 3.5;
+
+/// The space above every section, kept in one place.
+const _sectionGap = SizedBox(height: AppSpace.lg);
+
+/// The institute's own banners. Each picture already carries its words, right
+/// up to its edges, so it is shown whole, with nothing on top.
+class _Banners extends StatefulWidget {
+  const _Banners();
+
+  @override
+  State<_Banners> createState() => _BannersState();
+}
+
+class _BannersState extends State<_Banners> {
+  final _pages = PageController();
+  Timer? _timer;
+  int _index = 0;
+  int _count = 0;
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _autoplay(int count) {
+    if (count == _count) return;
+    _count = count;
+    _timer?.cancel();
+    if (count < 2) return;
+    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!_pages.hasClients || !TickerMode.valuesOf(context).enabled) return;
+      _pages.animateToPage(
+        (_index + 1) % count,
+        duration: AppMotion.slow,
+        curve: AppMotion.enter,
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final banners = context.select<HomeController, List<HomeBannerModel>>(
+      (c) => c.banners,
+    );
+    _autoplay(banners.length);
+    if (banners.isEmpty) {
+      final isLoading = context.select<HomeController, bool>(
+        (c) => c.isLoading,
+      );
+      if (!isLoading) return const SizedBox.shrink();
+      return Padding(
+        padding: _gutter,
+        child: const AspectRatio(
+          aspectRatio: _bannerShape,
+          child: Shimmer(child: SkeletonBox(radius: AppRadii.md)),
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        SizedBox(
+          height: (context.screenWidth - AppSpace.lg * 2) / _bannerShape,
+          child: PageView.builder(
+            controller: _pages,
+            itemCount: banners.length,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (context, i) => Padding(
+              padding: _gutter,
+              child: Semantics(
+                button: true,
+                label: '${banners[i].title}. ${banners[i].subtitle}',
+                child: GestureDetector(
+                  onTap: () => AppNavigator.push(
+                    context,
+                    AcademicCounselingScreen(topic: banners[i].title),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: AppRadii.mdAll,
+                    child: NetworkPhoto(
+                      url: banners[i].imageUrl,
+                      // The artwork is 4.1:1. Filling a slightly taller
+                      // shape beats cutting off its words.
+                      fit: BoxFit.fill,
+                      placeholder:
+                          ColoredBox(color: context.palette.inputFill),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (banners.length > 1) ...[
+          const SizedBox(height: AppSpace.sm),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (var i = 0; i < banners.length; i++)
+                AnimatedContainer(
+                  duration: AppMotion.normal,
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == _index ? 18 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: i == _index
+                        ? context.colors.primary
+                        : context.palette.border,
+                    borderRadius: AppRadii.pillAll,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _QuickActions extends StatelessWidget {
+  final ValueChanged<int> onNavigateTab;
+
+  const _QuickActions({required this.onNavigateTab});
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = [
+      (
+        Icons.play_circle_rounded,
+        'Videos',
+        const Color(0xFFE11D48),
+        () => AppNavigator.push(context, const FreeVideosScreen()),
+      ),
+      (
+        Icons.description_rounded,
+        'Notes',
+        const Color(0xFF059669),
+        () => AppNavigator.push(context, const StudyMaterialsScreen()),
+      ),
+      (
+        Icons.assignment_rounded,
+        'Tests',
+        const Color(0xFFD97706),
+        () => onNavigateTab(2),
+      ),
+      (
+        Icons.forum_rounded,
+        'Doubts',
+        const Color(0xFF7C3AED),
+        () => AppNavigator.push(context, const AskDoubtScreen()),
+      ),
+    ];
+
+    return Padding(
+      padding: _gutter.copyWith(top: AppSpace.md),
+      child: Row(
+        children: [
+          for (final (i, (icon, label, color, onTap)) in actions.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: _QuickCard(
+                icon: icon,
+                label: label,
+                color: color,
+                onTap: onTap,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A small card washed in its own colour, with a solid icon on it.
+class _QuickCard extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
   final VoidCallback onTap;
 
-  const _QuickActionTile({
+  const _QuickCard({
     required this.icon,
     required this.label,
     required this.color,
@@ -358,116 +268,447 @@ class _QuickActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadii.mdAll,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(
-          color: context.palette.surface,
-          borderRadius: AppRadii.mdAll,
-          border: Border.all(color: context.palette.border),
+    final isDark = context.isDark;
+    Color wash(double dark, double light) => Color.alphaBlend(
+          color.withValues(alpha: isDark ? dark : light),
+          context.palette.card,
+        );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: AppRadii.lgAll,
+        border: Border.all(color: wash(0.45, 0.22)),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [wash(0.34, 0.16), wash(0.08, 0.04)],
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 18, color: color),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadii.lgAll,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Column(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    borderRadius: AppRadii.mdAll,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color.lerp(color, Colors.white, 0.22)!, color],
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Icon(icon, size: 17, color: Colors.white),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.label.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: context.caption.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// The programs grid.
-class _ProgramsSliver extends StatelessWidget {
-  final Function(ClassModel program) onEnrollPressed;
-  final VoidCallback onViewAllPressed;
+class _ContinueLearning extends StatelessWidget {
+  final VoidCallback onSeeAll;
 
-  const _ProgramsSliver({
-    required this.onEnrollPressed,
-    required this.onViewAllPressed,
-  });
+  const _ContinueLearning({required this.onSeeAll});
 
   @override
   Widget build(BuildContext context) {
-    // `filteredPrograms` builds a new list on every call, and a new list is
-    // never `==` the old one, so selecting on it would rebuild every time.
-    // Select the values it is derived from instead, then read the filtered
-    // list itself - the controller stays the only place that filters.
-    final (_, selectedCategory, isLoading, errorMessage) =
-        context.select<HomeController, (List<ClassModel>, String, bool, String?)>(
-      (c) => (c.programs, c.selectedProgramCategory, c.isLoading, c.errorMessage),
+    final courses = context.select<ClassesController, List<ClassModel>>(
+      (c) => c.enrolledClasses,
     );
-    final controller = context.read<HomeController>();
+    if (courses.isEmpty) return const SizedBox.shrink();
 
-    return YourProgramsSection(
-      programs: controller.filteredPrograms,
-      isLoading: isLoading,
-      errorMessage: errorMessage,
-      selectedCategory: selectedCategory,
-      onCategoryChanged: controller.setProgramCategory,
-      onRetry: controller.fetchHomeData,
-      onEnrollPressed: onEnrollPressed,
-      onViewAllPressed: onViewAllPressed,
+    return Padding(
+      padding: _gutter,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionGap,
+          SectionHeader(
+            title: 'Continue learning',
+            actionLabel: courses.length > 2 ? 'See all' : null,
+            onAction: onSeeAll,
+          ),
+          for (final course in courses.take(2)) ...[
+            const SizedBox(height: AppSpace.sm),
+            CourseRow(course: course),
+          ],
+        ],
+      ),
     );
   }
 }
 
-/// The faculty cards.
-class _TeamSliver extends StatelessWidget {
-  const _TeamSliver();
+/// Popular Batches on Home, with its own category filter so tapping a chip
+/// here never disturbs the Classes tab.
+class _PopularBatches extends StatefulWidget {
+  final VoidCallback onSeeAll;
+
+  const _PopularBatches({required this.onSeeAll});
+
+  @override
+  State<_PopularBatches> createState() => _PopularBatchesState();
+}
+
+class _PopularBatchesState extends State<_PopularBatches> {
+  String _selectedCategory = ClassesController.allCategories;
 
   @override
   Widget build(BuildContext context) {
-    final (teamMembers, isLoading) =
-        context.select<HomeController, (List<TeamMemberModel>, bool)>(
-      (c) => (c.teamMembers, c.isLoading),
+    final (all, categories, isLoading, error) = context.select<
+        ClassesController, (List<ClassModel>, List<String>, bool, String?)>(
+      (c) => (c.classes, c.categories, c.isLoading, c.errorMessage),
     );
 
-    return MeetTheTeamSection(
-      teamMembers: teamMembers,
-      isLoading: isLoading,
+    final activeCategory = categories.contains(_selectedCategory)
+        ? _selectedCategory
+        : ClassesController.allCategories;
+    final batches = activeCategory == ClassesController.allCategories
+        ? all
+        : all.where((c) => c.category == activeCategory).toList();
+
+    final Widget body;
+    if (all.isEmpty && isLoading) {
+      body = const _CardStrip(children: [
+        CourseCardSkeleton(),
+        CourseCardSkeleton(),
+      ]);
+    } else if (all.isEmpty && error != null) {
+      body = Padding(
+        padding: _gutter,
+        child: AppCard(
+          child: SizedBox(
+            height: 180,
+            child: EmptyState(
+              icon: Icons.cloud_off_rounded,
+              title: error,
+              isError: true,
+              actionLabel: 'Try again',
+              onAction: context.read<ClassesController>().fetchClasses,
+            ),
+          ),
+        ),
+      );
+    } else if (all.isEmpty) {
+      return const SizedBox.shrink();
+    } else if (batches.isEmpty) {
+      body = Padding(
+        padding: _gutter,
+        child: AppCard(
+          child: EmptyState(
+            icon: Icons.school_outlined,
+            title: 'No batches in $activeCategory',
+            actionLabel: 'Show all',
+            onAction: () => setState(
+              () => _selectedCategory = ClassesController.allCategories,
+            ),
+          ),
+        ),
+      );
+    } else {
+      body = _CardStrip(
+        children: [for (final c in batches.take(8)) CourseCard(course: c)],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionGap,
+        Padding(
+          padding: _gutter,
+          child: SectionHeader(
+            title: 'Popular Batches',
+            actionLabel: 'See all',
+            onAction: widget.onSeeAll,
+          ),
+        ),
+        if (categories.length > 2) ...[
+          const SizedBox(height: AppSpace.sm),
+          CategoryFilterBar(
+            padding: _gutter,
+            categories: categories,
+            selectedCategory: activeCategory,
+            onSelected: (cat) => setState(() => _selectedCategory = cat),
+          ),
+        ],
+        const SizedBox(height: AppSpace.sm),
+        body,
+      ],
     );
   }
 }
 
-/// The free-videos grid.
-class _VideosSliver extends StatelessWidget {
-  const _VideosSliver();
+/// Cards side by side, the next one peeking in so it is clear there are more.
+class _CardStrip extends StatelessWidget {
+  final List<Widget> children;
+
+  const _CardStrip({required this.children});
 
   @override
   Widget build(BuildContext context) {
-    // Same reasoning as the programs section: select the inputs, read the
-    // filtered list.
-    final (_, selectedCategory, isLoading) =
-        context.select<HomeController, (List<EducationalVideoModel>, String, bool)>(
-      (c) => (c.videos, c.selectedVideoCategory, c.isLoading),
+    final width = (context.screenWidth * 0.54).clamp(192.0, 224.0);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      // Room for the card shadows.
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.lg,
+        AppSpace.xs,
+        AppSpace.lg,
+        AppSpace.sm,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (i, child) in children.indexed) ...[
+            if (i > 0) const SizedBox(width: AppSpace.sm),
+            SizedBox(width: width, child: child),
+          ],
+        ],
+      ),
     );
-    final controller = context.read<HomeController>();
+  }
+}
 
-    return WatchToLearnSection(
-      videos: controller.filteredVideos,
-      isLoading: isLoading,
-      selectedCategory: selectedCategory,
-      onCategoryChanged: controller.setVideoCategory,
+class _Tests extends StatelessWidget {
+  final VoidCallback onSeeAll;
+
+  const _Tests({required this.onSeeAll});
+
+  @override
+  Widget build(BuildContext context) {
+    // Two lists, each replaced whole by the controller, so a running exam's
+    // notifies do not rebuild this.
+    context.select<TestSeriesController, List<Object>>((c) => c.userAttempts);
+    final all = context.select<TestSeriesController, List<TestSeriesModel>>(
+      (c) => c.testSeriesList,
+    );
+    final controller = context.read<TestSeriesController>();
+    final tests = all
+        .where((t) => controller.attemptFor(t.id) == null)
+        .take(3)
+        .toList();
+    final isLoading = context.select<TestSeriesController, bool>(
+      (c) => c.isLoading && !c.hasLoaded,
+    );
+    if (tests.isEmpty && !isLoading) return const SizedBox.shrink();
+
+    return Padding(
+      padding: _gutter,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionGap,
+          SectionHeader(
+            title: 'Practice tests',
+            actionLabel: 'See all',
+            onAction: onSeeAll,
+          ),
+          if (tests.isEmpty)
+            for (var i = 0; i < 2; i++) ...const [
+              SizedBox(height: AppSpace.sm),
+              SkeletonRow(),
+            ],
+          for (final test in tests) ...[
+            const SizedBox(height: AppSpace.sm),
+            TestCard(test: test),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Teachers extends StatelessWidget {
+  const _Teachers();
+
+  @override
+  Widget build(BuildContext context) {
+    final teachers = context.select<HomeController, List<TeamMemberModel>>(
+      (c) => c.teamMembers,
+    );
+    final named = teachers.where((t) => t.name.trim().isNotEmpty).toList();
+    if (named.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionGap,
+        const Padding(
+          padding: _gutter,
+          child: SectionHeader(title: 'Your teachers'),
+        ),
+        const SizedBox(height: AppSpace.sm),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: _gutter,
+          child: Row(
+            children: [
+              for (final (i, teacher) in named.indexed) ...[
+                if (i > 0) const SizedBox(width: AppSpace.md),
+                SizedBox(
+                  width: 118,
+                  child: _TeacherCard(teacher: teacher),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TeacherCard extends StatelessWidget {
+  final TeamMemberModel teacher;
+
+  const _TeacherCard({required this.teacher});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: EdgeInsets.zero,
+      radius: AppRadii.lg,
+      onTap: () => AppNavigator.push(
+        context,
+        FacultyDetailScreen(member: teacher),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadii.lg - 1),
+            ),
+            child: AspectRatio(
+              aspectRatio: 1.15,
+              child: ColoredBox(
+                // The photos are cut out on white.
+                color: Colors.white,
+                child: NetworkPhoto(
+                  url: teacher.avatarUrl,
+                  alignment: Alignment.topCenter,
+                  placeholder: ColoredBox(
+                    color: context.palette.primarySoft,
+                    child: Icon(
+                      Icons.person_rounded,
+                      size: 32,
+                      color: context.colors.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(AppSpace.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  teacher.name.trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.label.copyWith(fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  teacher.subject,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.caption,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HelpCard extends StatelessWidget {
+  const _HelpCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: _gutter.copyWith(top: AppSpace.lg),
+      child: Container(
+        padding: const EdgeInsets.all(AppSpace.md),
+        decoration: BoxDecoration(
+          color: context.palette.primarySoft,
+          borderRadius: AppRadii.lgAll,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Not sure where to start?',
+              style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Text(
+              'Talk to the Roots Classes team about courses, admission and '
+              'the scholarship test.',
+              style: context.caption.copyWith(height: 1.4),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                    ),
+                    onPressed: () => Contact.call(context),
+                    icon: const Icon(Icons.call_rounded, size: 16),
+                    label: const Text('Call'),
+                  ),
+                ),
+                const SizedBox(width: AppSpace.md),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(0, 36),
+                      backgroundColor: context.palette.surface,
+                      foregroundColor: AppColors.success,
+                    ),
+                    onPressed: () => Contact.whatsApp(context),
+                    icon: const Icon(Icons.chat_rounded, size: 16),
+                    label: const Text('WhatsApp'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -1,46 +1,36 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../core/constants/app_colors.dart';
-import '../../core/constants/app_strings.dart';
-import '../../core/theme/app_tokens.dart';
 import '../../controllers/auth_controller.dart';
 import '../../controllers/classes_controller.dart';
 import '../../controllers/test_series_controller.dart';
-import '../../models/user_model.dart';
-import '../auth/login_screen.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_strings.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
+import '../../models/user_model.dart';
+import '../auth/forgot_password_screen.dart';
+import '../auth/login_screen.dart';
+import '../center/offline_center_screen.dart';
+import '../help/faq_screen.dart';
+import '../legal/privacy_policy_screen.dart';
+import '../legal/terms_conditions_screen.dart';
+import '../widgets/contact_card.dart';
+import '../widgets/menu_card.dart';
+import 'delete_account_screen.dart';
 import 'edit_profile_screen.dart';
-import 'student_id_card_screen.dart';
 import 'fee_receipts_screen.dart';
-import 'change_password_screen.dart';
-import 'video_quality_screen.dart';
-import 'widgets/account_and_help_tab.dart';
-import 'widgets/id_and_receipts_tab.dart';
+import 'student_id_card_screen.dart';
 import 'widgets/profile_hero_card.dart';
 
-class StudentProfileScreen extends StatefulWidget {
+class StudentProfileScreen extends StatelessWidget {
   const StudentProfileScreen({super.key});
 
-  @override
-  State<StudentProfileScreen> createState() => _StudentProfileScreenState();
-}
-
-class _StudentProfileScreenState extends State<StudentProfileScreen> {
-  bool _notificationsEnabled = true;
-  bool _testRemindersEnabled = true;
-  String _selectedQuality = 'High (720p)';
-
-  /// An empty string on the account is the same as no value, and is never
-  /// shown as a blank row.
   static String? _orNull(String? value) =>
-      (value == null || value.isEmpty) ? null : value;
+      (value == null || value.trim().isEmpty) ? null : value.trim();
 
-  /// How much of the account's optional detail is filled in, 0..1.
-  ///
-  /// These are exactly the six optional fields on `UserModel` that the edit
-  /// screen can set, so the figure moves when the student fills one in.
+  /// How much of the detail on the edit screen is filled in, 0..1.
   static double _completionFor(UserModel user) {
-    final fields = <String?>[
+    final fields = [
       user.phone,
       user.currentClass,
       user.interestedCourse,
@@ -48,245 +38,194 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       user.address,
       user.dateofBirth,
     ];
-    final filled = fields.where((f) => f != null && f.isNotEmpty).length;
-    return filled / fields.length;
+    return fields.where((f) => _orNull(f) != null).length / fields.length;
   }
 
   @override
   Widget build(BuildContext context) {
-    // This screen stays mounted inside an IndexedStack, so watching the three
-    // controllers whole meant rebuilding all of it on every notify from any of
-    // them - including the once-a-second cooldown ticks in AuthController.
-    // Each select below subscribes to one value with a working ==:
-    // the user object (replaced wholesale when the profile changes) and two
-    // plain counts.
+    // This screen stays mounted behind the other tabs, so it listens to single
+    // values rather than to whole controllers.
     final user = context.select<AuthController, UserModel?>(
       (c) => c.currentUser,
     );
-    // Nullable counts. 0 is a real answer once a controller has loaded, but
-    // before that there is no answer at all - showing 0 would read as "you are
-    // enrolled in nothing". Null means "not loaded", and the tile is hidden.
-    final enrolledCount = context.select<ClassesController, int?>(
-      (c) => (c.isLoading || c.classes.isEmpty)
-          ? null
-          : c.classes.where((item) => item.isEnrolled).length,
+    final enrolled = context.select<ClassesController, int?>(
+      (c) => c.hasLoaded ? c.enrolledClasses.length : null,
     );
-    final testsCount = context.select<TestSeriesController, int?>(
-      (c) => (c.isLoading || c.testSeriesList.isEmpty)
-          ? null
-          : c.userAttempts.length,
+    final tests = context.select<TestSeriesController, int?>(
+      (c) => c.hasLoaded ? c.userAttempts.length : null,
     );
 
-    // Every value below is the account's own or null. This block used to fill
-    // each empty field with a stand-in - 'Aman Sharma',
-    // 'student@rootsclasses.com', '+91 98775-15330', '11th Standard',
-    // 'Medical (NEET)', 'Male', 'Model Town, Ludhiana, Punjab', '15-04-2006',
-    // and a join date of '12/10/2026' - which read as this student's real
-    // details next to their real name. Each is hidden now when we do not have
-    // it.
-    final userName = (user != null && user.name.isNotEmpty) ? user.name : 'Student';
-    final userEmail = _orNull(user?.email);
-    final userPhone = _orNull(user?.phone);
-    final userClass = _orNull(user?.currentClass);
-    final userCourse = _orNull(user?.interestedCourse);
-    final userGender = _orNull(user?.gender);
-    final userAddress = _orNull(user?.address);
-    final userDob = _orNull(user?.dateofBirth);
+    final name = _orNull(user?.name) ?? 'Student';
+    final course = _orNull(user?.interestedCourse);
+    final className = _orNull(user?.currentClass);
 
-    // Was `?? true`: a signed-out or unloaded account got a blue verified tick.
-    final isVerified = user?.isEmailVerified ?? false;
-
-    // Was 'RC-' plus five digits derived from the hash of the account id -
-    // a roll number invented on the phone, shown as the centre's own. This is
-    // the account's real identifier.
-    // TODO(backend): send the centre's roll number (e.g. `rollNumber` on
-    // '/student/get-student') if the app is to show one.
-    final studentId = _orNull(user?.id);
-
-    final joinDate = user != null
-        ? '${user.createdAt.day}/${user.createdAt.month}/${user.createdAt.year}'
-        : null;
-
-    // Counted from the account's own optional fields, so the bar means
-    // something. Null with no account, which hides it.
-    final profileCompletion = user == null ? null : _completionFor(user);
+    void edit() => AppNavigator.push(context, EditProfileScreen(user: user));
 
     return RefreshIndicator(
-      color: context.colors.primary,
-      onRefresh: () async {
-        await Future.wait([
-          context.read<AuthController>().initialize(),
-          context.read<ClassesController>().fetchClasses(),
-          context.read<TestSeriesController>().fetchTestSeries(),
-          Future.delayed(const Duration(milliseconds: 350)),
-        ]);
-      },
-      child: SingleChildScrollView(
+      onRefresh: () => Future.wait([
+        context.read<AuthController>().initialize(),
+        context.read<ClassesController>().fetchClasses(),
+        context.read<TestSeriesController>().fetchTestSeries(),
+      ]),
+      child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(
-          AppSpace.md,
-          AppSpace.sm,
-          AppSpace.md,
-          AppSpace.md,
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // 1. Compact Executive Student Hero Card
-                ProfileHeroCard(
-                  userName: userName,
-                  userEmail: userEmail,
-                  studentId: studentId,
-                  userCourse: userCourse,
-                  userClass: userClass,
-                  isVerified: isVerified,
-                  enrolledCount: enrolledCount,
-                  testsCount: testsCount,
-                  profileCompletion: profileCompletion,
-                  onEditProfile: () => _showEditProfileDialog(
-                    context,
-                    context.read<AuthController>(),
-                  ),
-                ),
-
-                const SizedBox(height: AppSpace.sm),
-
-                // 2. Quick Access: Student ID & Fee Receipts
-                IdAndReceiptsTab(
-                  onShowIdCard: () => _showStudentIdCard(
-                    context,
-                    studentName: userName,
-                    studentId: studentId,
-                    course: userCourse,
-                    className: userClass,
-                    phone: userPhone,
-                  ),
-                  onShowReceipts: () => _showReceiptsModal(context),
-                ),
-
-                const SizedBox(height: AppSpace.sm),
-
-                // 3. Personal Details, Preferences & Account Actions
-                AccountAndHelpTab(
-                  userPhone: userPhone,
-                  userEmail: userEmail,
-                  userDob: userDob,
-                  userGender: userGender,
-                  userAddress: userAddress,
-                  joinDate: joinDate,
-                  selectedQuality: _selectedQuality,
-                  notificationsEnabled: _notificationsEnabled,
-                  testRemindersEnabled: _testRemindersEnabled,
-                  onEditProfile: () => _showEditProfileDialog(
-                    context,
-                    context.read<AuthController>(),
-                  ),
-                  onNotificationsChanged: (val) {
-                    setState(() => _notificationsEnabled = val);
-                  },
-                  onTestRemindersChanged: (val) {
-                    setState(() => _testRemindersEnabled = val);
-                  },
-                  onShowQualityPicker: () => _showQualityPicker(context),
-                  onChangePassword: () => _showChangePasswordDialog(context),
-                  onSignOut: () => _showLogoutConfirmation(context),
-                ),
-
-                const SizedBox(height: AppSpace.lg),
-
-                Center(
-                  child: Text(
-                    'Roots Classes App v2.4.0 • Made with ❤️ in Punjab',
-                    style: context.caption,
-                  ),
-                ),
-
-                const SizedBox(height: AppSpace.md),
-              ],
-            ),
+        padding: const EdgeInsets.all(AppSpace.lg),
+        children: [
+          ProfileHeroCard(
+            userName: name,
+            userEmail: _orNull(user?.email),
+            photoUrl: user?.avatarUrl,
+            userCourse: course,
+            userClass: className,
+            enrolledCount: enrolled,
+            testsCount: tests,
+            profileCompletion: user == null ? null : _completionFor(user),
+            onEditProfile: edit,
           ),
-        ),
-      ),
-    );
-  }
-
-  void _showEditProfileDialog(BuildContext context, AuthController auth) {
-    final user = auth.currentUser;
-    AppNavigator.push(context, EditProfileScreen(user: user));
-  }
-
-  void _showStudentIdCard(
-    BuildContext context, {
-    required String studentName,
-    String? studentId,
-    String? course,
-    String? className,
-    String? phone,
-  }) {
-    AppNavigator.push(
-      context,
-      StudentIdCardScreen(
-        studentName: studentName,
-        studentId: studentId,
-        course: course,
-        className: className,
-        phone: phone,
-      ),
-    );
-  }
-
-  void _showReceiptsModal(BuildContext context) {
-    AppNavigator.push(context, const FeeReceiptsScreen());
-  }
-
-  void _showQualityPicker(BuildContext context) async {
-    final result = await AppNavigator.push<String>(
-      context,
-      VideoQualityScreen(currentQuality: _selectedQuality),
-    );
-    if (!mounted) return;
-    if (result != null) {
-      setState(() => _selectedQuality = result);
-    }
-  }
-
-  void _showChangePasswordDialog(BuildContext context) {
-    AppNavigator.push(context, const ChangePasswordScreen());
-  }
-
-  void _showLogoutConfirmation(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.xlAll),
-        title: Text(
-          AppStrings.logoutConfirmTitle,
-          style: context.title.copyWith(fontWeight: FontWeight.bold),
-        ),
-        content: Text(AppStrings.logoutConfirmMessage, style: context.body),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error, foregroundColor: Colors.white),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              final auth = context.read<AuthController>();
-              await auth.logout();
-              if (context.mounted) {
-                Navigator.pushAndRemoveUntil(
+          const _Heading('Account'),
+          MenuCard(
+            rows: [
+              MenuRow(
+                icon: Icons.person_rounded,
+                color: AppColors.primary,
+                title: 'Edit profile',
+                onTap: edit,
+              ),
+              MenuRow(
+                icon: Icons.badge_rounded,
+                color: const Color(0xFF059669),
+                title: 'Student ID card',
+                onTap: () => AppNavigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  (route) => false,
-                );
-              }
-            },
-            child: const Text('Sign Out'),
+                  StudentIdCardScreen(
+                    studentName: name,
+                    studentId: _orNull(user?.id),
+                    course: course,
+                    className: className,
+                    phone: _orNull(user?.phone),
+                  ),
+                ),
+              ),
+              MenuRow(
+                icon: Icons.receipt_long_rounded,
+                color: const Color(0xFFD97706),
+                title: 'Fee receipts',
+                onTap: () =>
+                    AppNavigator.push(context, const FeeReceiptsScreen()),
+              ),
+              MenuRow(
+                icon: Icons.lock_rounded,
+                color: const Color(0xFF7C3AED),
+                title: 'Change password',
+                // By emailed OTP: the server has no route that takes the old
+                // password.
+                onTap: () =>
+                    AppNavigator.push(context, const ForgotPasswordScreen()),
+              ),
+            ],
+          ),
+          const _Heading('Contact us'),
+          const ContactCard(),
+          const _Heading('More'),
+          MenuCard(
+            rows: [
+              MenuRow(
+                icon: Icons.location_on_rounded,
+                color: AppColors.error,
+                title: 'Ludhiana centre',
+                onTap: () =>
+                    AppNavigator.push(context, const OfflineCenterScreen()),
+              ),
+              MenuRow(
+                icon: Icons.help_rounded,
+                color: const Color(0xFF0891B2),
+                title: 'Help & FAQs',
+                onTap: () => AppNavigator.push(context, const FaqScreen()),
+              ),
+              MenuRow(
+                icon: Icons.description_rounded,
+                color: const Color(0xFF64748B),
+                title: 'Terms of service',
+                onTap: () =>
+                    AppNavigator.push(context, const TermsConditionsScreen()),
+              ),
+              MenuRow(
+                icon: Icons.shield_rounded,
+                color: const Color(0xFF64748B),
+                title: 'Privacy policy',
+                onTap: () =>
+                    AppNavigator.push(context, const PrivacyPolicyScreen()),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpace.lg),
+          OutlinedButton.icon(
+            onPressed: () => _confirmSignOut(context),
+            style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.error,
+              backgroundColor: context.palette.card,
+            ),
+            icon: const Icon(Icons.logout_rounded, size: 18),
+            label: const Text('Sign out'),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          TextButton(
+            onPressed: () =>
+                AppNavigator.push(context, const DeleteAccountScreen()),
+            style: TextButton.styleFrom(
+              foregroundColor: context.palette.textSecondary,
+            ),
+            child: const Text('Delete account'),
           ),
         ],
       ),
     );
   }
+
+  void _confirmSignOut(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text(AppStrings.logoutConfirmMessage),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await context.read<AuthController>().logout();
+              if (context.mounted) {
+                AppNavigator.pushAndRemoveUntil(context, const LoginScreen());
+              }
+            },
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Heading extends StatelessWidget {
+  final String text;
+
+  const _Heading(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.xs,
+          AppSpace.lg,
+          0,
+          6,
+        ),
+        child: Text(
+          text,
+          style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+        ),
+      );
 }

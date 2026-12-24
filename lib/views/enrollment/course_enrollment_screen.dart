@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_features.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
 import '../widgets/app_card.dart';
@@ -9,7 +10,6 @@ import '../../models/class_model.dart';
 import '../../models/test_series_model.dart';
 import '../../controllers/classes_controller.dart';
 import '../../controllers/test_series_controller.dart';
-import '../../controllers/home_controller.dart';
 import '../../controllers/auth_controller.dart';
 import '../../models/payment_order_model.dart';
 import '../../services/payment_service.dart';
@@ -59,6 +59,12 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
   String get _title => widget.classItem?.title ?? widget.testSeriesItem?.title ?? 'Program';
   double get _rawPrice => widget.classItem?.price ?? widget.testSeriesItem?.price ?? 0.0;
   double get _finalPrice => (_rawPrice - _discountAmount).clamp(0.0, double.infinity);
+  bool get _isFree => _rawPrice == 0;
+
+  /// Prices, coupons and payment methods appear only for a paid item in a
+  /// release that sells inside the app. A free course has nothing to pay.
+  bool get _showPayment => !_isFree && AppFeatures.paidContentEnabled;
+
   String get _category => widget.classItem?.category ?? widget.testSeriesItem?.category ?? 'General';
   String get _validity => widget.classItem?.validity ?? '1 Year Full Access';
 
@@ -144,6 +150,11 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
   }
 
   Future<void> _handlePayment() async {
+    if (!_isFree && !_showPayment) {
+      _failCheckout('This is not available in the app.');
+      return;
+    }
+
     // 1. Genuinely free item (the course itself costs nothing).
     // A discount can no longer open this path - a 100% coupon still has to be
     // confirmed by the server through the normal order flow.
@@ -152,27 +163,29 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
       try {
         final classesController = context.read<ClassesController>();
         final testSeriesController = context.read<TestSeriesController>();
-        final homeController = context.read<HomeController>();
 
         if (widget.classItem != null) {
-          await classesController.enrollClass(widget.classItem!.id);
+          final problem =
+              await classesController.enrollFree(widget.classItem!.id);
+          if (problem != null) {
+            _failCheckout(problem);
+            return;
+          }
         } else if (widget.testSeriesItem != null) {
           await testSeriesController.unlockTestSeries(widget.testSeriesItem!.id);
         }
-        homeController.fetchHomeData();
 
         if (mounted) {
           setState(() {
             _isProcessing = false;
             _isSuccess = true;
-            _transactionId = 'FREE_SCHOLARSHIP_${DateTime.now().millisecondsSinceEpoch}';
           });
         }
       } catch (e) {
         if (mounted) {
           setState(() => _isProcessing = false);
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Enrollment failed: $e'), backgroundColor: AppColors.error),
+            const SnackBar(content: Text('Could not enroll you right now. Please try again.'), backgroundColor: AppColors.error),
           );
         }
       }
@@ -313,11 +326,6 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
         testSeriesController = context.read<TestSeriesController>();
       } catch (_) {}
 
-      HomeController? homeController;
-      try {
-        homeController = context.read<HomeController>();
-      } catch (_) {}
-
       final paymentId = response.paymentId ?? '';
       final orderId = response.orderId ?? _currentOrderId ?? '';
       final signature = response.signature ?? '';
@@ -348,13 +356,10 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
 
       // 2. Unlock batch or test series
       if (widget.classItem != null && classesController != null) {
-        await classesController.enrollClass(widget.classItem!.id);
+        await classesController.unlockPaid(widget.classItem!.id);
       } else if (widget.testSeriesItem != null && testSeriesController != null) {
         await testSeriesController.unlockTestSeries(widget.testSeriesItem!.id);
       }
-
-      // 3. Refresh home data
-      homeController?.fetchHomeData();
 
       if (mounted) {
         setState(() {
@@ -409,7 +414,9 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _isSuccess ? 'Enrollment Confirmed' : 'Checkout & Enrollment',
+          _isSuccess
+              ? 'Enrollment Confirmed'
+              : (_showPayment ? 'Checkout & Enrollment' : 'Enrollment'),
         ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
@@ -493,11 +500,12 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
                 const SizedBox(height: AppSpace.lg),
                 Row(
                   children: [
-                    _buildFeatureChip(Icons.video_camera_front_rounded, 'Live Lectures'),
-                    const SizedBox(width: AppSpace.sm),
-                    _buildFeatureChip(Icons.description_rounded, 'Notes & DPPs'),
-                    const SizedBox(width: AppSpace.sm),
-                    _buildFeatureChip(Icons.quiz_rounded, 'Test Series'),
+                    if (widget.classItem != null) ...[
+                      _buildFeatureChip(Icons.play_circle_outline_rounded, 'Video Lectures'),
+                      const SizedBox(width: AppSpace.sm),
+                      _buildFeatureChip(Icons.description_rounded, 'Notes'),
+                    ] else
+                      _buildFeatureChip(Icons.quiz_rounded, 'Practice Test'),
                   ],
                 ),
               ],
@@ -505,6 +513,7 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
           ),
           const SizedBox(height: AppSpace.xl),
 
+          if (_showPayment) ...[
           // Coupon Code Section
           Text(
             'Have a Scholarship or Promo Code?',
@@ -588,19 +597,20 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
             ),
           ),
           const SizedBox(height: AppSpace.xl),
+          ],
 
           // Pay / Enroll Button
           SizedBox(
             width: double.infinity,
-            height: 54,
+            height: AppSizes.button,
             child: ElevatedButton(
               onPressed: _isProcessing ? null : _handlePayment,
               child: _isProcessing
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
                   : Text(
-                      _finalPrice == 0 ? 'Activate Free Enrollment' : 'Proceed to Pay ₹${_finalPrice.toInt()}',
+                      _finalPrice == 0 ? 'Enroll for Free' : 'Proceed to Pay ₹${_finalPrice.toInt()}',
                       style: context.label.copyWith(
-                        fontSize: 16,
+                        fontSize: 14,
                         color: Colors.white,
                         fontWeight: FontWeight.w700,
                       ).tabular,
@@ -629,7 +639,7 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
               child: const Icon(
                 Icons.check_circle_rounded,
                 color: AppColors.success,
-                size: 72,
+                size: 52,
               ),
             ),
             const SizedBox(height: AppSpace.xl),
@@ -641,6 +651,7 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
               style: context.bodyMuted,
             ),
             const SizedBox(height: AppSpace.xl),
+            if (!_isFree) ...[
             AppCard(
               color: context.palette.inputFill,
               child: Column(
@@ -656,6 +667,7 @@ class _CourseEnrollmentScreenState extends State<CourseEnrollmentScreen> {
               ),
             ),
             const SizedBox(height: AppSpace.xl),
+            ],
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(

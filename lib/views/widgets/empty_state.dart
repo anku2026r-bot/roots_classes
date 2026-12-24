@@ -12,6 +12,7 @@ class EmptyState extends StatelessWidget {
   final String? message;
   final String? actionLabel;
   final VoidCallback? onAction;
+  final IconData actionIcon;
 
   /// Tints the icon with the error colour, for a failure rather than an
   /// ordinary empty list.
@@ -24,6 +25,7 @@ class EmptyState extends StatelessWidget {
     this.message,
     this.actionLabel,
     this.onAction,
+    this.actionIcon = Icons.refresh_rounded,
     this.isError = false,
   });
 
@@ -45,17 +47,17 @@ class EmptyState extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(AppSpace.md),
+                padding: const EdgeInsets.all(AppSpace.lg),
                 decoration: BoxDecoration(
                   color: tone.withValues(alpha: context.isDark ? 0.18 : 0.08),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 28, color: tone),
+                child: Icon(icon, size: 26, color: tone),
               ),
               const SizedBox(height: AppSpace.md),
               Text(
                 title,
-                style: context.label.copyWith(fontWeight: FontWeight.w700),
+                style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
                 textAlign: TextAlign.center,
               ),
               if (message != null) ...[
@@ -63,6 +65,8 @@ class EmptyState extends StatelessWidget {
                 Text(
                   message!,
                   style: context.caption.copyWith(
+                    fontSize: 12.5,
+                    height: 1.45,
                     color: context.palette.textSecondary,
                   ),
                   textAlign: TextAlign.center,
@@ -73,10 +77,10 @@ class EmptyState extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: onAction,
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 34),
+                    minimumSize: const Size(0, 36),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
+                  icon: Icon(actionIcon, size: 16),
                   label: Text(actionLabel!),
                 ),
               ],

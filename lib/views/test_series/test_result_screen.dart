@@ -3,448 +3,357 @@ import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../models/test_attempt_model.dart';
 import '../widgets/app_card.dart';
-import '../widgets/stat_tile.dart';
 
 class TestResultScreen extends StatelessWidget {
   final TestResultModel result;
 
   const TestResultScreen({super.key, required this.result});
 
-  String _formatDuration(int seconds) {
-    final int m = seconds ~/ 60;
-    final int s = seconds % 60;
-    return '${m}m ${s}s';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final questions = result.questionsAnalysis;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Performance Scorecard',
-          style: context.subtitle.copyWith(fontWeight: FontWeight.bold),
-        ),
-        elevation: 0,
-      ),
-      // A sliver list, not a scroll view wrapping a shrink-wrapped list.
-      //
-      // The analysis list is one card per question, and a shrink-wrapped list
-      // builds every one of them the moment the scorecard opens - a hundred
-      // cards, each with its own options and explanation box, for a full paper.
-      // As slivers only the cards near the viewport are built. The padding and
-      // the gaps are the same values as before: 16 around the page and 12
-      // between the section title and the first card.
+      appBar: AppBar(title: const Text('Test result')),
+      // Slivers, so a hundred-question paper builds only the cards on screen.
       body: CustomScrollView(
-        // Keep roughly one card's worth built either side of the viewport.
-        cacheExtent: 600,
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.pageGutter,
-              AppSpace.pageGutter,
-              AppSpace.pageGutter,
-              AppSpace.md,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: _buildSummarySection(context),
-            ),
+            padding: const EdgeInsets.all(AppSpace.lg),
+            sliver: SliverToBoxAdapter(child: _Summary(result: result)),
           ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(
-              AppSpace.pageGutter,
+              AppSpace.lg,
               0,
-              AppSpace.pageGutter,
-              AppSpace.pageGutter,
+              AppSpace.lg,
+              AppSpace.xl,
             ),
             sliver: SliverList.separated(
-              itemCount: result.questionsAnalysis.length,
+              itemCount: questions.length,
               separatorBuilder: (_, _) => const SizedBox(height: AppSpace.md),
-              itemBuilder: (context, index) {
-                final qa = result.questionsAnalysis[index];
-                return _buildQuestionAnalysisCard(context, qa);
-              },
+              itemBuilder: (_, i) => _QuestionCard(qa: questions[i]),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  /// Everything above the per-question list: the scorecard, the three counters
-  /// and the section title.
-  Widget _buildSummarySection(BuildContext context) {
+/// "4", or "-0.25": marks as they are, never rounded away.
+String _marks(double v) =>
+    v == v.roundToDouble() ? '${v.toInt()}' : '${double.parse(v.toStringAsFixed(2))}';
+
+class _Summary extends StatelessWidget {
+  final TestResultModel result;
+
+  const _Summary({required this.result});
+
+  static String _duration(int seconds) {
+    final h = seconds ~/ 3600, m = seconds % 3600 ~/ 60, s = seconds % 60;
+    if (h > 0) return '${h}h ${m}m';
+    return m > 0 ? '${m}m ${s}s' : '${s}s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = result.maxMarks > 0
+        ? (result.totalScore / result.maxMarks).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+    final muted = context.palette.textSecondary;
+
+    // Rank and percentile need every other student's score, so they appear
+    // only when the server sends them. An older attempt has no time recorded.
+    final extras = [
+      if (result.hasBreakdown)
+        (
+          'Accuracy',
+          '${(100 * result.correctCount / (result.correctCount + result.incorrectCount)).round()}%',
+        ),
+      if (result.timeTakenSeconds > 0)
+        ('Time taken', _duration(result.timeTakenSeconds)),
+      if (result.rank > 0) ('Rank', '#${result.rank}'),
+      if (result.rank > 0) ('Percentile', '${_marks(result.percentile)}%'),
+    ];
+
+    final counts = [
+      if (result.hasBreakdown) ...[
+        ('Correct', result.correctCount, AppColors.success),
+        ('Wrong', result.incorrectCount, AppColors.error),
+      ] else
+        ('Answered', result.attemptedCount, AppColors.success),
+      ('Skipped', result.unattemptedCount, muted),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Score Summary Card
-        Container(
-          padding: const EdgeInsets.all(AppSpace.xl),
-          decoration: BoxDecoration(
-            gradient: AppColors.primaryGradient,
-            borderRadius: AppRadii.xlAll,
-            boxShadow: AppShadows.glow(AppColors.primary),
-          ),
+        AppCard(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          radius: AppRadii.lg,
           child: Column(
             children: [
               Text(
                 result.testTitle,
                 textAlign: TextAlign.center,
-                style: context.subtitle.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
+                style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: AppSpace.md),
-
-              // Big Score
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    '${result.totalScore.toInt()}',
-                    style: context.display
-                        .copyWith(
-                          fontSize: 48,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                        )
-                        .tabular,
-                  ),
-                  Text(
-                    ' / ${result.maxMarks}',
-                    style: context.title
-                        .copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white70,
-                        )
-                        .tabular,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpace.lg),
-
-              // Score metrics badges.
-              //
-              // Accuracy and time taken are worked out from this one attempt,
-              // so the phone can show them. Rank and percentile cannot be:
-              // they need every other student's score. When the server did not
-              // send a rank the whole rank / percentile block is left out,
-              // rather than printing "#0" and "0%" under the words
-              // "All India Rank".
-              //
-              // TODO(backend): /result/submit_test must return a real `rank`,
-              // `percentile` and `totalParticipants` computed across all
-              // submissions for this test. Until it does, this block never
-              // appears, and no "Rank N of M" line can be shown.
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Expanded(
-                    child: _buildSummaryMetric(
-                        context, 'Accuracy', '${result.accuracyPercentage}%'),
-                  ),
-                  if (result.rank > 0) ...[
-                    Expanded(
-                      child: _buildSummaryMetric(
-                          context, 'All India Rank', '#${result.rank}'),
-                    ),
-                    Expanded(
-                      child: _buildSummaryMetric(
-                          context, 'Percentile', '${result.percentile}%'),
-                    ),
-                  ],
-                  Expanded(
-                    child: _buildSummaryMetric(context, 'Time Taken',
-                        _formatDuration(result.timeTakenSeconds)),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpace.xl),
-
-        // Breakdown counters row
-        Row(
-          children: [
-            Expanded(
-              child: _buildCountCard(
-                context,
-                'Correct',
-                '${result.correctCount}',
-                AppColors.success,
-                Icons.check_circle_rounded,
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: _buildCountCard(
-                context,
-                'Incorrect',
-                '${result.incorrectCount}',
-                AppColors.error,
-                Icons.cancel_rounded,
-              ),
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: _buildCountCard(
-                context,
-                'Unattempted',
-                '${result.unattemptedCount}',
-                context.palette.textSecondary,
-                Icons.help_rounded,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpace.xl),
-
-        // Question-by-Question Section. No heading over an empty list - say
-        // plainly that the breakdown did not come back.
-        if (result.questionsAnalysis.isNotEmpty)
-          Text(
-            'Detailed Question Analysis & Explanations',
-            style: context.subtitle,
-          )
-        else
-          Text(
-            'A question-by-question breakdown was not available for this attempt.',
-            style: context.bodyMuted,
-          ),
-      ],
-    );
-  }
-
-  Widget _buildSummaryMetric(BuildContext context, String title, String value) {
-    return Column(
-      children: [
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: context.body
-              .copyWith(fontWeight: FontWeight.bold, color: Colors.white)
-              .tabular,
-        ),
-        const SizedBox(height: AppSpace.xxs),
-        Text(
-          title,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: context.caption.copyWith(color: Colors.white70),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildCountCard(
-    BuildContext context,
-    String label,
-    String count,
-    Color color,
-    IconData icon,
-  ) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: AppSpace.md,
-        horizontal: AppSpace.sm,
-      ),
-      decoration: BoxDecoration(
-        color: context.palette.card,
-        borderRadius: AppRadii.lgAll,
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-        boxShadow: AppShadows.card(context.isDark),
-      ),
-      child: StatTile(
-        value: count,
-        label: label,
-        icon: icon,
-        tone: color,
-      ),
-    );
-  }
-
-  Widget _buildQuestionAnalysisCard(
-    BuildContext context,
-    QuestionAnalysisModel qa,
-  ) {
-    // The server did not say which option is correct, so this question cannot
-    // be marked at all. The scoring engine already counts it as unattempted;
-    // here it must not be shown as wrong, and option A must not be dressed up
-    // as the right answer.
-    final bool isScorable = qa.correctOptionIndex >= 0;
-
-    Color statusColor;
-    String statusLabel;
-
-    if (!isScorable) {
-      statusColor = context.palette.textSecondary;
-      statusLabel = 'Not scored';
-    } else if (!qa.isAttempted) {
-      statusColor = context.palette.textSecondary;
-      statusLabel = 'Unattempted (0 Marks)';
-    } else if (qa.isCorrect) {
-      statusColor = AppColors.success;
-      statusLabel = 'Correct (+${qa.marksAwarded.toInt()} Marks)';
-    } else {
-      statusColor = AppColors.error;
-      statusLabel = 'Incorrect (${qa.marksAwarded.toInt()} Marks)';
-    }
-
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Q${qa.questionNumber} • ${qa.section}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.label.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(width: AppSpace.sm),
-              AppBadge(label: statusLabel, color: statusColor),
-            ],
-          ),
-          const SizedBox(height: AppSpace.sm),
-
-          // Question Text - nothing when the server did not send it.
-          if (qa.questionText.trim().isNotEmpty)
-            Text(
-              qa.questionText,
-              style: context.label.copyWith(
-                fontWeight: FontWeight.w400,
-                height: 1.4,
-              ),
-            ),
-          const SizedBox(height: AppSpace.md),
-
-          // Options summary
-          Column(
-            children: List.generate(qa.optionTexts.length, (optIdx) {
-              final isSelected = qa.selectedOptionIndex == optIdx;
-              // Never true on an unscorable question, so no option is painted
-              // green and no option is painted red.
-              final isCorrectOption =
-                  isScorable && qa.correctOptionIndex == optIdx;
-
-              Color? optBg;
-              Color optBorder = context.palette.border;
-
-              if (isCorrectOption) {
-                optBg = AppColors.successLight;
-                optBorder = AppColors.success;
-              } else if (isSelected && !isScorable) {
-                // The student's own choice, marked neither right nor wrong.
-                optBg = context.palette.primarySoft;
-                optBorder = context.colors.primary;
-              } else if (isSelected && !qa.isCorrect) {
-                optBg = AppColors.errorLight;
-                optBorder = AppColors.error;
-              }
-
-              return Container(
-                margin: const EdgeInsets.only(bottom: AppSpace.xs),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.md,
-                  vertical: AppSpace.sm,
-                ),
-                decoration: BoxDecoration(
-                  color: optBg,
-                  borderRadius: AppRadii.smAll,
-                  border: Border.all(color: optBorder),
-                ),
-                child: Row(
+              SizedBox.square(
+                dimension: 108,
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Text(
-                      String.fromCharCode(65 + optIdx),
-                      style: context.caption
-                          .copyWith(fontWeight: FontWeight.bold),
+                    CircularProgressIndicator(
+                      value: fraction,
+                      strokeWidth: 8,
+                      strokeCap: StrokeCap.round,
                     ),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      child: Text(
-                        qa.optionTexts[optIdx],
-                        style:
-                            context.label.copyWith(fontWeight: FontWeight.w400),
-                      ),
-                    ),
-                    if (isCorrectOption)
-                      const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 16)
-                    else if (isSelected && !isScorable)
-                      Icon(Icons.radio_button_checked_rounded,
-                          color: context.colors.primary, size: 16)
-                    else if (isSelected && !qa.isCorrect)
-                      const Icon(Icons.cancel_rounded, color: AppColors.error, size: 16),
-                  ],
-                ),
-              );
-            }),
-          ),
-
-          // One plain line saying why this question has no result.
-          if (!isScorable) ...[
-            const SizedBox(height: AppSpace.xs),
-            Text(
-              'The correct answer was not available, so this question could not be marked.',
-              style: context.caption.copyWith(
-                color: context.palette.textSecondary,
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpace.sm),
-
-          // Explanation box - only when there is an explanation to put in it,
-          // rather than a heading over a blank panel.
-          if (qa.explanation.trim().isNotEmpty)
-            Container(
-            padding: const EdgeInsets.all(AppSpace.md),
-            decoration: BoxDecoration(
-              color: context.isDark
-                  ? Colors.white10
-                  : const Color(0xFFFFFBEB),
-              borderRadius: AppRadii.smAll,
-              border: Border.all(color: const Color(0xFFFDE68A)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.lightbulb_outline_rounded,
-                        size: 16, color: Colors.amber.shade800),
-                    const SizedBox(width: AppSpace.xs),
-                    Expanded(
-                      child: Text(
-                        'Explanation & Concept Solution:',
-                        style: context.caption.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: Colors.amber.shade900,
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpace.lg),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _marks(result.totalScore),
+                                style: context.display
+                                    .copyWith(fontSize: 24)
+                                    .tabular,
+                              ),
+                              Text(
+                                'out of ${result.maxMarks}',
+                                style: context.caption.tabular,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: AppSpace.xs),
-                Text(
-                  qa.explanation,
-                  style: context.caption.copyWith(
-                    color: context.palette.textPrimary,
-                    height: 1.4,
-                  ),
+              ),
+              if (extras.isNotEmpty) ...[
+                const SizedBox(height: AppSpace.md),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: AppSpace.xxl,
+                  runSpacing: AppSpace.md,
+                  children: [
+                    for (final (label, value) in extras)
+                      Column(
+                        children: [
+                          Text(
+                            value,
+                            style: context.subtitle
+                                .copyWith(fontWeight: FontWeight.w700)
+                                .tabular,
+                          ),
+                          Text(label, style: context.caption),
+                        ],
+                      ),
+                  ],
                 ),
               ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpace.md),
+        Row(
+          children: [
+            for (final (i, (label, count, color)) in counts.indexed) ...[
+              if (i > 0) const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: AppCard(
+                  radius: AppRadii.lg,
+                  padding: const EdgeInsets.symmetric(vertical: AppSpace.md),
+                  child: Column(
+                    children: [
+                      Text(
+                        '$count',
+                        style: context.title
+                            .copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: context.readable(color),
+                            )
+                            .tabular,
+                      ),
+                      Text(label, style: context.caption),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: AppSpace.xl),
+        if (result.questionsAnalysis.isNotEmpty)
+          Text(
+            'Answers and explanations',
+            style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+          )
+        else
+          Text(
+            'Question-wise answers are not available for this attempt.',
+            textAlign: TextAlign.center,
+            style: context.bodyMuted.copyWith(fontSize: 14),
+          ),
+      ],
+    );
+  }
+}
+
+class _QuestionCard extends StatelessWidget {
+  final QuestionAnalysisModel qa;
+
+  const _QuestionCard({required this.qa});
+
+  @override
+  Widget build(BuildContext context) {
+    // Without the right option the question cannot be marked, so it is shown
+    // as neither right nor wrong.
+    final isScorable = qa.correctOptionIndex >= 0;
+    final muted = context.palette.textSecondary;
+
+    final (String status, Color tone) = !isScorable
+        ? ('Not marked', muted)
+        : !qa.isAttempted
+            ? ('Skipped', muted)
+            : qa.isCorrect
+                ? ('Correct  +${_marks(qa.marksAwarded)}', AppColors.success)
+                : ('Wrong  ${_marks(qa.marksAwarded)}', AppColors.error);
+
+    return AppCard(
+      padding: const EdgeInsets.all(AppSpace.lg),
+      radius: AppRadii.lg,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Q${qa.questionNumber}  •  ${qa.section}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.caption.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: AppSpace.sm),
+              AppBadge(label: status, color: tone),
+            ],
+          ),
+          if (qa.questionText.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(
+              qa.questionText,
+              style: context.body.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+          const SizedBox(height: AppSpace.md),
+          for (final (i, text) in qa.optionTexts.indexed)
+            _Option(
+              letter: String.fromCharCode(65 + i),
+              text: text,
+              isRight: isScorable && qa.correctOptionIndex == i,
+              isChosen: qa.selectedOptionIndex == i,
+              isScorable: isScorable,
+            ),
+          if (!isScorable)
+            Text(
+              'The correct answer was not available, so this question could '
+              'not be marked.',
+              style: context.caption,
+            ),
+          if (qa.explanation.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpace.sm),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpace.md),
+              decoration: BoxDecoration(
+                color: context.palette.inputFill,
+                borderRadius: AppRadii.smAll,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Explanation',
+                    style: context.caption.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: context.palette.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    qa.explanation,
+                    style: context.label.copyWith(
+                      fontWeight: FontWeight.w400,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Option extends StatelessWidget {
+  final String letter;
+  final String text;
+  final bool isRight;
+  final bool isChosen;
+  final bool isScorable;
+
+  const _Option({
+    required this.letter,
+    required this.text,
+    required this.isRight,
+    required this.isChosen,
+    required this.isScorable,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color, IconData)? mark = isRight
+        ? (AppColors.success, Icons.check_circle_rounded)
+        : isChosen && isScorable
+            ? (AppColors.error, Icons.cancel_rounded)
+            : isChosen
+                ? (context.colors.primary, Icons.radio_button_checked_rounded)
+                : null;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: const EdgeInsets.all(AppSpace.md),
+      decoration: BoxDecoration(
+        color: mark?.$1.withValues(alpha: context.isDark ? 0.2 : 0.08),
+        borderRadius: AppRadii.smAll,
+        border: Border.all(color: mark?.$1 ?? context.palette.border),
+      ),
+      child: Row(
+        children: [
+          Text(
+            letter,
+            style: context.label.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Text(
+              text,
+              style: context.label.copyWith(fontWeight: FontWeight.w400),
             ),
           ),
+          if (mark != null) Icon(mark.$2, color: context.readable(mark.$1), size: 18),
         ],
       ),
     );

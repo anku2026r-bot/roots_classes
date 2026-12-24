@@ -1,4 +1,4 @@
-import 'dart:async';
+import 'dart:async' as async;
 import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
@@ -97,7 +97,7 @@ class ApiClient {
       } on SocketException catch (e) {
         lastError = e;
         AppLogger.logHttpError(method: 'GET', uri: uri, error: e);
-      } on TimeoutException catch (e) {
+      } on async.TimeoutException catch (e) {
         lastError = e;
         AppLogger.logHttpError(method: 'GET', uri: uri, error: e);
       } on http.ClientException catch (e) {
@@ -109,10 +109,10 @@ class ApiClient {
       }
     }
 
-    if (lastError is TimeoutException) {
+    if (lastError is async.TimeoutException) {
       throw TimeoutException();
     }
-    throw NetworkException('Unable to reach backend server at ${ApiConstants.baseUrl}.');
+    throw NetworkException();
   }
 
   /// Sends a POST request
@@ -178,7 +178,7 @@ class ApiClient {
       } on SocketException catch (e) {
         lastError = e;
         AppLogger.logHttpError(method: 'POST', uri: uri, error: e);
-      } on TimeoutException catch (e) {
+      } on async.TimeoutException catch (e) {
         lastError = e;
         AppLogger.logHttpError(method: 'POST', uri: uri, error: e);
       } on http.ClientException catch (e) {
@@ -190,10 +190,41 @@ class ApiClient {
       }
     }
 
-    if (lastError is TimeoutException) {
+    if (lastError is async.TimeoutException) {
       throw TimeoutException();
     }
-    throw NetworkException('Unable to reach backend server at ${ApiConstants.baseUrl}.');
+    throw NetworkException();
+  }
+
+  /// Sends a DELETE request
+  Future<dynamic> delete(String endpoint) async {
+    final uri = Uri.parse('${ApiConstants.baseUrl}$endpoint');
+    final headers = _buildHeaders();
+    final stopwatch = Stopwatch()..start();
+    AppLogger.logRequest(method: 'DELETE', uri: uri, headers: headers);
+
+    try {
+      final response = await _client
+          .delete(uri, headers: headers)
+          .timeout(ApiConstants.receiveTimeout);
+      AppLogger.logResponse(
+        method: 'DELETE',
+        uri: uri,
+        statusCode: response.statusCode,
+        duration: stopwatch.elapsed,
+        body: response.body,
+      );
+      return _handleResponse(response);
+    } on SocketException catch (e) {
+      AppLogger.logHttpError(method: 'DELETE', uri: uri, error: e);
+      throw NetworkException();
+    } on async.TimeoutException catch (e) {
+      AppLogger.logHttpError(method: 'DELETE', uri: uri, error: e);
+      throw TimeoutException();
+    } on http.ClientException catch (e) {
+      AppLogger.logHttpError(method: 'DELETE', uri: uri, error: e);
+      throw NetworkException();
+    }
   }
 
   dynamic _handleResponse(http.Response response) {

@@ -59,8 +59,8 @@ class AuthController extends ChangeNotifier {
       _rememberedEmail = _sessionService.getRememberedEmail() ?? '';
 
       if (_sessionService.hasActiveSession()) {
-        final user = await _authService.getCurrentUser();
-        _currentUser = user;
+        _currentUser = await _authService.getCurrentUser();
+        if (_currentUser != null) unawaited(_loadFullProfile());
       }
 
       // Do not auto-force user on boot so Login page opens first
@@ -70,6 +70,18 @@ class AuthController extends ChangeNotifier {
       _isCheckingSession = false;
       notifyListeners();
     }
+  }
+
+  /// The sign-in reply carries only a name and email (and a class of "11th" for
+  /// anyone who never gave one), so the real details are read separately.
+  Future<void> _loadFullProfile() async {
+    final id = _currentUser?.id;
+    if (id == null || id.isEmpty) return;
+    final user = await _authService.getStudentProfile(id);
+    // The student may have signed out while this was loading.
+    if (user == null || _currentUser?.id != id) return;
+    _currentUser = user;
+    notifyListeners();
   }
 
   // setAnyUser() used to live here. It built a logged-in, "verified" user
@@ -102,6 +114,7 @@ class AuthController extends ChangeNotifier {
       if (result.isSuccess && result.user != null) {
         _currentUser = result.user;
         _successMessage = result.message;
+        await _loadFullProfile();
         _setLoading(false);
         return true;
       } else {
@@ -110,7 +123,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'A network or system error occurred: $e';
+      _errorMessage = 'A network or system error occurred. Please try again.';
       _setLoading(false);
       return false;
     }
@@ -157,7 +170,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'An error occurred during account creation: $e';
+      _errorMessage = 'An error occurred during account creation. Please try again.';
       _setLoading(false);
       return false;
     }
@@ -189,7 +202,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'Network error while requesting OTP: $e';
+      _errorMessage = 'Network error while requesting OTP. Please try again.';
       _setLoading(false);
       return false;
     }
@@ -213,7 +226,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'Error verifying OTP: $e';
+      _errorMessage = 'Error verifying OTP. Please try again.';
       _setLoading(false);
       return false;
     }
@@ -245,7 +258,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'Error resetting password: $e';
+      _errorMessage = 'Error resetting password. Please try again.';
       _setLoading(false);
       return false;
     }
@@ -285,7 +298,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'Verification failed: $e';
+      _errorMessage = 'Verification failed. Please try again.';
       _setLoading(false);
       return false;
     }
@@ -320,7 +333,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'Failed to resend verification: $e';
+      _errorMessage = 'Failed to resend verification. Please try again.';
       _setLoading(false);
       return false;
     }
@@ -350,6 +363,19 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  /// Permanently deletes the account. Returns null, or why it failed.
+  Future<String?> deleteAccount() async {
+    final result = await _authService.deleteAccount();
+    if (!result.isSuccess) {
+      return result.message ?? 'Could not delete your account. Please try again.';
+    }
+    _currentUser = null;
+    _errorMessage = null;
+    _successMessage = null;
+    notifyListeners();
+    return null;
+  }
+
   /// Change password
   Future<bool> changePassword({
     required String oldPassword,
@@ -374,7 +400,7 @@ class AuthController extends ChangeNotifier {
         return false;
       }
     } catch (e) {
-      _errorMessage = 'Failed to update password: $e';
+      _errorMessage = 'Failed to update password. Please try again.';
       _setLoading(false);
       return false;
     }
@@ -402,8 +428,8 @@ class AuthController extends ChangeNotifier {
         _errorMessage = 'Please log in again to update your profile.';
         _setLoading(false);
         return false;
-      } else {
-        _currentUser = _currentUser!.copyWith(
+      }
+      final edited = _currentUser!.copyWith(
           name: (name != null && name.trim().isNotEmpty)
               ? name.trim()
               : _currentUser!.name,
@@ -418,9 +444,15 @@ class AuthController extends ChangeNotifier {
           dateofBirth: dateofBirth ?? _currentUser!.dateofBirth,
           avatarUrl: avatarUrl ?? _currentUser!.avatarUrl,
         );
-      }
 
-      await _authService.saveUser(_currentUser!);
+      // This used to be saved on the phone only and still said "updated".
+      final result = await _authService.updateProfile(edited);
+      if (!result.isSuccess) {
+        _errorMessage = result.message;
+        _setLoading(false);
+        return false;
+      }
+      _currentUser = edited;
       // No session is created or refreshed here. Saving a profile is not a
       // login, and this used to invent a 'rc_token_...' bearer token.
 
@@ -428,7 +460,7 @@ class AuthController extends ChangeNotifier {
       _setLoading(false);
       return true;
     } catch (e) {
-      _errorMessage = 'Failed to update profile: $e';
+      _errorMessage = 'Failed to update profile. Please try again.';
       _setLoading(false);
       return false;
     }

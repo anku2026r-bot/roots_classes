@@ -25,19 +25,24 @@ class TeamMemberModel {
     this.studentsMentored = 0,
   });
 
+  /// The server sends a bare "5+"; anything already in words is kept.
+  static String _experience(String value) => RegExp(r'^\d+\+?$').hasMatch(value.trim())
+      ? '${value.trim()} years'
+      : value;
+
   factory TeamMemberModel.fromJson(Map<String, dynamic> json) {
     return TeamMemberModel(
-      id: json['id'] as String? ?? '',
+      id: (json['_id'] ?? json['id'] ?? '').toString(),
       // A faculty member the server did not describe gets no invented name,
       // designation, experience or qualification. These are claims about a
       // real person.
       name: json['name'] as String? ?? '',
       designation: json['designation'] as String? ?? '',
       subject: json['subject'] as String? ?? '',
-      experience: json['experience'] as String? ?? '',
+      experience: _experience((json['experience'] ?? '').toString()),
       qualification: json['qualification'] as String? ?? '',
-      bio: json['bio'] as String? ?? '',
-      avatarUrl: json['avatarUrl'] as String?,
+      bio: (json['description'] ?? json['bio'] ?? '').toString(),
+      avatarUrl: (json['image'] ?? json['avatarUrl'])?.toString(),
       expertiseTags: (json['expertiseTags'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList() ??

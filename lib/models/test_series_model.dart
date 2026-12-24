@@ -20,7 +20,8 @@ class TestItemModel {
     required this.durationMinutes,
     required this.totalQuestions,
     required this.totalMarks,
-    this.negativeMarking = 1.0,
+    // 0 means the paper did not state any negative marking.
+    this.negativeMarking = 0,
     // 0 means "the paper did not state a passing mark". It used to claim 72.
     this.passingMarks = 0,
     this.isFree = false,
@@ -28,7 +29,7 @@ class TestItemModel {
     this.previousScore,
     this.previousAttemptId,
     this.instructions =
-        '1. Total duration is specified in minutes.\n2. +4 marks for correct answer, -1 mark for wrong answer.\n3. Do not refresh or exit the app during the test.',
+        '1. Total duration is specified in minutes.\n2. Do not refresh or exit the app during the test.',
   });
 
   factory TestItemModel.fromJson(Map<String, dynamic> json) {
@@ -39,14 +40,14 @@ class TestItemModel {
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       totalQuestions: (json['totalQuestions'] as num?)?.toInt() ?? 0,
       totalMarks: (json['totalMarks'] as num?)?.toInt() ?? 0,
-      negativeMarking: (json['negativeMarking'] as num?)?.toDouble() ?? 1.0,
+      negativeMarking: (json['negativeMarking'] as num?)?.toDouble() ?? 0,
       passingMarks: (json['passingMarks'] as num?)?.toInt() ?? 0,
       isFree: json['isFree'] as bool? ?? false,
       isAttempted: json['isAttempted'] as bool? ?? false,
       previousScore: (json['previousScore'] as num?)?.toDouble(),
       previousAttemptId: json['previousAttemptId'] as String?,
       instructions: json['instructions'] as String? ??
-          '1. Total duration is specified in minutes.\n2. +4 marks for correct answer, -1 mark for wrong answer.\n3. Do not refresh or exit the app during the test.',
+          '1. Total duration is specified in minutes.\n2. Do not refresh or exit the app during the test.',
     );
   }
 
@@ -99,12 +100,37 @@ class TestSeriesModel {
     this.isFree = false,
     this.isPurchased = false,
     this.isLocked = false,
-    this.negativeMarking = 1.0,
+    this.negativeMarking = 0,
     this.attemptsCount = 0,
     this.tests = const [],
   });
 
   bool get canAccess => isFree || isPurchased || !isLocked;
+
+  /// The backend publishes single papers, not bundles, so a paper with
+  /// questions and no list of tests is its own one test.
+  static List<TestItemModel> _singlePaper(
+    Map<String, dynamic> json,
+    String id,
+    String title,
+    int duration,
+    bool isFree,
+  ) {
+    final questions = (json['totalQuestions'] as num?)?.toInt() ?? 0;
+    if (id.isEmpty || questions == 0) return const [];
+    return [
+      TestItemModel(
+        id: id,
+        testSeriesId: id,
+        title: title,
+        durationMinutes: duration,
+        totalQuestions: questions,
+        totalMarks: (json['totalMarks'] as num?)?.toInt() ?? 0,
+        negativeMarking: (json['negativeMarking'] as num?)?.toDouble() ?? 0,
+        isFree: isFree,
+      ),
+    ];
+  }
 
   TestSeriesModel copyWith({
     String? id,
@@ -167,7 +193,11 @@ class TestSeriesModel {
     return TestSeriesModel(
       id: parsedId,
       title: parsedTitle,
-      description: (json['description'] ?? '').toString(),
+      // Some descriptions open with "Official NTA...", but these papers are Roots
+      // Classes' own. TODO(backend): correct the text on the server.
+      description: (json['description'] ?? '')
+          .toString()
+          .replaceFirst(RegExp(r'^\s*Official\s+', caseSensitive: false), ''),
       category: parsedCat,
       // 0 means "not provided" - these used to claim 10 tests, 75 questions
       // and 300 marks for any series the server described loosely.
@@ -179,8 +209,8 @@ class TestSeriesModel {
       originalPrice: (json['originalPrice'] as num?)?.toDouble() ?? parsedPrice,
       isFree: !parsedIsPaid,
       isPurchased: json['isPurchased'] as bool? ?? false,
-      isLocked: json['isLocked'] as bool? ?? false,
-      negativeMarking: (json['negativeMarking'] as num?)?.toDouble() ?? 1.0,
+      isLocked: json['isLocked'] as bool? ?? parsedIsPaid,
+      negativeMarking: (json['negativeMarking'] as num?)?.toDouble() ?? 0,
       attemptsCount: (json['attemptsCount'] as num?)?.toInt() ?? 0,
       // A series the server sends with no tests has no tests. This used to
       // fabricate one whole test item, complete with 75 questions and 300
@@ -188,7 +218,7 @@ class TestSeriesModel {
       tests: (json['tests'] as List<dynamic>?)
               ?.map((e) => TestItemModel.fromJson(Map<String, dynamic>.from(e)))
               .toList() ??
-          const [],
+          _singlePaper(json, parsedId, parsedTitle, parsedDuration, !parsedIsPaid),
     );
   }
 

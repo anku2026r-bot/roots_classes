@@ -4,332 +4,224 @@ import '../../controllers/test_series_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
+import '../../models/test_attempt_model.dart';
 import '../../models/test_series_model.dart';
+import '../widgets/app_card.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/test_card.dart';
 import 'test_attempt_screen.dart';
+import 'test_detail_screen.dart';
 
+/// Everything about one paper, and the button that starts it.
 class TestInstructionsScreen extends StatefulWidget {
   final TestItemModel test;
 
-  const TestInstructionsScreen({
-    super.key,
-    required this.test,
-  });
+  /// The series it belongs to, for the category and the description.
+  final TestSeriesModel? series;
+
+  const TestInstructionsScreen({super.key, required this.test, this.series});
 
   @override
   State<TestInstructionsScreen> createState() => _TestInstructionsScreenState();
 }
 
 class _TestInstructionsScreenState extends State<TestInstructionsScreen> {
-  bool _agreedToRules = false;
+  bool _starting = false;
+
+  Future<void> _start() async {
+    final controller = context.read<TestSeriesController>();
+    setState(() => _starting = true);
+    final started = await controller.startExam(widget.test);
+    if (!mounted) return;
+    // Stay here when the paper did not load or is empty, rather than opening
+    // an exam with no questions in it.
+    if (!started) {
+      setState(() => _starting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            controller.errorMessage ??
+                'This test could not be loaded. Please try again.',
+          ),
+        ),
+      );
+      return;
+    }
+    AppNavigator.pushReplacement(context, const TestAttemptScreen());
+  }
 
   @override
   Widget build(BuildContext context) {
     final test = widget.test;
+    final canTake = test.isFree || (widget.series?.canAccess ?? true);
+    final attempt = context.select<TestSeriesController, TestResultModel?>(
+      (c) => c.attemptFor(test.id),
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Examination Instructions',
-          style: context.subtitle.copyWith(fontWeight: FontWeight.bold),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => AppNavigator.pop(context),
-        ),
+      appBar: AppBar(title: const Text('Test details')),
+      body: ListView(
+        padding: const EdgeInsets.all(AppSpace.lg),
+        children: [
+          TestHeading(
+            series: widget.series,
+            title: test.title.trim().isEmpty
+                ? widget.series?.title ?? ''
+                : test.title,
+          ),
+          const SizedBox(height: AppSpace.lg),
+          _Facts(test: test),
+          if (attempt != null) ...[
+            const SizedBox(height: AppSpace.xl),
+            _heading(context, 'Your last attempt'),
+            AttemptCard(attempt: attempt),
+          ],
+          const SizedBox(height: AppSpace.xl),
+          _heading(context, 'Before you start'),
+          AppCard(
+            padding: const EdgeInsets.all(AppSpace.lg),
+            radius: AppRadii.lg,
+            child: Column(
+              children: [
+                if (test.durationMinutes > 0)
+                  const _Rule(
+                    icon: Icons.timer_outlined,
+                    text: 'The clock starts as soon as you begin, and keeps '
+                        'running even if you leave the app. When time is up '
+                        'your answers are submitted.',
+                  ),
+                if (test.negativeMarking > 0)
+                  _Rule(
+                    icon: Icons.remove_circle_outline_rounded,
+                    text: 'A wrong answer loses ${test.negativeMarking} marks. '
+                        'A question left blank loses nothing.',
+                  ),
+                if (test.passingMarks > 0)
+                  _Rule(
+                    icon: Icons.flag_outlined,
+                    text: 'You need ${test.passingMarks} marks to pass.',
+                  ),
+                // The server clears the old marks when a test is started again.
+                if (attempt != null)
+                  const _Rule(
+                    icon: Icons.replay_rounded,
+                    text: 'Taking the test again replaces your last score.',
+                  ),
+                const _Rule(
+                  icon: Icons.bookmark_border_rounded,
+                  text: 'You can change an answer, or mark a question and come '
+                      'back to it, until you submit.',
+                ),
+                const _Rule(
+                  icon: Icons.wifi_rounded,
+                  text: 'Do not close the app before you submit, and stay '
+                      'online. Unsubmitted answers are not saved.',
+                  isLast: true,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpace.xl),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header Banner
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpace.xl),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: context.isDark
-                        ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                        : [AppColors.primary, const Color(0xFF1D4ED8)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: AppRadii.xlAll,
-                  boxShadow: AppShadows.raised(context.isDark),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ROOTS ALL-INDIA TEST SERIES',
-                      style: context.caption.copyWith(
-                        color: const Color(0xFF93C5FD),
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                    // The paper's name, only when the server sent one.
-                    if (test.title.trim().isNotEmpty) ...[
-                      const SizedBox(height: AppSpace.xs),
-                      Text(
-                        test.title,
-                        style: context.title.copyWith(color: Colors.white),
-                      ),
-                    ],
-                    // Duration, question count and total marks: each chip needs
-                    // its own figure from the server. A 0 means we were not
-                    // told, so the chip is dropped rather than promising a
-                    // "0 Questions" paper.
-                    ..._buildStatChipsBlock(test),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpace.xl),
-
-              Text('Marking Scheme & Pattern', style: context.subtitle),
-              const SizedBox(height: AppSpace.sm),
-              Container(
-                padding: const EdgeInsets.all(AppSpace.lg),
-                decoration: BoxDecoration(
-                  color: context.palette.inputFill,
-                  borderRadius: AppRadii.lgAll,
-                  border: Border.all(color: context.palette.border),
-                ),
-                child: Column(
-                  children: [
-                    _buildRow('Correct Answer', '+4.00 Marks', AppColors.success),
-                    const Divider(height: AppSpace.lg),
-                    _buildRow('Wrong / Incorrect Answer', '-${test.negativeMarking} Marks', AppColors.error),
-                    const Divider(height: AppSpace.lg),
-                    _buildRow('Unattempted Question', '0.00 Marks',
-                        context.palette.textSecondary),
-                    const Divider(height: AppSpace.lg),
-                    // Only shown when the paper actually states a pass mark.
-                    if (test.passingMarks > 0)
-                      _buildRow('Passing Criterion', '${test.passingMarks} Marks', AppColors.primary),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpace.xl),
-
-              Text('Important Examination Rules', style: context.subtitle),
-              const SizedBox(height: AppSpace.sm),
-              _buildRule(1, 'Timer will start immediately once you press Begin Examination. The clock does not pause.'),
-              _buildRule(2, 'Do NOT switch tabs or minimize the app. Doing so may trigger auto-submission.'),
-              _buildRule(3, 'You can mark questions for review and navigate between questions using the Question Palette.'),
-              _buildRule(4, 'Your responses are saved in real-time. Click Submit Test Paper only when you have completed all sections.'),
-              const SizedBox(height: AppSpace.xl),
-
-              // Agreement Checkbox
-              InkWell(
-                onTap: () => setState(() => _agreedToRules = !_agreedToRules),
-                borderRadius: AppRadii.mdAll,
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpace.md),
-                  decoration: BoxDecoration(
-                    color: _agreedToRules
-                        ? AppColors.primary.withValues(alpha: 0.08)
-                        : context.palette.card,
-                    borderRadius: AppRadii.mdAll,
-                    border: Border.all(
-                      color: _agreedToRules
-                          ? AppColors.primary
-                          : context.palette.border,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Checkbox(
-                        value: _agreedToRules,
-                        activeColor: AppColors.primary,
-                        onChanged: (v) => setState(() => _agreedToRules = v ?? false),
-                      ),
-                      const SizedBox(width: AppSpace.sm),
-                      Expanded(
-                        child: Text(
-                          'I have read all examination rules and agree to take the test in strict test environment.',
-                          style: context.label
-                              .copyWith(fontWeight: FontWeight.w500),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpace.xxl),
-
-              // Begin Examination Button
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: AppRadii.lgAll),
-                  ),
-                  onPressed: _agreedToRules
-                      ? () async {
-                          final controller = context.read<TestSeriesController>();
-                          final started = await controller.startExam(widget.test);
-                          if (!context.mounted) return;
-                          // The paper failed to load. Stay here rather than
-                          // pushing the student onto an exam screen that has
-                          // no questions and no way back.
-                          if (!started) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  controller.errorMessage ??
-                                      'Could not load this test paper. Please check your connection and try again.',
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                            return;
-                          }
-                          // The fetch worked but the paper came back with no
-                          // questions. Stay here too: there is nothing to sit,
-                          // and this is a different outcome from the failure
-                          // handled just above.
-                          if (controller.activeQuestions.isEmpty) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'This test paper has no questions in it yet. Please try another test.',
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                            return;
-                          }
-                          AppNavigator.pushReplacement(
-                            context,
-                            const TestAttemptScreen(),
-                          );
-                        }
-                      : null,
-                  child: Text(
-                    'Begin Examination Now →',
-                    style: context.label.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: context.palette.surface,
+          border: Border(top: BorderSide(color: context.palette.border)),
+        ),
+        child: SafeArea(
+          minimum: const EdgeInsets.all(AppSpace.md),
+          child: CustomButton(
+            text: !canTake
+                ? 'Not unlocked yet'
+                : attempt == null
+                    ? 'Start test'
+                    : 'Take the test again',
+            isLoading: _starting,
+            onPressed: canTake ? _start : null,
+            height: AppSizes.button,
           ),
         ),
       ),
     );
   }
 
-  /// The banner's stat chips, plus the gap above them. Nothing at all when the
-  /// server gave none of the three figures.
-  List<Widget> _buildStatChipsBlock(TestItemModel test) {
-    final chips = <Widget>[
-      if (test.durationMinutes > 0)
-        _buildStatChip(
-            Icons.access_time_rounded, '${test.durationMinutes} Mins'),
+  Widget _heading(BuildContext context, String text) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.md),
+        child: Text(
+          text,
+          style: context.subtitle.copyWith(fontWeight: FontWeight.w700),
+        ),
+      );
+}
+
+/// Questions, minutes and marks. A 0 means the server did not say, so that
+/// figure is left out.
+class _Facts extends StatelessWidget {
+  final TestItemModel test;
+
+  const _Facts({required this.test});
+
+  @override
+  Widget build(BuildContext context) {
+    final facts = [
       if (test.totalQuestions > 0)
-        _buildStatChip(
-            Icons.help_outline_rounded, '${test.totalQuestions} Questions'),
+        (Icons.help_outline_rounded, '${test.totalQuestions}', 'Questions'),
+      if (test.durationMinutes > 0)
+        (Icons.timer_outlined, '${test.durationMinutes}', 'Minutes'),
       if (test.totalMarks > 0)
-        _buildStatChip(Icons.star_rounded, '${test.totalMarks} Marks'),
+        (Icons.star_outline_rounded, '${test.totalMarks}', 'Marks'),
     ];
-    if (chips.isEmpty) return const [];
+    if (facts.isEmpty) return const SizedBox.shrink();
 
-    return [
-      const SizedBox(height: AppSpace.lg),
-      Wrap(
-        spacing: AppSpace.sm,
-        runSpacing: AppSpace.sm,
-        children: chips,
-      ),
-    ];
-  }
-
-  Widget _buildStatChip(IconData icon, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpace.sm,
-        vertical: AppSpace.xs,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.15),
-        borderRadius: AppRadii.smAll,
-      ),
+    return AppCard(
+      padding: const EdgeInsets.symmetric(vertical: AppSpace.lg),
+      radius: AppRadii.lg,
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.white, size: 14),
-          const SizedBox(width: AppSpace.xs),
-          Text(
-            label,
-            style: context.caption
-                .copyWith(color: Colors.white, fontWeight: FontWeight.w600)
-                .tabular,
-          ),
+          for (final (icon, value, label) in facts)
+            Expanded(
+              child: Column(
+                children: [
+                  Icon(icon, size: 20, color: context.colors.primary),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    value,
+                    style: context.title
+                        .copyWith(fontWeight: FontWeight.w700)
+                        .tabular,
+                  ),
+                  Text(label, style: context.caption),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildRow(String label, String value, Color valColor) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: context.label.copyWith(fontWeight: FontWeight.w400),
-          ),
-        ),
-        const SizedBox(width: AppSpace.sm),
-        Text(
-          value,
-          style: context.label
-              .copyWith(fontWeight: FontWeight.bold, color: valColor)
-              .tabular,
-        ),
-      ],
-    );
-  }
+class _Rule extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final bool isLast;
 
-  Widget _buildRule(int number, String text) {
+  const _Rule({required this.icon, required this.text, this.isLast = false});
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpace.sm),
+      padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpace.lg),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                '$number',
-                style: context.caption
-                    .copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
-                    )
-                    .tabular,
-              ),
-            ),
-          ),
+          Icon(icon, size: 20, color: AppColors.primary),
           const SizedBox(width: AppSpace.md),
           Expanded(
             child: Text(
               text,
               style: context.label.copyWith(
                 fontWeight: FontWeight.w400,
-                height: 1.35,
+                height: 1.45,
               ),
             ),
           ),

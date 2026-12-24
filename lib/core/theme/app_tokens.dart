@@ -10,22 +10,22 @@ import '../constants/app_colors.dart';
 /// need a value that is not here, add it here rather than inline.
 /// ---------------------------------------------------------------------------
 
-/// Spacing. A 4-point grid - every gap in the app is one of these.
+/// Spacing. Every gap in the app is one of these, so changing one here makes
+/// every screen tighter or looser together.
 class AppSpace {
   AppSpace._();
 
   static const double xxs = 2;
   static const double xs = 4;
   static const double sm = 8;
-  static const double md = 12;
-  static const double lg = 16;
-  static const double xl = 24;
-  static const double xxl = 32;
-  static const double huge = 48;
+  static const double md = 10;
+  static const double lg = 14;
+  static const double xl = 18;
+  static const double xxl = 24;
+  static const double huge = 36;
 
   /// The side margin for page content on a phone.
-  // Widened from 16 so page content is not pressed against the bezel.
-  static const double pageGutter = 20;
+  static const double pageGutter = lg;
 }
 
 /// Corner radii. Four steps, plus a pill.
@@ -33,16 +33,16 @@ class AppRadii {
   AppRadii._();
 
   /// Chips, small badges, tags.
-  static const double sm = 10;
+  static const double sm = 8;
 
   /// Inputs and buttons.
-  static const double md = 14;
+  static const double md = 10;
 
   /// Cards and tiles - the most common one.
-  static const double lg = 16;
+  static const double lg = 12;
 
   /// Bottom sheets, dialogs, hero panels.
-  static const double xl = 24;
+  static const double xl = 18;
 
   /// Fully rounded.
   static const double pill = 999;
@@ -125,6 +125,20 @@ class AppShadows {
           offset: const Offset(0, 6),
         ),
       ];
+}
+
+/// The standard height of the things a student taps, the same on every screen.
+class AppSizes {
+  AppSizes._();
+
+  /// A button on a page or in a bottom bar.
+  static const double button = 42;
+
+  /// A button inside a card.
+  static const double buttonSmall = 32;
+
+  /// The icon square at the start of a row.
+  static const double iconTile = 36;
 }
 
 /// Motion. Durations and curves, so animations feel like one app.
@@ -221,6 +235,11 @@ extension AppContextX on BuildContext {
   AppPalette get palette => isDark ? AppPalette.dark : AppPalette.light;
 
   ColorScheme get colors => Theme.of(this).colorScheme;
+
+  /// [color] for an icon or text on this theme's cards. The accents are picked
+  /// for white, and are too dark to read on a dark card.
+  Color readable(Color color) =>
+      isDark ? Color.lerp(color, Colors.white, 0.38)! : color;
 
   double get screenWidth => MediaQuery.sizeOf(this).width;
   bool get isTablet => screenWidth >= AppBreakpoints.tablet && screenWidth < AppBreakpoints.desktop;

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:roots_classes/core/network/api_constants.dart';
 import 'package:roots_classes/core/utils/security_utils.dart';
 import 'package:roots_classes/core/utils/validators.dart';
+import 'package:roots_classes/models/test_series_model.dart';
 import 'package:roots_classes/models/educational_video_model.dart';
 import 'package:roots_classes/models/home_banner_model.dart';
 import 'package:roots_classes/models/team_member_model.dart';
@@ -73,21 +74,16 @@ void main() {
   });
 
   group('Home Models and Feature Tests', () {
-    test('HomeBannerModel correctly parses json and exposes fields', () {
+    test('HomeBannerModel reads a server slider', () {
       final banner = HomeBannerModel.fromJson({
-        'id': 'b1',
+        '_id': 'b1',
         'title': 'Test Banner',
-        'subtitle': 'Test Subtitle',
-        'tag': 'SPECIAL',
-        'ctaText': 'Join Now',
-        'stats': ['1000+ Enrolled', 'AIR 1'],
+        'image': 'https://example.com/a.png',
       });
 
       expect(banner.id, equals('b1'));
       expect(banner.title, equals('Test Banner'));
-      expect(banner.tag, equals('SPECIAL'));
-      expect(banner.stats.length, equals(2));
-      expect(banner.toJson()['title'], equals('Test Banner'));
+      expect(banner.imageUrl, equals('https://example.com/a.png'));
     });
 
     test('TeamMemberModel correctly parses faculty info', () {
@@ -151,6 +147,71 @@ void main() {
       // -1, not 0. Defaulting to 0 silently made option A the right answer.
       expect(question.correctOptionIndex, equals(-1));
       expect(question.id, equals('q1'));
+    });
+
+    test('a question from the backend parses its text, options and marks', () {
+      final question = QuestionModel.fromJson({
+        '_id': 'q1',
+        'question': 'SI unit of force?',
+        'options': ['Joule', 'Newton'],
+        'marks': 5,
+        'subject': 'Physics',
+      });
+
+      expect(question.questionText, equals('SI unit of force?'));
+      expect(question.options.map((o) => o.text), equals(['Joule', 'Newton']));
+      expect(question.options.last.label, equals('B'));
+      expect(question.section, equals('Physics'));
+      expect(question.marksPositive, equals(5));
+      expect(question.correctOptionIndex, equals(-1));
+    });
+
+    test('a published paper is one test, and a paid one is locked', () {
+      final free = TestSeriesModel.fromJson(
+          {'_id': 't1', 'title': 'Paper', 'duration': 30, 'totalQuestions': 20, 'price': 0, 'isPaid': false});
+      final paid = TestSeriesModel.fromJson(
+          {'_id': 't2', 'title': 'Paper', 'totalQuestions': 20, 'price': 149, 'isPaid': true});
+
+      expect(free.tests.single.id, equals('t1'));
+      expect(free.canAccess, isTrue);
+      expect(free.negativeMarking, equals(0));
+      expect(paid.canAccess, isFalse);
+      expect(paid.copyWith(isPurchased: true).canAccess, isTrue);
+    });
+
+    test('course notes are listed once, with full links, and only real files', () {
+      final course = ClassModel.fromJson({
+        '_id': 'c1',
+        'title': 'Maths',
+        'modules': [
+          {
+            'chapters': [
+              {
+                'topics': [
+                  {'title': 'One', 'notesUrl': '/uploads/notes/one.pdf'},
+                  {
+                    'title': 'Two',
+                    'notesUrl': '/uploads/notes/one.pdf',
+                    'resources': [
+                      {'title': 'Book', 'fileUrl': 'https://example.com/book.pdf'},
+                      {'title': 'Video', 'fileUrl': 'https://youtu.be/abc'},
+                    ],
+                  },
+                  {'title': 'CV', 'notesUrl': 'https://x.com/twxxb0io08o242wlr5tk'},
+                ],
+              },
+            ],
+          },
+        ],
+      });
+
+      expect(
+        course.materials.map((m) => m.downloadUrl),
+        equals([
+          '${ApiConstants.baseUrl}/uploads/notes/one.pdf',
+          'https://example.com/book.pdf',
+        ]),
+      );
     });
 
     test('a result with no server rank reports no rank', () {

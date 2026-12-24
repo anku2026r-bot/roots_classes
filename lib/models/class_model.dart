@@ -1,3 +1,5 @@
+import '../core/constants/app_features.dart';
+import '../core/network/api_constants.dart';
 class EducatorModel {
   final String id;
   final String name;
@@ -241,6 +243,9 @@ class ClassModel {
       parsedCategory = json['categoryName'].toString().trim();
     }
 
+    // The server's own category list has this typo.
+    if (parsedCategory == 'Mathmatics') parsedCategory = 'Mathematics';
+
     // 2. Educator parsing (handles educator Map, instructor Map, instructorName String)
     EducatorModel parsedEducator = const EducatorModel(
       id: '',
@@ -287,7 +292,7 @@ class ClassModel {
       if (u != null) banner = u.toString().trim();
     }
     if (banner != null && banner.isNotEmpty && banner.startsWith('/')) {
-      banner = 'https://root-class-812u.onrender.com$banner';
+      banner = '${ApiConstants.baseUrl}$banner';
     }
 
     // 5. Lectures and Materials parsing
@@ -314,6 +319,22 @@ class ClassModel {
       }
     }
 
+    // The same file is often attached to several topics; list it once.
+    final seenNotes = <String>{};
+    void addNote({required String id, required String title, String? url}) {
+      final link = (url ?? '').trim();
+      // A video link is a lecture, not a PDF.
+      if (link.isEmpty || link.contains('youtu')) return;
+      if (AppFeatures.isNoteHidden(link) || !seenNotes.add(link)) return;
+      materialsList.add(StudyMaterialModel(
+        id: id,
+        title: title,
+        fileType: 'PDF',
+        downloadUrl:
+            link.startsWith('/') ? '${ApiConstants.baseUrl}$link' : link,
+      ));
+    }
+
     // If lectures or materials were not at root, but 'modules' list exists from backend
     if (json['modules'] is List) {
       for (final mod in (json['modules'] as List)) {
@@ -325,7 +346,9 @@ class ClassModel {
                   final topicMap = Map<String, dynamic>.from(top);
                   final topicTitle = (topicMap['title'] ?? '').toString();
                   final vUrl = (topicMap['videoUrl'] ?? topicMap['youtubeUrl'])?.toString();
-                  if (vUrl != null && vUrl.isNotEmpty) {
+                  if (vUrl != null &&
+                      vUrl.isNotEmpty &&
+                      !AppFeatures.isVideoHidden(vUrl)) {
                     lecturesList.add(LectureModel(
                       id: (topicMap['_id'] ?? topicMap['id'] ?? '').toString(),
                       title: topicTitle.isNotEmpty ? topicTitle : 'Lecture',
@@ -336,26 +359,21 @@ class ClassModel {
                     ));
                   }
 
-                  final nUrl = topicMap['notesUrl']?.toString();
-                  if (nUrl != null && nUrl.isNotEmpty) {
-                    materialsList.add(StudyMaterialModel(
-                      id: (topicMap['_id'] ?? '').toString(),
-                      title: '${topicTitle.isNotEmpty ? topicTitle : "Notes"} (PDF)',
-                      fileType: 'PDF',
-                      downloadUrl: nUrl,
-                    ));
-                  }
+                  addNote(
+                    id: (topicMap['_id'] ?? '').toString(),
+                    title: '${topicTitle.isNotEmpty ? topicTitle : "Notes"} (PDF)',
+                    url: topicMap['notesUrl']?.toString(),
+                  );
 
                   if (topicMap['resources'] is List) {
                     for (final res in (topicMap['resources'] as List)) {
                       if (res is Map) {
                         final resMap = Map<String, dynamic>.from(res);
-                        materialsList.add(StudyMaterialModel(
+                        addNote(
                           id: (resMap['_id'] ?? '').toString(),
                           title: (resMap['title'] ?? 'Study Material').toString(),
-                          fileType: 'PDF',
-                          downloadUrl: (resMap['fileUrl'] ?? resMap['url'])?.toString(),
-                        ));
+                          url: (resMap['fileUrl'] ?? resMap['url'])?.toString(),
+                        );
                       }
                     }
                   }
@@ -377,12 +395,12 @@ class ClassModel {
 
     return ClassModel(
       id: (json['_id'] ?? json['id'] ?? '').toString(),
-      title: (json['title'] ?? '').toString(),
+      title: (json['title'] ?? '').toString().trim(),
       subtitle: (json['subtitle'] ?? json['description'] ?? '').toString(),
       description: (json['description'] ?? '').toString(),
       category: parsedCategory,
       educator: parsedEducator,
-      validity: (json['validity'] ?? json['duration'] ?? '1 Year').toString(),
+      validity: (json['validity'] ?? json['duration'] ?? '').toString(),
       price: discountPrice,
       originalPrice: originalPrice,
       isEnrolled: json['isEnrolled'] == true,

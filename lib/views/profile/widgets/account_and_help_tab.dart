@@ -25,15 +25,10 @@ class AccountAndHelpTab extends StatelessWidget {
   /// The date the account was created. Null when there is no account loaded.
   final String? joinDate;
 
-  final String selectedQuality;
-  final bool notificationsEnabled;
-  final bool testRemindersEnabled;
   final VoidCallback onEditProfile;
-  final ValueChanged<bool> onNotificationsChanged;
-  final ValueChanged<bool> onTestRemindersChanged;
-  final VoidCallback onShowQualityPicker;
   final VoidCallback onChangePassword;
   final VoidCallback onSignOut;
+  final VoidCallback onDeleteAccount;
 
   const AccountAndHelpTab({
     super.key,
@@ -43,15 +38,10 @@ class AccountAndHelpTab extends StatelessWidget {
     this.userGender,
     this.userAddress,
     this.joinDate,
-    required this.selectedQuality,
-    required this.notificationsEnabled,
-    required this.testRemindersEnabled,
     required this.onEditProfile,
-    required this.onNotificationsChanged,
-    required this.onTestRemindersChanged,
-    required this.onShowQualityPicker,
     required this.onChangePassword,
     required this.onSignOut,
+    required this.onDeleteAccount,
   });
 
   /// True only when the account actually carries this detail.
@@ -165,71 +155,6 @@ class AccountAndHelpTab extends StatelessWidget {
         const SizedBox(height: AppSpace.sm),
         ],
 
-        // Preferences & Study Settings
-        ProfileSectionCard(
-          title: 'Preferences & Study Settings',
-          icon: Icons.tune_rounded,
-          children: [
-            ProfileSettingTile(
-              icon: Icons.notifications_active_rounded,
-              iconColor: const Color(0xFF0078FF),
-              title: 'Live Class Reminders',
-              subtitle: 'Get notified 15 mins before lectures',
-              trailing: Switch.adaptive(
-                value: notificationsEnabled,
-                activeTrackColor: const Color(0xFF0078FF),
-                onChanged: onNotificationsChanged,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ProfileSettingTile(
-              icon: Icons.assignment_turned_in_rounded,
-              iconColor: const Color(0xFF7C3AED),
-              title: 'Test Series Deadlines',
-              subtitle: 'Alerts when new mock test papers go live',
-              trailing: Switch.adaptive(
-                value: testRemindersEnabled,
-                activeTrackColor: const Color(0xFF7C3AED),
-                onChanged: onTestRemindersChanged,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ProfileSettingTile(
-              icon: Icons.video_library_rounded,
-              iconColor: const Color(0xFF059669),
-              title: 'Video Download Quality',
-              subtitle: 'Preferred offline lecture resolution',
-              onTap: onShowQualityPicker,
-              trailing: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpace.sm,
-                  vertical: AppSpace.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF059669).withValues(alpha: 0.12),
-                  borderRadius: AppRadii.smAll,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      selectedQuality,
-                      style: context.caption.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF059669),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.xs),
-                    const Icon(Icons.arrow_forward_ios_rounded, size: 11, color: Color(0xFF059669)),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: AppSpace.sm),
-
         // Security & Access
         ProfileSectionCard(
           title: 'Security & Access',
@@ -327,6 +252,13 @@ class AccountAndHelpTab extends StatelessWidget {
           textColor: AppColors.error,
           icon: Icons.logout_rounded,
           onPressed: onSignOut,
+        ),
+        const SizedBox(height: AppSpace.sm),
+        TextButton.icon(
+          onPressed: onDeleteAccount,
+          icon: const Icon(Icons.delete_outline_rounded),
+          label: const Text('Delete Account'),
+          style: TextButton.styleFrom(foregroundColor: AppColors.error),
         ),
       ],
     );

@@ -1,12 +1,12 @@
 class ApiConstants {
   ApiConstants._();
 
-  /// Canonical live backend URL deployed on Render.
-  static const String liveBackendUrl = 'https://root-class-812u.onrender.com';
+  /// Live backend, the same one the rootsclasses.in website uses.
+  static const String liveBackendUrl = 'https://rootsclasess.vercel.app';
 
   /// Base URL for the backend server.
   ///
-  /// Release builds can pass a custom address or default to the live Render backend.
+  /// Release builds can pass a custom address or default to the live backend.
   static const String _compiledBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: liveBackendUrl,
@@ -22,8 +22,7 @@ class ApiConstants {
     if (trimmed.endsWith('/')) {
       trimmed = trimmed.substring(0, trimmed.length - 1);
     }
-    // rootsclasses.in and www.rootsclasses.in point to the Vercel static site.
-    // The live backend API runs on Render at https://root-class-812u.onrender.com.
+    // rootsclasses.in serves the website, not the API.
     if (trimmed == 'https://rootsclasses.in' ||
         trimmed == 'https://www.rootsclasses.in' ||
         trimmed == 'http://rootsclasses.in' ||
@@ -58,6 +57,13 @@ class ApiConstants {
   static const String studentVerifyOtp = '/student/verify-otp';
   static const String studentResetPassword = '/student/reset-password';
   static const String studentGetProfile = '/student/get-student';
+  static const String studentEditProfile = '/student/edit-profile-details';
+  static const String studentEnrollCourse = '/student/enroll-course';
+  static const String studentNotifications = '/student/notifications';
+  static const String studentResults = '/result/get-student-results';
+
+  /// DELETE. Removes the signed-in student, identified by the login token.
+  static const String studentDeleteAccount = '/student/delete-account';
 
   /// NOTE: this route still has to be built on the backend. Until it exists,
   /// changing a password fails with a clear message instead of pretending.
@@ -79,6 +85,7 @@ class ApiConstants {
   // 4. Tests & Results Endpoints (3)
   // ==========================================
   static const String testsPublished = '/test/get_isPublish';
+  static const String testQuestionsByTest = '/test/get_questions';
   static const String testStartSession = '/result/start-test';
   static const String testSubmitAndScore = '/result/submit_test';
 
@@ -104,21 +111,11 @@ class ApiConstants {
   static const String testSeries = '/test-series';
   static const String testSeriesDetails = '/test-series/{id}';
   static const String testDetails = '/tests/{id}';
-  static const String testQuestions = '/tests/{id}/questions';
   static const String submitTest = '/tests/{id}/submit';
   static const String testResult = '/tests/{id}/result/{attemptId}';
   static const String testAttempts = '/user/test-attempts';
   static const String userEnrollments = '/user/enrollments';
-  static const String homeBanners = '/banners';
-  static const String teamMembers = '/team';
-  static const String educationalVideos = '/videos';
+  static const String homeBanners = '/slider/get_slider';
+  static const String teamMembers = '/faculty/get';
 
-  // Exam Categories (Roots Classes Official Streams)
-  static const List<String> categories = [
-    'All',
-    'Foundation (8-10)',
-    'Medical (NEET)',
-    'Engineering (JEE)',
-    'Board Booster',
-  ];
 }

@@ -62,7 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final name = auth.currentUser?.name ?? 'Student';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Login Successful! Welcome, $name.'),
+          content: Text('Welcome, $name!'),
           backgroundColor: AppColors.success,
           duration: const Duration(seconds: 2),
         ),
@@ -85,8 +85,8 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.md,
-              vertical: AppSpace.sm,
+              horizontal: AppSpace.xl,
+              vertical: AppSpace.lg,
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 380),
@@ -94,8 +94,22 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Brand Logo
-                  const AppLogo(iconSize: 38, showTagline: false, isCompact: true),
-                  const SizedBox(height: AppSpace.sm),
+                  const AppLogo(iconSize: 84, isCompact: true),
+                  const SizedBox(height: AppSpace.xl),
+                  Text(
+                    'Welcome back',
+                    textAlign: TextAlign.center,
+                    style: context.headline.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.xs),
+                  Text(
+                    'Sign in to continue learning',
+                    textAlign: TextAlign.center,
+                    style: context.bodyMuted,
+                  ),
+                  const SizedBox(height: AppSpace.xxl),
 
                   // Error Banner (if any)
                   if (auth.errorMessage != null) ...[
@@ -121,9 +135,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           validator: Validators.validateEmail,
-                          isCompact: true,
                         ),
-                        const SizedBox(height: AppSpace.sm),
+                        const SizedBox(height: AppSpace.lg),
 
                         // Password Field
                         CustomTextField(
@@ -135,7 +148,6 @@ class _LoginScreenState extends State<LoginScreen> {
                           textInputAction: TextInputAction.done,
                           validator: Validators.validateLoginPassword,
                           onSubmitted: (_) => _handleLogin(),
-                          isCompact: true,
                         ),
                         const SizedBox(height: AppSpace.sm),
 
@@ -206,14 +218,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: AppSpace.lg),
+                        const SizedBox(height: AppSpace.xl),
 
                         // Sign In Submit Button
                         CustomButton(
                           text: AppStrings.loginButton,
                           isLoading: auth.isLoading,
                           onPressed: _handleLogin,
-                          height: 40,
                         ),
                       ],
                     ),
@@ -221,11 +232,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: AppSpace.lg),
 
-                  // Sign Up Navigation Link
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  // Wraps rather than overflows on a small phone.
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(AppStrings.noAccountPrompt, style: context.bodyMuted),
+                      Text(
+                        AppStrings.noAccountPrompt,
+                        style: context.bodyMuted,
+                      ),
                       const SizedBox(width: AppSpace.xs),
                       GestureDetector(
                         onTap: () {
@@ -238,6 +253,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Text(
                           AppStrings.signUpNow,
                           style: context.body.copyWith(
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: accent,
                           ),

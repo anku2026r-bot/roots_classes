@@ -24,7 +24,7 @@ class Validators {
   Validators._();
 
   static final RegExp _emailRegex = RegExp(
-    r"^[a-zA-Z0-9.a-zA-Z0-9.!#$%&'*+-/=?^_`{|}~]+@[a-zA-Z0-9]+\.[a-zA-Z]+",
+    r'^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$',
   );
 
   /// Validates full name
@@ -36,7 +36,7 @@ class Validators {
     if (trimmed.length < 2) {
       return 'Name must be at least 2 characters';
     }
-    if (!RegExp(r"^[a-zA-Z\s.'-]+$").hasMatch(trimmed)) {
+    if (!RegExp(r"^[\p{L}\p{M}\s.'’-]+$", unicode: true).hasMatch(trimmed)) {
       return 'Name can only contain letters, spaces, and hyphens';
     }
     return null;

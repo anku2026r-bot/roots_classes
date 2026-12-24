@@ -13,16 +13,17 @@ import 'bouncing_pressable.dart';
 import 'stat_tile.dart';
 import '../../core/utils/app_navigator.dart';
 import '../materials/study_materials_screen.dart';
+import '../videos/free_videos_screen.dart';
+import '../doubts/ask_doubt_screen.dart';
+import '../help/faq_screen.dart';
+import '../about/about_us_screen.dart';
 import '../center/offline_center_screen.dart';
 import '../counseling/academic_counseling_screen.dart';
 
 class AppDrawer extends StatelessWidget {
   final Function(int tabIndex)? onNavigateTab;
 
-  const AppDrawer({
-    super.key,
-    this.onNavigateTab,
-  });
+  const AppDrawer({super.key, this.onNavigateTab});
 
   /// `<course> Aspirant • Class <class>` from whichever parts the account has,
   /// or null when it has neither.
@@ -32,9 +33,9 @@ class AppDrawer extends StatelessWidget {
     final className = user.currentClass;
     final hasCourse = course != null && course.isNotEmpty;
     final hasClass = className != null && className.isNotEmpty;
-    if (hasCourse && hasClass) return '$course Aspirant • Class $className';
-    if (hasCourse) return '$course Aspirant';
-    if (hasClass) return 'Class $className';
+    if (hasCourse && hasClass) return '$className • $course';
+    if (hasCourse) return course;
+    if (hasClass) return className;
     return null;
   }
 
@@ -56,336 +57,291 @@ class AppDrawer extends StatelessWidget {
     // means "not loaded yet" and the figure is left out until it is known; 0
     // from a loaded controller is shown, because then it is the real answer.
     final enrolledCount = context.select<ClassesController, int?>(
-      (c) => (c.isLoading || c.classes.isEmpty)
-          ? null
-          : c.classes.where((item) => item.isEnrolled).length,
+      (c) => c.hasLoaded ? c.enrolledClasses.length : null,
     );
     final testAttemptsCount = context.select<TestSeriesController, int?>(
-      (c) => (c.isLoading || c.testSeriesList.isEmpty)
-          ? null
-          : c.userAttempts.length,
+      (c) => c.hasLoaded ? c.userAttempts.length : null,
     );
 
     return Drawer(
-      width: 276,
+      width: 300,
       backgroundColor: palette.surface,
       // The drawer slides in over the page: rasterise it once and move the
       // layer, instead of repainting the whole panel every frame.
       child: RepaintBoundary(
         child: Column(
-        children: [
-          // 1. Header (User profile banner or guest banner)
-          _DrawerHeader(
-            isAuthenticated: isAuthenticated,
-            userName: (user != null && user.name.isNotEmpty) ? user.name : 'Aspirant',
-            userEmail: user?.email ?? '',
-            userPhone: user?.phone ?? '',
-            // Built from whichever of the two fields the account carries, and
-            // null when it carries neither. It used to fall back to the
-            // academy's tagline in the student's own target slot, and when
-            // only the course was set it rendered "NEET Aspirant • Class "
-            // with nothing after "Class".
-            userTarget: _targetFor(user),
-            // The blue tick was drawn for every signed-in name regardless of
-            // whether the account is verified.
-            isEmailVerified: user?.isEmailVerified ?? false,
-            onLoginPressed: () {
-              Navigator.pop(context);
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-              );
-            },
-          ),
-
-          // 2. Quick stats pill for logged in student.
-          //
-          // Two real counts. The third used to be a fixed "100% / RSAT Aid",
-          // which is not a figure about this student at all - it sat in a row
-          // of their own numbers claiming they hold a full fee waiver. It is
-          // gone; the RSAT scholarship page is still in the list below.
-          if (isAuthenticated)
-            _QuickStats(
-              enrolledCount: enrolledCount,
-              testAttemptsCount: testAttemptsCount,
-              onOpenEnrolled: () {
+          children: [
+            // 1. Header (User profile banner or guest banner)
+            _DrawerHeader(
+              isAuthenticated: isAuthenticated,
+              userName: (user != null && user.name.isNotEmpty)
+                  ? user.name
+                  : 'Aspirant',
+              userEmail: user?.email ?? '',
+              userPhone: user?.phone ?? '',
+              // Built from whichever of the two fields the account carries, and
+              // null when it carries neither. It used to fall back to the
+              // academy's tagline in the student's own target slot, and when
+              // only the course was set it rendered "NEET Aspirant • Class "
+              // with nothing after "Class".
+              userTarget: _targetFor(user),
+              // The blue tick was drawn for every signed-in name regardless of
+              // whether the account is verified.
+              isEmailVerified: user?.isEmailVerified ?? false,
+              onLoginPressed: () {
                 Navigator.pop(context);
-                if (onNavigateTab != null) onNavigateTab!(3); // My Learnings
-              },
-              onOpenTests: () {
-                Navigator.pop(context);
-                if (onNavigateTab != null) onNavigateTab!(2); // Test series
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                );
               },
             ),
 
-          // 3. Scrollable List of Navigation items
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpace.sm,
-                vertical: AppSpace.xs,
+            // 2. Quick stats pill for logged in student.
+            //
+            // Two real counts. The third used to be a fixed "100% / RSAT Aid",
+            // which is not a figure about this student at all - it sat in a row
+            // of their own numbers claiming they hold a full fee waiver. It is
+            // gone; the RSAT scholarship page is still in the list below.
+            if (isAuthenticated)
+              _QuickStats(
+                enrolledCount: enrolledCount,
+                testAttemptsCount: testAttemptsCount,
+                onOpenEnrolled: () {
+                  Navigator.pop(context);
+                  if (onNavigateTab != null) onNavigateTab!(3); // My Learnings
+                },
+                onOpenTests: () {
+                  Navigator.pop(context);
+                  if (onNavigateTab != null) onNavigateTab!(2); // Test series
+                },
               ),
-              children: [
-                const _SectionTitle('ACADEMICS & LEARNING'),
 
-                _DrawerTile(
-                  icon: Icons.home_rounded,
-                  iconColor: AppColors.primary,
-                  title: 'Home',
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(0);
-                  },
+            // 3. Scrollable List of Navigation items
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpace.sm,
+                  vertical: AppSpace.xs,
                 ),
-
-                _DrawerTile(
-                  icon: Icons.school_rounded,
-                  iconColor: const Color(0xFF2563EB),
-                  title: 'Classes & Batches',
-                  badgeText: 'Live',
-                  badgeColor: AppColors.success,
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(1);
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.assignment_rounded,
-                  iconColor: const Color(0xFF7C3AED),
-                  title: 'Test Series',
-                  badgeText: 'AIR',
-                  badgeColor: const Color(0xFF7C3AED),
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(2);
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.menu_book_rounded,
-                  iconColor: const Color(0xFF059669),
-                  title: 'My Learning',
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(3);
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.play_circle_fill_rounded,
-                  iconColor: AppColors.error,
-                  title: 'Free Videos',
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(0);
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.folder_copy_rounded,
-                  iconColor: const Color(0xFFD97706),
-                  title: 'Study Materials & DPP',
-                  onTap: () {
-                    Navigator.pop(context);
-                    AppNavigator.push(context, const StudyMaterialsScreen());
-                  },
-                ),
-
-                const Divider(height: 8, indent: AppSpace.sm, endIndent: AppSpace.sm),
-
-                const _SectionTitle('ROOTS EXCLUSIVE'),
-
-                _DrawerTile(
-                  icon: Icons.stars_rounded,
-                  iconColor: const Color(0xFFF59E0B),
-                  title: 'RSAT Scholarship',
-                  badgeText: '100% Aid',
-                  badgeColor: const Color(0xFFF59E0B),
-                  onTap: () {
-                    Navigator.pop(context);
-                    AppNavigator.push(
-                      context,
-                      const AcademicCounselingScreen(initialStream: 'RSAT 100% Scholarship Test'),
-                    );
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.support_agent_rounded,
-                  iconColor: const Color(0xFF06B6D4),
-                  title: '1-on-1 Counseling',
-                  onTap: () {
-                    Navigator.pop(context);
-                    AppNavigator.push(context, const AcademicCounselingScreen());
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.groups_rounded,
-                  iconColor: const Color(0xFF3B82F6),
-                  title: 'Expert Faculty',
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(0);
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.emoji_events_rounded,
-                  iconColor: const Color(0xFFEC4899),
-                  title: 'Toppers',
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(0);
-                  },
-                ),
-
-                const Divider(height: 8, indent: AppSpace.sm, endIndent: AppSpace.sm),
-
-                const _SectionTitle('HELP & CONTACT'),
-
-                _DrawerTile(
-                  icon: Icons.location_on_rounded,
-                  iconColor: AppColors.error,
-                  title: 'Ludhiana Center',
-                  subtitle: 'Gill Rd, Opp. ITI College',
-                  onTap: () {
-                    Navigator.pop(context);
-                    AppNavigator.push(context, const OfflineCenterScreen());
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.call_rounded,
-                  iconColor: const Color(0xFF10B981),
-                  title: 'Call Support',
-                  subtitle: '+91 98775-15330',
-                  onTap: () {
-                    Navigator.pop(context);
-                    AppNavigator.push(context, const OfflineCenterScreen());
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.help_outline_rounded,
-                  iconColor: palette.textSecondary,
-                  title: 'FAQs',
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(0);
-                  },
-                ),
-
-                _DrawerTile(
-                  icon: Icons.person_rounded,
-                  iconColor: AppColors.primary,
-                  title: 'Profile & Settings',
-                  onTap: () {
-                    Navigator.pop(context);
-                    if (onNavigateTab != null) onNavigateTab!(4);
-                  },
-                ),
-              ],
-            ),
-          ),
-
-          // 4. Drawer Footer (Version & Logout)
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpace.md,
-              vertical: AppSpace.xs,
-            ),
-            decoration: BoxDecoration(
-              color: palette.background,
-              border: Border(
-                top: BorderSide(color: palette.border),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Roots Classes v1.0.1',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.caption.copyWith(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        Text(
-                          'Made with ❤️ in Punjab',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.caption.copyWith(fontSize: 10),
-                        ),
-                      ],
-                    ),
+                  const _SectionTitle('LEARN'),
+                  _DrawerTile(
+                    icon: Icons.school_rounded,
+                    iconColor: AppColors.primary,
+                    title: 'Courses',
+                    onTap: () {
+                      Navigator.pop(context);
+                      onNavigateTab?.call(1);
+                    },
                   ),
-                  const SizedBox(width: AppSpace.xs),
-                  if (isAuthenticated)
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: () {
-                        final auth = context.read<AuthController>();
-                        Navigator.pop(context);
-                        _showLogoutConfirmation(context, auth);
-                      },
-                      icon: const Icon(Icons.logout_rounded, size: 15, color: AppColors.error),
-                      label: Text(
-                        'Log Out',
-                        style: context.caption.copyWith(
-                          color: AppColors.error,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    )
-                  else
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(builder: (_) => const LoginScreen()),
-                        );
-                      },
-                      icon: const Icon(Icons.login_rounded, size: 15, color: AppColors.primary),
-                      label: Text(
-                        'Sign In',
-                        style: context.caption.copyWith(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+                  _DrawerTile(
+                    icon: Icons.assignment_rounded,
+                    iconColor: const Color(0xFFD97706),
+                    title: 'Tests',
+                    onTap: () {
+                      Navigator.pop(context);
+                      onNavigateTab?.call(2);
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.menu_book_rounded,
+                    iconColor: const Color(0xFF7C3AED),
+                    title: 'My learning',
+                    onTap: () {
+                      Navigator.pop(context);
+                      onNavigateTab?.call(3);
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.play_circle_rounded,
+                    iconColor: const Color(0xFFE11D48),
+                    title: 'Videos',
+                    onTap: () {
+                      Navigator.pop(context);
+                      AppNavigator.push(context, const FreeVideosScreen());
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.description_rounded,
+                    iconColor: const Color(0xFF059669),
+                    title: 'Notes',
+                    onTap: () {
+                      Navigator.pop(context);
+                      AppNavigator.push(context, const StudyMaterialsScreen());
+                    },
+                  ),
+                  const Divider(
+                    height: AppSpace.lg,
+                    indent: AppSpace.sm,
+                    endIndent: AppSpace.sm,
+                  ),
+                  const _SectionTitle('HELP'),
+                  _DrawerTile(
+                    icon: Icons.forum_rounded,
+                    iconColor: const Color(0xFF7C3AED),
+                    title: 'Ask a doubt',
+                    onTap: () {
+                      Navigator.pop(context);
+                      AppNavigator.push(context, const AskDoubtScreen());
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.support_agent_rounded,
+                    iconColor: AppColors.primary,
+                    title: 'Admission & counselling',
+                    onTap: () {
+                      Navigator.pop(context);
+                      AppNavigator.push(
+                        context,
+                        const AcademicCounselingScreen(),
+                      );
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.location_on_rounded,
+                    iconColor: AppColors.error,
+                    title: 'Ludhiana centre',
+                    onTap: () {
+                      Navigator.pop(context);
+                      AppNavigator.push(context, const OfflineCenterScreen());
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.help_rounded,
+                    iconColor: const Color(0xFF0891B2),
+                    title: 'Help & FAQs',
+                    onTap: () {
+                      Navigator.pop(context);
+                      AppNavigator.push(context, const FaqScreen());
+                    },
+                  ),
+                  _DrawerTile(
+                    icon: Icons.info_rounded,
+                    iconColor: const Color(0xFF64748B),
+                    title: 'About us',
+                    onTap: () {
+                      Navigator.pop(context);
+                      AppNavigator.push(context, const AboutUsScreen());
+                    },
+                  ),
                 ],
               ),
             ),
-          ),
-        ],
+
+            // 4. Drawer Footer (Version & Logout)
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.md,
+                vertical: AppSpace.xs,
+              ),
+              decoration: BoxDecoration(
+                color: palette.background,
+                border: Border(top: BorderSide(color: palette.border)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Roots Classes v1.0.2',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.caption.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'Made with ❤️ in Punjab',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.caption.copyWith(fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.xs),
+                    if (isAuthenticated)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () {
+                          final auth = context.read<AuthController>();
+                          Navigator.pop(context);
+                          _showLogoutConfirmation(context, auth);
+                        },
+                        icon: const Icon(
+                          Icons.logout_rounded,
+                          size: 15,
+                          color: AppColors.error,
+                        ),
+                        label: Text(
+                          'Log Out',
+                          style: context.caption.copyWith(
+                            color: AppColors.error,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      )
+                    else
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: () {
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const LoginScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.login_rounded,
+                          size: 15,
+                          color: AppColors.primary,
+                        ),
+                        label: Text(
+                          'Sign In',
+                          style: context.caption.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  static void _showLogoutConfirmation(BuildContext context, AuthController auth) {
+  static void _showLogoutConfirmation(
+    BuildContext context,
+    AuthController auth,
+  ) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -394,7 +350,10 @@ class AppDrawer extends StatelessWidget {
           children: [
             const Icon(Icons.logout_rounded, color: AppColors.error),
             const SizedBox(width: AppSpace.sm),
-            Text('Sign Out', style: ctx.title.copyWith(fontWeight: FontWeight.bold)),
+            Text(
+              'Sign Out',
+              style: ctx.title.copyWith(fontWeight: FontWeight.bold),
+            ),
           ],
         ),
         content: Text(
@@ -409,16 +368,24 @@ class AppDrawer extends StatelessWidget {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () async {
-              Navigator.pop(ctx);
+              // Taken first: this drawer is gone by the time logout ends.
+              final navigator = Navigator.of(ctx, rootNavigator: true);
+              navigator.pop();
               await auth.logout();
+              navigator.pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const LoginScreen()),
+                (route) => false,
+              );
             },
-            child: const Text('Sign Out', style: TextStyle(color: Colors.white)),
+            child: const Text(
+              'Sign Out',
+              style: TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),
     );
   }
-
 }
 
 /// The quick-stats strip under the drawer header.
@@ -499,11 +466,7 @@ class _StatDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 28,
-      width: 1,
-      color: context.palette.border,
-    );
+    return Container(height: 28, width: 1, color: context.palette.border);
   }
 }
 
@@ -571,7 +534,11 @@ class _DrawerHeader extends StatelessWidget {
                         color: AppColors.primary,
                       ),
                     )
-                  : const AppLogo(iconSize: 24, showTagline: false, isCompact: true),
+                  : const AppLogo(
+                      iconSize: 24,
+                      showTagline: false,
+                      isCompact: true,
+                    ),
             ),
           ),
           const SizedBox(width: AppSpace.sm),
@@ -596,7 +563,11 @@ class _DrawerHeader extends StatelessWidget {
                           ),
                           if (isEmailVerified) ...[
                             const SizedBox(width: 4),
-                            const Icon(Icons.verified_rounded, color: Color(0xFF38BDF8), size: 15),
+                            const Icon(
+                              Icons.verified_rounded,
+                              color: Color(0xFF38BDF8),
+                              size: 15,
+                            ),
                           ],
                         ],
                       ),
@@ -607,7 +578,7 @@ class _DrawerHeader extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.caption.copyWith(
-                            fontSize: 10.5,
+                            fontSize: 12,
                             color: Colors.white.withValues(alpha: 0.85),
                           ),
                         ),
@@ -619,7 +590,7 @@ class _DrawerHeader extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: context.caption.copyWith(
-                            fontSize: 10.5,
+                            fontSize: 12,
                             color: Colors.white70,
                           ),
                         ),
@@ -645,8 +616,14 @@ class _DrawerHeader extends StatelessWidget {
                             backgroundColor: Colors.white,
                             foregroundColor: AppColors.primary,
                             minimumSize: const Size(0, 28),
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
-                            textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 0,
+                            ),
+                            textStyle: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                           onPressed: onLoginPressed,
                           child: const Text('Login / Register'),
@@ -656,7 +633,11 @@ class _DrawerHeader extends StatelessWidget {
                   ),
           ),
           IconButton(
-            icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 18),
+            icon: const Icon(
+              Icons.close_rounded,
+              color: Colors.white70,
+              size: 18,
+            ),
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             onPressed: () => Navigator.pop(context),
@@ -677,15 +658,15 @@ class _SectionTitle extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(
         left: AppSpace.sm,
-        top: 6,
-        bottom: 2,
+        top: AppSpace.sm,
+        bottom: AppSpace.xs,
       ),
       child: Text(
         title,
         style: context.caption.copyWith(
-          fontSize: 10,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.0,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
         ),
       ),
     );
@@ -696,18 +677,12 @@ class _DrawerTile extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final String title;
-  final String? subtitle;
-  final String? badgeText;
-  final Color? badgeColor;
   final VoidCallback onTap;
 
   const _DrawerTile({
     required this.icon,
     required this.iconColor,
     required this.title,
-    this.subtitle,
-    this.badgeText,
-    this.badgeColor,
     required this.onTap,
   });
 
@@ -719,54 +694,25 @@ class _DrawerTile extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpace.sm,
-          vertical: 4,
+          vertical: 6,
         ),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                color: iconColor.withValues(alpha: 0.12),
-                borderRadius: AppRadii.smAll,
-              ),
-              child: Icon(icon, color: iconColor, size: 15),
-            ),
-            const SizedBox(width: AppSpace.sm),
+            AppIconTile(icon: icon, color: iconColor, size: 36),
+            const SizedBox(width: AppSpace.md),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.label.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.caption.copyWith(fontSize: 10.5),
-                    ),
-                  ],
-                ],
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.label.copyWith(fontWeight: FontWeight.w600),
               ),
             ),
-            if (badgeText != null)
-              AppBadge(
-                label: badgeText!,
-                color: badgeColor ?? context.colors.primary,
-                solid: true,
-              )
-            else
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 16,
-                color: context.palette.textSecondary,
-              ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 16,
+              color: context.palette.textSecondary,
+            ),
           ],
         ),
       ),

@@ -37,7 +37,7 @@ fi
 
 VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
 
-echo "==> App      : Roots Classes (com.rootsclasses.app)"
+echo "==> App      : Roots Classes (com.rootsclasses.learning)"
 echo "==> Version  : $VERSION"
 echo "==> Backend  : $API_BASE_URL"
 echo

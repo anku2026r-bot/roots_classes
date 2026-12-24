@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../core/network/api_exceptions.dart';
 import '../models/question_model.dart';
 import '../models/test_attempt_model.dart';
 import '../models/test_series_model.dart';
@@ -10,14 +11,24 @@ class TestSeriesController extends ChangeNotifier {
 
   /// Starts empty - see the note on ClassesController. The canned catalogue
   /// this used to load is gone.
-  TestSeriesController({required TestSeriesApiService apiService})
-      : _apiService = apiService;
+  TestSeriesController({
+    required TestSeriesApiService apiService,
+    this.clock = DateTime.now,
+  }) : _apiService = apiService;
+
+  /// The current time; tests pass their own.
+  final DateTime Function() clock;
+
+  static const String allCategories = 'All';
 
   List<TestSeriesModel> _testSeriesList = [];
+  List<TestSeriesModel> _visibleTests = const [];
+  List<String> _categories = const [allCategories];
+  bool _hasLoaded = false;
   List<TestResultModel> _userAttempts = [];
   bool _isLoading = false;
   String? _errorMessage;
-  String _selectedCategory = 'All';
+  String _selectedCategory = allCategories;
   String _searchQuery = '';
 
   // CBT Exam Execution State
@@ -44,14 +55,19 @@ class TestSeriesController extends ChangeNotifier {
   /// Only the timer badge listens to this, through a ValueListenableBuilder.
   final ValueNotifier<int> remainingTime = ValueNotifier<int>(0);
 
-  /// Debounce for the search box, so typing does not fire a request per key.
-  Timer? _searchDebounce;
-
   /// Guards against an older, slower response overwriting a newer one.
   int _fetchSequence = 0;
 
   // Getters
+  /// Every test, whatever is typed in the search box.
   List<TestSeriesModel> get testSeriesList => _testSeriesList;
+
+  /// The tests matching the search and category on the Tests tab.
+  List<TestSeriesModel> get visibleTests => _visibleTests;
+
+  /// "All" and the categories the tests really have.
+  List<String> get categories => _categories;
+  bool get hasLoaded => _hasLoaded;
   List<TestResultModel> get userAttempts => _userAttempts;
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
@@ -63,6 +79,7 @@ class TestSeriesController extends ChangeNotifier {
   int get currentQuestionIndex => _currentQuestionIndex;
   Map<String, int> get userAnswers => _userAnswers;
   Set<String> get markedForReview => _markedForReview;
+  bool get isTimed => _totalDurationSeconds > 0;
   int get remainingTimeSeconds => remainingTime.value;
   int get totalDurationSeconds => _totalDurationSeconds;
   bool get isSubmitting => _isSubmitting;
@@ -73,33 +90,28 @@ class TestSeriesController extends ChangeNotifier {
           ? _activeQuestions[_currentQuestionIndex]
           : null;
 
-  /// Fetches test series list in parallel with instant fallback
-  Future<void> fetchTestSeries({bool forceShowLoading = false}) async {
-    if (forceShowLoading || _testSeriesList.isEmpty) {
-      _isLoading = true;
-      notifyListeners();
-    }
-    _errorMessage = null;
+  Future<void> fetchTestSeries() async {
     final sequence = ++_fetchSequence;
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
 
     try {
-      final results = await Future.wait([
-        _apiService.getTestSeries(
-          category: _selectedCategory,
-          search: _searchQuery,
-        ),
+      final (tests, attempts) = await (
+        _apiService.getTestSeries(),
         _apiService.getUserTestAttempts(),
-      ]);
-
-      // A slower reply for an older query must not replace a newer one.
+      ).wait.catchError(
+        (Object e) => throw (e is ParallelWaitError ? e.errors.$1.error : e),
+      );
       if (sequence != _fetchSequence) return;
-
-      _testSeriesList = results[0] as List<TestSeriesModel>;
-      _userAttempts = results[1] as List<TestResultModel>;
+      _userAttempts = attempts;
+      _setTests(tests);
+      _hasLoaded = true;
     } catch (e) {
       if (sequence != _fetchSequence) return;
+      // Tests already on screen stay there.
       if (_testSeriesList.isEmpty) {
-        _errorMessage = 'Failed to load test series: $e';
+        _errorMessage = _reason(e, 'Tests could not be loaded. Please try again.');
       }
     } finally {
       if (sequence == _fetchSequence) {
@@ -109,21 +121,65 @@ class TestSeriesController extends ChangeNotifier {
     }
   }
 
+  static String _reason(Object error, String fallback) =>
+      error is ApiException ? error.message : fallback;
+
+  void _setTests(List<TestSeriesModel> tests) {
+    _testSeriesList = tests;
+    _categories = [allCategories, ...{for (final t in tests) t.category}];
+    if (!_categories.contains(_selectedCategory)) {
+      _selectedCategory = allCategories;
+    }
+    _applyFilter();
+  }
+
+  void _applyFilter() {
+    final q = _searchQuery.trim().toLowerCase();
+    _visibleTests = _testSeriesList.where((t) {
+      if (_selectedCategory != allCategories &&
+          t.category != _selectedCategory) {
+        return false;
+      }
+      return q.isEmpty ||
+          '${t.title} ${t.category} ${t.description}'.toLowerCase().contains(q);
+    }).toList();
+  }
+
   void setCategory(String category) {
     if (_selectedCategory == category) return;
     _selectedCategory = category;
-    fetchTestSeries();
+    _applyFilter();
+    notifyListeners();
   }
 
-  /// Waits until the student stops typing before asking the server.
-  ///
-  /// This used to call fetchTestSeries() on every keystroke - typing
-  /// "physics" sent fourteen requests, and the list flickered through its
-  /// loading state on each letter.
   void setSearchQuery(String query) {
+    if (_searchQuery == query) return;
     _searchQuery = query;
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), fetchTestSeries);
+    _applyFilter();
+    notifyListeners();
+  }
+
+  TestResultModel? attemptFor(String testId) {
+    for (final a in _userAttempts) {
+      if (a.testId == testId) return a;
+    }
+    return null;
+  }
+
+  /// Forgets the previous student when someone signs in or out.
+  void reset() {
+    _fetchSequence++;
+    _examTimer?.cancel();
+    _activeTest = null;
+    _activeQuestions = [];
+    _userAttempts = [];
+    _searchQuery = '';
+    _selectedCategory = allCategories;
+    _setTests([]);
+    _isLoading = false;
+    _hasLoaded = false;
+    _errorMessage = null;
+    notifyListeners();
   }
 
   /// Purchase or unlock a test series
@@ -138,7 +194,7 @@ class TestSeriesController extends ChangeNotifier {
       }
       return success;
     } catch (e) {
-      _errorMessage = 'Unlock failed: $e';
+      _errorMessage = _reason(e, 'This test could not be opened. Please try again.');
       return false;
     } finally {
       _isLoading = false;
@@ -157,6 +213,7 @@ class TestSeriesController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      _errorMessage = null;
       _activeQuestions = await _apiService.getTestQuestions(test.id);
       _totalDurationSeconds = test.durationMinutes * 60;
       remainingTime.value = _totalDurationSeconds;
@@ -171,12 +228,19 @@ class TestSeriesController extends ChangeNotifier {
         return false;
       }
 
-      _startTimer();
+      await _apiService.startTest(test.id);
+      // A paper with no time limit has no clock; one was started at zero and
+      // submitted the paper a second later.
+      if (_totalDurationSeconds > 0) {
+        _startTimer();
+      } else {
+        _examTimer?.cancel();
+      }
       _isLoading = false;
       notifyListeners();
       return true;
     } catch (e) {
-      _errorMessage = 'Failed to load questions: $e';
+      _errorMessage = _reason(e, 'This test could not be started. Please try again.');
       _isLoading = false;
       notifyListeners();
       return false;
@@ -185,8 +249,13 @@ class TestSeriesController extends ChangeNotifier {
 
   void _startTimer() {
     _examTimer?.cancel();
+    // Counted from a fixed end time. The phone pauses timers while the app is
+    // in the background, so counting ticks gave extra time to anyone who
+    // switched apps.
+    final endsAt = clock().add(Duration(seconds: remainingTime.value));
     _examTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (remainingTime.value <= 1) {
+      final left = (endsAt.difference(clock()).inMilliseconds / 1000).round();
+      if (left <= 0) {
         remainingTime.value = 0;
         timer.cancel();
         // Auto-submit when time expires. submitExam notifies, which is
@@ -194,9 +263,17 @@ class TestSeriesController extends ChangeNotifier {
         submitExam();
       } else {
         // Updates only the timer badge. No notifyListeners here, on purpose.
-        remainingTime.value = remainingTime.value - 1;
+        remainingTime.value = left;
       }
     });
+  }
+
+  /// Leaves the paper without sending it.
+  void abandonExam() {
+    _examTimer?.cancel();
+    _activeTest = null;
+    _userAnswers.clear();
+    _markedForReview.clear();
   }
 
   void selectAnswer(String questionId, int optionIndex) {
@@ -241,8 +318,13 @@ class TestSeriesController extends ChangeNotifier {
 
   /// Submits the CBT test
   Future<TestResultModel?> submitExam() async {
-    if (_activeTest == null) return null;
+    // The clock can run out while the student is confirming, so a paper that is
+    // already in, or on its way, is not sent twice.
+    if (_activeTest == null || _isSubmitting || _lastResult != null) {
+      return _lastResult;
+    }
     _examTimer?.cancel();
+    _errorMessage = null;
     _isSubmitting = true;
     notifyListeners();
 
@@ -252,15 +334,17 @@ class TestSeriesController extends ChangeNotifier {
       final result = await _apiService.submitTest(
         testId: _activeTest!.id,
         testTitle: _activeTest!.title,
-        answers: _userAnswers,
+        answers: Map.of(_userAnswers),
+        totalQuestions: _activeQuestions.length,
         timeTakenSeconds: timeTaken,
+        questions: _activeQuestions,
       );
 
       _lastResult = result;
       _userAttempts = await _apiService.getUserTestAttempts();
       return result;
     } catch (e) {
-      _errorMessage = 'Submission failed: $e';
+      _errorMessage = 'Your answers were not submitted. ${_reason(e, 'Please try again.')}';
       return null;
     } finally {
       _isSubmitting = false;
@@ -271,7 +355,6 @@ class TestSeriesController extends ChangeNotifier {
   @override
   void dispose() {
     _examTimer?.cancel();
-    _searchDebounce?.cancel();
     remainingTime.dispose();
     super.dispose();
   }

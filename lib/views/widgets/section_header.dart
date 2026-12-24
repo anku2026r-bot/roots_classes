@@ -66,7 +66,10 @@ class SectionHeader extends StatelessWidget {
         ],
         Text(
           title,
-          style: context.subtitle.copyWith(fontWeight: FontWeight.w500),
+          style: context.subtitle.copyWith(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+          ),
           textAlign: align,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -89,11 +92,15 @@ class SectionHeader extends StatelessWidget {
     if (actionLabel == null) return heading;
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(child: heading),
         const SizedBox(width: AppSpace.sm),
         TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpace.sm),
+          ),
           onPressed: onAction,
           child: Text(actionLabel!),
         ),

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../controllers/auth_controller.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/app_navigator.dart';
-import '../../controllers/auth_controller.dart';
+import '../../core/utils/validators.dart';
 import '../../models/user_model.dart';
+import '../widgets/custom_button.dart';
 
 class EditProfileScreen extends StatefulWidget {
   final UserModel? user;
@@ -16,313 +18,233 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
+  // The same choices as on sign-up, so what was picked there is found here.
+  static const _classes = ['9th', '10th', '11th', '12th', 'Dropper'];
+  static const _courses = [
+    'NEET',
+    'JEE (Main + Adv)',
+    'CUET',
+    'Foundation',
+    'CBSE Board',
+  ];
+  static const _genders = ['Male', 'Female', 'Other'];
+
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _nameController;
-  late final TextEditingController _phoneController;
-  late final TextEditingController _addressController;
-  late final TextEditingController _dobController;
-  /// Null until the student picks one. These used to be pre-selected with
-  /// '11th Standard', 'Male' and the first course for anyone whose account did
-  /// not say - so the form showed answers the student never gave, and Save
-  /// wrote them to the account as if they had.
-  String? _selectedClass;
-  String? _selectedGender;
-  String? _selectedCourse;
+  late final _name = TextEditingController(text: widget.user?.name);
+  late final _phone = TextEditingController(text: widget.user?.phone);
+  late final _address = TextEditingController(text: widget.user?.address);
+  late DateTime? _dob = DateTime.tryParse(widget.user?.dateofBirth ?? '');
+  late String? _class = _known(widget.user?.currentClass, _classes);
+  late String? _course = _known(widget.user?.interestedCourse, _courses);
+  late String? _gender = _known(widget.user?.gender, _genders);
   bool _isSaving = false;
 
-  final List<String> _classes = [
-    '8th Standard',
-    '9th Standard',
-    '10th Standard',
-    '11th Standard',
-    '12th Standard',
-    'Repeater / Dropper Batch',
-  ];
-
-  final List<String> _courses = [
-    'Engineering (JEE Main & Advanced)',
-    'Medical (NEET UG)',
-    'Foundation & NTSE (8th-10th)',
-    'Board Booster (10th/12th)',
-  ];
-
-  static const List<String> _genders = ['Male', 'Female', 'Other'];
-
-  /// Picks the account's own value, or null when it has none or the value is
-  /// not one of the options we offer. A value we cannot show is left unset
-  /// rather than quietly replaced with a different one.
-  static String? _optionFrom(String? value, List<String> options) {
-    if (value == null || value.isEmpty) return null;
-    return options.contains(value) ? value : null;
+  /// The account's own value, in our spelling when only the capitals differ
+  /// ("male" and "Male"). A value we do not offer is kept as it is.
+  static String? _known(String? value, List<String> options) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return null;
+    return options.firstWhere(
+      (o) => o.toLowerCase() == v.toLowerCase(),
+      orElse: () => v,
+    );
   }
 
-  /// Fills the form from the account. Used by initState and by both refreshes,
-  /// which each had their own copy of this.
-  void _loadFromUser(UserModel? u) {
-    _nameController.text = u?.name ?? '';
-    _phoneController.text = u?.phone ?? '';
-    _addressController.text = u?.address ?? '';
-    _dobController.text = u?.dateofBirth ?? '';
-    _selectedClass = _optionFrom(u?.currentClass, _classes);
-    _selectedCourse = _optionFrom(u?.interestedCourse, _courses);
-    _selectedGender = _optionFrom(u?.gender, _genders);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController();
-    _phoneController = TextEditingController();
-    _addressController = TextEditingController();
-    // Was pre-filled with '2005-04-15' - a made-up date of birth that Save
-    // then wrote to the account.
-    _dobController = TextEditingController();
-    _loadFromUser(widget.user);
-  }
+  static String _iso(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 
   @override
   void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _addressController.dispose();
-    _dobController.dispose();
+    _name.dispose();
+    _phone.dispose();
+    _address.dispose();
     super.dispose();
   }
 
-  Future<void> _handleSave() async {
+  Future<void> _pickDob() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dob ?? DateTime(now.year - 16),
+      firstDate: DateTime(1950),
+      lastDate: now,
+      helpText: 'Date of birth',
+    );
+    if (picked != null && mounted) setState(() => _dob = picked);
+  }
+
+  Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     setState(() => _isSaving = true);
 
     final auth = context.read<AuthController>();
-    // This used to say "Profile updated successfully!" whatever happened -
-    // including when there was no signed-in account to update and nothing was
-    // sent at all. It reports what the controller actually did now.
     final saved = await auth.updateProfile(
-      name: _nameController.text.trim(),
-      phone: _phoneController.text.trim(),
-      address: _addressController.text.trim(),
-      dateofBirth: _dobController.text.trim(),
-      currentClass: _selectedClass,
-      gender: _selectedGender,
-      interestedCourse: _selectedCourse,
+      name: _name.text.trim(),
+      phone: _phone.text.trim(),
+      address: _address.text.trim(),
+      dateofBirth: _dob == null ? null : _iso(_dob!),
+      currentClass: _class,
+      gender: _gender,
+      interestedCourse: _course,
     );
 
     if (!mounted) return;
     setState(() => _isSaving = false);
-
-    if (!saved) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Could not save your profile.'),
-          backgroundColor: AppColors.error,
-        ),
-      );
-      return;
-    }
-
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profile updated successfully!'),
-        backgroundColor: AppColors.success,
+      SnackBar(
+        content: Text(
+          saved
+              ? 'Profile saved.'
+              : auth.errorMessage ?? 'Could not save your profile.',
+        ),
+        backgroundColor: saved ? AppColors.success : AppColors.error,
       ),
     );
-    AppNavigator.pop(context);
+    if (saved) AppNavigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-
-      appBar: AppBar(
-        title: Text(
-          'Edit Student Profile',
-          style: context.title.copyWith(fontWeight: FontWeight.bold),
-        ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded),
-          onPressed: () => AppNavigator.pop(context),
+      appBar: AppBar(title: const Text('Edit profile')),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpace.lg),
+          children: [
+            _Labelled(
+              label: 'Full name',
+              child: TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.words,
+                validator: Validators.validateFullName,
+              ),
+            ),
+            _Labelled(
+              label: 'Mobile number',
+              child: TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                validator: Validators.validatePhone,
+              ),
+            ),
+            _choice(
+              label: 'Class',
+              value: _class,
+              options: _classes,
+              onChanged: (v) => _class = v,
+            ),
+            _choice(
+              label: 'Preparing for',
+              value: _course,
+              options: _courses,
+              onChanged: (v) => _course = v,
+            ),
+            _choice(
+              label: 'Gender (optional)',
+              value: _gender,
+              options: _genders,
+              onChanged: (v) => _gender = v,
+            ),
+            _Labelled(
+              label: 'Date of birth (optional)',
+              child: InkWell(
+                onTap: _pickDob,
+                borderRadius: AppRadii.mdAll,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    suffixIcon: Icon(Icons.calendar_today_rounded, size: 18),
+                  ),
+                  child: Text(
+                    _dob == null
+                        ? 'Choose a date'
+                        : '${_dob!.day}/${_dob!.month}/${_dob!.year}',
+                    style: _dob == null ? context.bodyMuted : context.body,
+                  ),
+                ),
+              ),
+            ),
+            _Labelled(
+              label: 'Address (optional)',
+              child: TextFormField(
+                controller: _address,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+              ),
+            ),
+          ],
         ),
       ),
-      body: SafeArea(
-        child: RefreshIndicator(
-          color: AppColors.primary,
-          onRefresh: () async {
-            final auth = context.read<AuthController>();
-            await auth.refreshUserStatus();
-            if (!mounted) return;
-            setState(() => _loadFromUser(auth.currentUser));
-          },
-          child: SingleChildScrollView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpace.md),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Compact Avatar Header
-                Center(
-                  child: Stack(
-                    children: [
-                      CircleAvatar(
-                        radius: 32,
-                        backgroundColor: AppColors.primary,
-                        child: Text(
-                          _nameController.text.isNotEmpty ? _nameController.text[0].toUpperCase() : 'S',
-                          style: context.title.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: const BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(Icons.camera_alt_rounded, size: 14, color: AppColors.primary),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: AppSpace.md),
-
-                Text('Full Legal Name *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                TextFormField(
-                  controller: _nameController,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter student name' : null,
-                ),
-                const SizedBox(height: AppSpace.sm),
-
-                Text('Phone Number *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                TextFormField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.phone_outlined, size: 18),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter phone' : null,
-                ),
-                const SizedBox(height: AppSpace.sm),
-
-                Text('Current Class / Standard *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedClass,
-                  isExpanded: true,
-                  hint: const Text('Select your class'),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.school_outlined, size: 18),
-                  ),
-                  items: _classes.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                  validator: (v) => v == null ? 'Please choose your class' : null,
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedClass = val);
-                  },
-                ),
-                const SizedBox(height: AppSpace.sm),
-
-                Text('Target Stream / Competitive Goal *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedCourse,
-                  isExpanded: true,
-                  hint: const Text('Select your target'),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.flag_outlined, size: 18),
-                  ),
-                  items: _courses.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-                  validator: (v) => v == null ? 'Please choose your target' : null,
-                  onChanged: (val) {
-                    if (val != null) setState(() => _selectedCourse = val);
-                  },
-                ),
-                const SizedBox(height: AppSpace.sm),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Gender *', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 4),
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedGender,
-                            isExpanded: true,
-                            hint: const Text('Select'),
-                            items: _genders
-                                .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                                .toList(),
-                            validator: (v) => v == null ? 'Required' : null,
-                            onChanged: (val) {
-                              if (val != null) setState(() => _selectedGender = val);
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpace.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Date of Birth', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
-                          const SizedBox(height: 4),
-                          TextFormField(
-                            controller: _dobController,
-                            decoration: const InputDecoration(
-                              hintText: 'YYYY-MM-DD',
-                              prefixIcon: Icon(Icons.calendar_today_outlined, size: 16),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpace.sm),
-
-                Text('Residential Address', style: context.caption.copyWith(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                TextFormField(
-                  controller: _addressController,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    hintText: 'City, State, Country',
-                    prefixIcon: Icon(Icons.home_outlined, size: 18),
-                  ),
-                ),
-                const SizedBox(height: AppSpace.lg),
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 42,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-                    ),
-                    onPressed: _isSaving ? null : _handleSave,
-                    child: _isSaving
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                        : Text('Save Changes', style: context.label.copyWith(fontWeight: FontWeight.bold, color: Colors.white)),
-                  ),
-                ),
-              ],
+      bottomNavigationBar: Padding(
+        // Keeps the button above the keyboard.
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: context.palette.surface,
+            border: Border(top: BorderSide(color: context.palette.border)),
+          ),
+          child: SafeArea(
+            minimum: const EdgeInsets.all(AppSpace.md),
+            child: CustomButton(
+              text: 'Save',
+              height: AppSizes.button,
+              isLoading: _isSaving,
+              onPressed: _save,
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _choice({
+    required String label,
+    required String? value,
+    required List<String> options,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return _Labelled(
+      label: label,
+      child: DropdownButtonFormField<String>(
+        initialValue: value,
+        isExpanded: true,
+        hint: const Text('Choose'),
+        borderRadius: AppRadii.mdAll,
+        style: context.body,
+        items: [
+          for (final o in {...options, ?value})
+            DropdownMenuItem(value: o, child: Text(o)),
+        ],
+        onChanged: onChanged,
+      ),
+    );
+  }
 }
+
+class _Labelled extends StatelessWidget {
+  final String label;
+  final Widget child;
+
+  const _Labelled({required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpace.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: context.label.copyWith(fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            child,
+          ],
+        ),
+      );
 }

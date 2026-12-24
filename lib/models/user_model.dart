@@ -149,7 +149,10 @@ class UserModel {
   factory UserModel.fromJson(Map<String, dynamic> json) {
     List<String> parseStringList(dynamic list) {
       if (list is List) {
-        return list.map((e) => e.toString()).toList();
+        // The profile route sends whole courses and tests; only the ids are kept.
+        return list
+            .map((e) => (e is Map ? e['_id'] : e).toString())
+            .toList();
       }
       return [];
     }
@@ -174,7 +177,7 @@ class UserModel {
           ? DateTime.tryParse(json['lastLoginAt'] as String)
           : null,
       role: (json['role'] ?? 'Student') as String,
-      avatarUrl: json['avatarUrl'] as String?,
+      avatarUrl: (json['avatarUrl'] ?? json['profileImage']) as String?,
       phone: json['phone'] as String?,
       currentClass: (json['currentClass'] ?? json['className']) as String?,
       interestedCourse: json['interestedCourse'] as String?,

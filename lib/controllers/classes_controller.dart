@@ -1,87 +1,74 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import '../core/network/api_exceptions.dart';
 import '../models/class_model.dart';
-import '../models/enrollment_model.dart';
 import '../services/classes_api_service.dart';
 
+/// The course list, shared by Home, Classes, My Learning and course details.
 class ClassesController extends ChangeNotifier {
   final ClassesApiService _apiService;
 
-  /// Starts empty. It used to pre-populate itself from a hand-written
-  /// seven-course catalogue for a "0ms page load", which meant the student saw
-  /// invented courses with invented prices before any request was made - and
-  /// kept seeing them whenever the server was unreachable.
   ClassesController({required ClassesApiService apiService})
       : _apiService = apiService;
 
-  List<ClassModel> _classes = [];
-  List<EnrollmentModel> _userEnrollments = [];
-  bool _isLoading = false;
-  String? _errorMessage;
-  String _selectedCategory = 'All';
-  String _searchQuery = '';
+  static const String allCategories = 'All';
 
-  /// Debounce for the search box, so typing does not fire a request per key.
-  Timer? _searchDebounce;
+  List<ClassModel> _classes = const [];
+  List<ClassModel> _visible = const [];
+  List<ClassModel> _enrolled = const [];
+  List<String> _categories = const [allCategories];
+  bool _isLoading = false;
+  bool _hasLoaded = false;
+  String? _errorMessage;
+  String _selectedCategory = allCategories;
+  String _searchQuery = '';
 
   /// Guards against an older, slower response overwriting a newer one.
   int _fetchSequence = 0;
 
+  /// Every course, whatever is typed in the search box. Filtering used to
+  /// shrink this list itself, so picking a category on the Classes tab emptied
+  /// My Learning and broke course pages opened from Home.
   List<ClassModel> get classes => _classes;
-  List<EnrollmentModel> get userEnrollments => _userEnrollments;
+
+  /// The courses matching the search and category on the Classes tab.
+  List<ClassModel> get visibleClasses => _visible;
+  List<ClassModel> get enrolledClasses => _enrolled;
+
+  /// "All" and the categories the courses really have. The old fixed list
+  /// ("Medical (NEET)", ...) matched none of them, so every chip came up empty.
+  List<String> get categories => _categories;
+
   bool get isLoading => _isLoading;
+  bool get hasLoaded => _hasLoaded;
   String? get errorMessage => _errorMessage;
   String get selectedCategory => _selectedCategory;
   String get searchQuery => _searchQuery;
 
-  /// Fetches classes list dynamically in parallel with instant fallback
-  Future<void> fetchClasses({bool forceShowLoading = false}) async {
-    if (forceShowLoading || _classes.isEmpty) {
-      _isLoading = true;
-      notifyListeners();
+  ClassModel? byId(String id) {
+    for (final c in _classes) {
+      if (c.id == id) return c;
     }
-    _errorMessage = null;
+    return null;
+  }
+
+  Future<void> fetchClasses() async {
     final sequence = ++_fetchSequence;
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
 
     try {
-      final results = await Future.wait([
-        _apiService.getClasses(
-          category: _selectedCategory,
-          search: _searchQuery,
-        ),
-        _apiService.getUserEnrollments(),
-      ]);
-
-      // A slower reply for an older query must not replace a newer one. Before
-      // this, a result for "phy" could land after "physics" and the student
-      // saw results for a query they had already finished typing.
+      final classes = await _apiService.getClasses();
       if (sequence != _fetchSequence) return;
-
-      _classes = results[0] as List<ClassModel>;
-      _userEnrollments = results[1] as List<EnrollmentModel>;
+      _setClasses(classes);
+      _hasLoaded = true;
     } catch (e) {
       if (sequence != _fetchSequence) return;
+      // Courses already on screen stay there.
       if (_classes.isEmpty) {
-        final errStr = e.toString().toLowerCase();
-        if (e is ApiException) {
-          _errorMessage = e.message;
-        } else if (errStr.contains('socketexception') ||
-            errStr.contains('networkexception') ||
-            errStr.contains('timeoutexception') ||
-            errStr.contains('handshakeexception') ||
-            errStr.contains('connection refused') ||
-            errStr.contains('clientexception')) {
-          _errorMessage = 'Unable to connect to server. Please check your internet connection.';
-        } else if (errStr.contains('serverexception') ||
-            errStr.contains('500') ||
-            errStr.contains('502') ||
-            errStr.contains('503')) {
-          _errorMessage = 'Classes are temporarily unavailable. Please try again shortly.';
-        } else {
-          _errorMessage = 'Unable to load classes right now. Tap Retry to reload.';
-        }
+        _errorMessage = e is ApiException
+            ? e.message
+            : 'Courses could not be loaded. Please try again.';
       }
     } finally {
       if (sequence == _fetchSequence) {
@@ -91,50 +78,84 @@ class ClassesController extends ChangeNotifier {
     }
   }
 
+  void _setClasses(List<ClassModel> classes) {
+    _classes = classes;
+    _enrolled = classes.where((c) => c.isEnrolled).toList();
+    _categories = [allCategories, ...{for (final c in classes) c.category}];
+    if (!_categories.contains(_selectedCategory)) {
+      _selectedCategory = allCategories;
+    }
+    _applyFilter();
+  }
+
+  void _applyFilter() {
+    final q = _searchQuery.trim().toLowerCase();
+    _visible = _classes.where((c) {
+      if (_selectedCategory != allCategories &&
+          c.category != _selectedCategory) {
+        return false;
+      }
+      return q.isEmpty ||
+          '${c.title} ${c.category} ${c.educator.name} ${c.description}'
+              .toLowerCase()
+              .contains(q);
+    }).toList();
+  }
+
   void setCategory(String category) {
     if (_selectedCategory == category) return;
     _selectedCategory = category;
-    fetchClasses();
-  }
-
-  /// Waits until the student stops typing before asking the server.
-  ///
-  /// This used to call fetchClasses() on every keystroke, and each call makes
-  /// two HTTP requests - so typing "physics" fired fourteen.
-  void setSearchQuery(String query) {
-    _searchQuery = query;
-    _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), fetchClasses);
-  }
-
-  /// Enrolls or buys a class
-  Future<bool> enrollClass(String classId) async {
-    _isLoading = true;
+    _applyFilter();
     notifyListeners();
-
-    try {
-      final success = await _apiService.enrollClass(classId);
-      if (success) {
-        // Refresh classes state
-        _classes = await _apiService.getClasses(
-          category: _selectedCategory,
-          search: _searchQuery,
-        );
-        _userEnrollments = await _apiService.getUserEnrollments();
-      }
-      return success;
-    } catch (e) {
-      _errorMessage = 'Enrollment failed: $e';
-      return false;
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
   }
 
-  @override
-  void dispose() {
-    _searchDebounce?.cancel();
-    super.dispose();
+  void setSearchQuery(String query) {
+    if (_searchQuery == query) return;
+    _searchQuery = query;
+    _applyFilter();
+    notifyListeners();
+  }
+
+  /// Enrols in a free course. Returns null, or why it did not work.
+  Future<String?> enrollFree(String classId) async {
+    final course = byId(classId);
+    if (course != null && !course.isFree) {
+      return 'This course is not available in the app.';
+    }
+    try {
+      await _apiService.enrollFree(classId);
+    } catch (e) {
+      return e is ApiException
+          ? e.message
+          : 'Could not enroll you right now. Please try again.';
+    }
+    _markEnrolled(classId);
+    return null;
+  }
+
+  /// Opens a course whose payment the server has just verified.
+  Future<void> unlockPaid(String classId) async {
+    await _apiService.markEnrolled(classId);
+    _markEnrolled(classId);
+  }
+
+  void _markEnrolled(String classId) {
+    _setClasses([
+      for (final c in _classes)
+        c.id == classId ? c.copyWith(isEnrolled: true) : c,
+    ]);
+    notifyListeners();
+  }
+
+  /// Forgets the previous student when someone signs in or out.
+  void reset() {
+    _fetchSequence++;
+    _searchQuery = '';
+    _selectedCategory = allCategories;
+    _setClasses(const []);
+    _isLoading = false;
+    _hasLoaded = false;
+    _errorMessage = null;
+    notifyListeners();
   }
 }
